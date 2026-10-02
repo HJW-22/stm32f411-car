@@ -336,7 +336,11 @@ function drawPose() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
 
-  const cx = w / 2, cy = h * 0.66, carW = 92, carL = 118;
+  const cx = w / 2, cy = h * 0.64;
+  /* 实车尺寸：20 cm 长 × 15 cm 宽（三轮二驱：后二驱 + 前万向轮）
+   * 画布按 1 cm ≈ 5.4 px 折算 → 108 × 81... 这里为了看清细节用 1cm≈7px */
+  const carW = 105, carL = 140;
+  const trkY = -carL / 2 - 15;                            // 灰度条：外挂在车头之外
   const off = Math.max(-1, Math.min(1, pose.trk)) * 30;   // 线相对车身中心的偏移
 
   // 地面 + 黑胶带（用偏差反推线在车下的位置）
@@ -347,21 +351,21 @@ function drawPose() {
   g.quadraticCurveTo(cx + off * 1.6, cy * 0.6, cx + off, h);
   g.stroke();
 
-  // TOF 扇形
+  // TOF 扇形（从车头前方发射）
   if (pose.tof !== null && pose.tof !== undefined) {
     const d = Math.min(pose.tof, 2500) / 2500;
-    const gd = g.createLinearGradient(0, cy - carL / 2, 0, 0);
+    const gd = g.createLinearGradient(0, trkY, 0, 0);
     gd.addColorStop(0, 'rgba(63,185,80,.40)');
     gd.addColorStop(1, 'rgba(63,185,80,0)');
     g.fillStyle = gd;
     g.beginPath();
-    g.moveTo(cx - 14, cy - carL / 2);
-    g.lineTo(cx - 14 - 46 * d, cy - carL / 2 - 200 * d);
-    g.lineTo(cx + 14 + 46 * d, cy - carL / 2 - 200 * d);
-    g.lineTo(cx + 14, cy - carL / 2);
+    g.moveTo(cx - 14, trkY);
+    g.lineTo(cx - 14 - 46 * d, trkY - 200 * d);
+    g.lineTo(cx + 14 + 46 * d, trkY - 200 * d);
+    g.lineTo(cx + 14, trkY);
     g.closePath(); g.fill();
     g.fillStyle = '#7ee2a8'; g.font = '11px Consolas,monospace'; g.textAlign = 'center';
-    g.fillText(pose.tof + ' mm', cx, Math.max(11, cy - carL / 2 - 200 * d - 3));
+    g.fillText(pose.tof + ' mm', cx, Math.max(11, trkY - 200 * d - 3));
   }
 
   // 车身
@@ -369,21 +373,37 @@ function drawPose() {
   g.fillStyle = '#2b333d'; g.strokeStyle = '#3fb950'; g.lineWidth = 2;
   roundRect(g, -carW / 2, -carL / 2, carW, carL, 8); g.fill(); g.stroke();
 
-  // 车轮：转速越快越亮
+  // 车轮：**三轮二驱** —— 后轴两个驱动轮（转速越快越亮）+ 前万向轮
   const sp = Math.min(1, Math.abs(pose.spd));
   g.fillStyle = `rgb(${20 + sp * 40},${20 + sp * 60},${30 + sp * 80})`;
-  [[-carW / 2 - 7, -carL / 2 + 14], [-carW / 2 - 7, carL / 2 - 38],
-   [carW / 2 - 3, -carL / 2 + 14], [carW / 2 - 3, carL / 2 - 38]]
-    .forEach(([x, y]) => g.fillRect(x, y, 10, 24));
+  [[-carW / 2 - 7, carL / 2 - 42], [carW / 2 - 3, carL / 2 - 42]]   // 两个驱动轮（后）
+    .forEach(([x, y]) => g.fillRect(x, y, 10, 26));
+  g.beginPath();                                                    // 前万向轮
+  g.arc(0, -carL / 2 + 16, 6, 0, 6.2832);
+  g.fillStyle = '#57606a'; g.fill();
+  g.beginPath();
+  g.arc(0, -carL / 2 + 16, 2.4, 0, 6.2832);
+  g.fillStyle = '#20262d'; g.fill();
+  g.fillStyle = `rgb(${20 + sp * 40},${20 + sp * 60},${30 + sp * 80})`;
+  g.restore();
 
-  // 8 路灰度（车头那一条）
+  // 8 路灰度：**外挂在车头之外**的一根横条（实车是悬空外置的）
+  g.save(); g.translate(cx, cy);
+  const barW = carW + 22;
+  g.fillStyle = '#1b2129'; g.strokeStyle = '#39424e'; g.lineWidth = 1;
+  roundRect(g, -barW / 2, trkY - 7, barW, 14, 4); g.fill(); g.stroke();
   for (let i = 0; i < 8; i++) {
     const on = (pose.bm >> i) & 1;
-    g.beginPath();
-    g.arc(-carW / 2 + 7 + i * (carW - 14) / 7, -carL / 2 + 6, 3.6, 0, 6.2832);
-    g.fillStyle = on ? '#f85149' : '#57606a';
-    g.fill();
+    const x = -barW / 2 + 8 + i * (barW - 16) / 7;
+    g.beginPath(); g.arc(x, trkY, 4, 0, 6.2832);
+    g.fillStyle = on ? '#f85149' : '#57606a'; g.fill();
+    if (on) { g.strokeStyle = 'rgba(248,81,73,.45)'; g.lineWidth = 2;
+              g.beginPath(); g.arc(x, trkY, 7, 0, 6.2832); g.stroke(); }
   }
+  // 连接支架（外挂）
+  g.strokeStyle = '#39424e'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-14, -carL / 2); g.lineTo(-14, trkY);
+  g.moveTo(14, -carL / 2); g.lineTo(14, trkY); g.stroke();
   // 航向指针（BMI270 接入后把 pose.ang 接上真实航向即可）
   g.strokeStyle = '#388bfd'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, 0);
