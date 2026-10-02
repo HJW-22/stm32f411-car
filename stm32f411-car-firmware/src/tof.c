@@ -157,6 +157,9 @@ uint16_t tof_read_mm(void)
 
 uint8_t tof_range_status(void) { return s_status; }
 
+/* BMI270（imu.c）要借用同一条 I2C1 */
+I2C_HandleTypeDef *board_i2c1(void) { return &hi2c1; }
+
 /* ---------------------------------------------------------------- ROI（一颗当三颗用的关键）*/
 void tof_set_roi(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
 {

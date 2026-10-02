@@ -1,0 +1,94 @@
+/**
+ * @file    turn.c
+ * @brief   定角度原地转弯
+ *
+ *  控制律：角度误差 err = 目标航向 − 当前航向
+ *          err > 0（要往左转）→ 左轮后退、右轮前进
+ *          转速按 |err| 缩放（远处快、近处慢），到位前留 35% 速度避免冲过
+ *  到位判据：|err| ≤ 2° ；超时 6 s 强制结束（防止陀螺漂移时卡死）
+ */
+#include "turn.h"
+#include "bsp.h"
+#include "imu.h"
+#include "speed.h"
+#include <math.h>
+#include <stdio.h>
+
+/* 🔴 2026-10-02 实测：2600 counts/s 时原地转速约 **335 °/s**，太快了 ——
+ *    电机停转后车身靠惯性还会续转近 100°（不是陀螺漂移，零偏只有 0.15 dps）。
+ *    降到 1200 counts/s ≈ 155 °/s，到位误差和惯性都会明显变小。*/
+#define TURN_CPS        1200.0f     /* 原地转的轮速（counts/s）≈ 0.17 m/s，约 155°/s */
+#define TURN_TOL_DEG    2.0f        /* 到位容差 */
+#define TURN_TIMEOUT_MS 6000U       /* 超时保护 */
+
+static uint8_t  s_busy   = 0;
+static float    s_target = 0.0f;
+static uint32_t s_t0     = 0;
+static float    s_err    = 0.0f;
+static float    s_start  = 0.0f;
+
+void turn_init(void)
+{
+  s_busy = 0;
+  s_err = 0.0f;
+}
+
+uint8_t turn_busy(void) { return s_busy; }
+
+uint8_t turn_to(float delta_deg)
+{
+  if (!imu_online())        return 0;
+  if (!imu_calibrated())    return 0;      /* 必须先 J C 标定，否则积分不可信 */
+  if (delta_deg >  360.0f)  delta_deg =  360.0f;
+  if (delta_deg < -360.0f)  delta_deg = -360.0f;
+
+  s_start  = imu_heading();
+  s_target = s_start + delta_deg;
+  s_busy   = 1;
+  s_t0     = bsp_millis();
+  speed_enable(1);
+  return 1;
+}
+
+void turn_stop(void)
+{
+  s_busy = 0;
+  speed_set_both(0.0f);
+  speed_enable(0);
+}
+
+void turn_tick(void)
+{
+  float err, cps, scale;
+
+  if (!s_busy) return;
+
+  err = s_target - imu_heading();
+  s_err = err;
+
+  /* 到位 或 超时 → 停 */
+  if ((fabsf(err) <= TURN_TOL_DEG) || ((uint32_t)(bsp_millis() - s_t0) > TURN_TIMEOUT_MS)) {
+    speed_set_both(0.0f);
+    speed_enable(0);
+    s_busy = 0;
+    printf("TURN: 完成 起始 %.1f° → 现在 %.1f°（目标 %.1f°，误差 %.1f°）\r\n",
+           (double)s_start, (double)imu_heading(), (double)s_target, (double)err);
+    return;
+  }
+
+  /* 远处快、近处慢；最低留 35%，否则死区起不来 */
+  scale = fabsf(err) / 20.0f;
+  if (scale > 1.0f)  scale = 1.0f;
+  if (scale < 0.35f) scale = 0.35f;
+  cps = TURN_CPS * scale;
+
+  if (err > 0.0f) {                       /* 要左转：左轮后退、右轮前进 */
+    speed_set_target(SPD_WHEEL_L, -cps);
+    speed_set_target(SPD_WHEEL_R,  cps);
+  } else {                                /* 要右转 */
+    speed_set_target(SPD_WHEEL_L,  cps);
+    speed_set_target(SPD_WHEEL_R, -cps);
+  }
+}
+
+float turn_last_error(void) { return s_err; }

@@ -1,0 +1,222 @@
+/**
+ * @file    imu.c
+ * @brief   BMI270 驱动封装（Bosch 官方 SensorAPI + 本板 I2C1）
+ *
+ *  初始化链（照官方 bmi270_examples/accel_gyro）：
+ *    bmi270_init()            ← 内部：软复位 → **上传 8KB 配置** → 校验（没有它传感器不出数据）
+ *    bmi2_get_sensor_config() ← 取默认配置
+ *    bmi2_set_sensor_config() ← 设量程/ODR
+ *    bmi2_sensor_enable()     ← 使能 accel + gyro
+ *    bmi2_get_sensor_data()   ← 读一次
+ *
+ *  ⚠️ I2C1 与 VL53L1X 共用（0x68 vs 0x29，不冲突），所以本模块**必须**在 tof_init() 之后初始化
+ *     —— I2C 外设是 tof_init() 里配好的。
+ */
+#include "imu.h"
+#include "bsp.h"
+#include "tof.h"            /* board_i2c1()：共用的 I2C1 句柄 */
+#include "bmi270.h"
+#include "bmi2.h"
+#include <math.h>
+
+#define IMU_ADDR        0x68U       /* SDO 拉低 = 0x68；拉高 = 0x69 */
+/* 读取周期。20 Hz 对航向角足够（100 Hz 对巡线/避障没有额外价值，
+ * 而且每次 bmi2_get_sensor_data() 要发十几笔阻塞式 I2C，越少越好）。
+ * ⚠️ 曾经把"小车回完 I 命令就断线"误判成这里 100 Hz 饿死了 ESP 串口 ——
+ *    真凶是电脑侧 pc_web.py 打日志时遇到 'm/s²' 触发 GBK 编码异常、
+ *    把监听线程弄死了（已修）。这一条降频属于"顺手做的合理优化"，不是修复。*/
+#define IMU_PERIOD_MS   50U         /* 20 Hz */
+
+static struct bmi2_dev s_bmi;
+static uint8_t  s_addr     = IMU_ADDR;
+static uint8_t  s_online   = 0;
+static int8_t   s_lasterr  = 0;
+static uint8_t  s_cal      = 0;
+static float    s_gz_bias  = 0.0f;         /* dps */
+static float    s_yaw_rate = 0.0f;
+static float    s_heading  = 0.0f;
+static float    s_acc[3]   = {0};          /* 车体坐标：前/右/上 */
+static float    s_gyr[3]   = {0};
+static uint32_t s_t_last   = 0;
+
+/* 量程换算（下面 set_config 里设的就是这两个量程）*/
+#define IMU_GYRO_RANGE  2000.0f            /* ±2000 dps */
+#define IMU_ACC_RANGE   4.0f               /* ±4 g */
+#define IMU_LSB_PER_DPS (32768.0f / IMU_GYRO_RANGE)   /* 16.384 */
+#define IMU_LSB_PER_G   (32768.0f / IMU_ACC_RANGE)    /* 8192 */
+
+/* ---------------------------------------------------------------- 平台层回调 */
+static int8_t imu_i2c_read(uint8_t reg, uint8_t *data, uint32_t len, void *intf_ptr)
+{
+  uint8_t addr = *(uint8_t *)intf_ptr;
+
+  if (HAL_I2C_Mem_Read(board_i2c1(), (uint16_t)(addr << 1), reg, I2C_MEMADD_SIZE_8BIT,
+                       data, (uint16_t)len, 100) != HAL_OK) {
+    return BMI2_E_COM_FAIL;
+  }
+  return BMI2_OK;
+}
+
+static int8_t imu_i2c_write(uint8_t reg, const uint8_t *data, uint32_t len, void *intf_ptr)
+{
+  uint8_t addr = *(uint8_t *)intf_ptr;
+
+  if (HAL_I2C_Mem_Write(board_i2c1(), (uint16_t)(addr << 1), reg, I2C_MEMADD_SIZE_8BIT,
+                        (uint8_t *)data, (uint16_t)len, 100) != HAL_OK) {
+    return BMI2_E_COM_FAIL;
+  }
+  return BMI2_OK;
+}
+
+static void imu_delay_us(uint32_t period, void *intf_ptr)
+{
+  (void)intf_ptr;
+  bsp_delay_ms((period + 999U) / 1000U);   /* 我们只有 ms 级延时，向上取整 */
+}
+
+/* ---------------------------------------------------------------- 初始化 */
+void imu_init(void)
+{
+  int8_t rslt;
+  struct bmi2_sens_config cfg[2];
+  uint8_t sens_list[2] = { BMI2_ACCEL, BMI2_GYRO };
+  uint8_t chip_id = 0;
+
+  /* 先读 CHIP_ID（BMI270 = 0x24），不通就别往下走了 */
+  if (HAL_I2C_Mem_Read(board_i2c1(), (uint16_t)(s_addr << 1), 0x00, I2C_MEMADD_SIZE_8BIT,
+                       &chip_id, 1, 100) != HAL_OK) {
+    s_lasterr = -1;
+    printf("IMU: I2C 无应答（0x%02X）—— 先发 D 扫总线看看\n", IMU_ADDR);
+    return;
+  }
+  if (chip_id != 0x24) {
+    s_lasterr = -2;
+    printf("IMU: CHIP_ID = 0x%02X（应为 0x24）—— 地址可能不对\n", chip_id);
+    return;
+  }
+  printf("IMU: BMI270 已识别 (CHIP_ID=0x24)\n");
+
+  s_bmi.intf     = BMI2_I2C_INTF;
+  s_bmi.read     = imu_i2c_read;
+  s_bmi.write    = imu_i2c_write;
+  s_bmi.delay_us = imu_delay_us;
+  s_bmi.intf_ptr = &s_addr;
+  s_bmi.read_write_len = 32;               /* I2C 一次最多读 32 字节（Bosch 建议）*/
+  s_bmi.config_file_ptr = NULL;
+
+  rslt = bmi270_init(&s_bmi);              /* ← 内部会上传 8KB 配置 */
+  if (rslt != BMI2_OK) {
+    s_lasterr = rslt;
+    printf("IMU: bmi270_init 失败 (rslt=%d)\n", (int)rslt);
+    return;
+  }
+
+  cfg[0].type = BMI2_ACCEL;
+  cfg[1].type = BMI2_GYRO;
+  if (bmi2_get_sensor_config(cfg, 2, &s_bmi) != BMI2_OK) {
+    printf("IMU: 取默认配置失败\n");
+    return;
+  }
+  cfg[0].cfg.acc.odr   = BMI2_ACC_ODR_100HZ;
+  cfg[0].cfg.acc.range = BMI2_ACC_RANGE_4G;
+  cfg[1].cfg.gyr.odr   = BMI2_GYR_ODR_100HZ;
+  cfg[1].cfg.gyr.range = BMI2_GYR_RANGE_2000;
+  if (bmi2_set_sensor_config(cfg, 2, &s_bmi) != BMI2_OK) {
+    printf("IMU: 设置量程/ODR 失败\n");
+    return;
+  }
+  if (bmi2_sensor_enable(sens_list, 2, &s_bmi) != BMI2_OK) {
+    printf("IMU: 使能传感器失败\n");
+    return;
+  }
+
+  s_online = 1;
+  s_t_last = bsp_millis();
+  printf("IMU: 就绪（accel ±4g / gyro ±2000dps / 100Hz）\n");
+}
+
+uint8_t imu_online(void) { return s_online; }
+int8_t  imu_last_error(void) { return s_lasterr; }
+
+/* ---------------------------------------------------------------- 读数 */
+void imu_read(void)
+{
+  struct bmi2_sens_data d = { {0}, {0}, 0 };
+  uint32_t now;
+  float dt;
+
+  if (!s_online) return;
+  now = bsp_millis();
+  if ((uint32_t)(now - s_t_last) < IMU_PERIOD_MS) return;
+
+  dt = (float)(now - s_t_last) * 0.001f;
+  s_t_last = now;
+
+  if (bmi2_get_sensor_data(&d, &s_bmi) != BMI2_OK) return;
+
+  /* 原始值 → 物理量（传感器坐标）*/
+  float ax = (float)d.acc.x / IMU_LSB_PER_G * 9.80665f;
+  float ay = (float)d.acc.y / IMU_LSB_PER_G * 9.80665f;
+  float az = (float)d.acc.z / IMU_LSB_PER_G * 9.80665f;
+  float gx = (float)d.gyr.x / IMU_LSB_PER_DPS;
+  float gy = (float)d.gyr.y / IMU_LSB_PER_DPS;
+  float gz = (float)d.gyr.z / IMU_LSB_PER_DPS;
+
+  /* 🔴 换轴到车体坐标：传感器 X=车尾、Y=车右、Z=车底（见 imu.h 文件头）
+   *    车头 = −X_s、车右 = +Y_s、车顶 = −Z_s
+   *    车体 (前, 右, 上) = (−ax, +ay, −az)、(−gx, +gy, −gz) */
+  s_acc[0] = -ax;  s_acc[1] =  ay;  s_acc[2] = -az;
+  s_gyr[0] = -gx;  s_gyr[1] =  gy;  s_gyr[2] = -gz;
+
+  /* 航向：绕车顶轴（−Z_s）的角速度，左转为正 */
+  s_yaw_rate = IMU_YAW_SIGN * (-gz);
+  if (s_cal) {
+    s_heading += s_yaw_rate * dt;
+  } else {
+    s_gz_bias = gz;                     /* 未标定时先跟着走，避免积分爆掉 */
+  }
+}
+
+float imu_yaw_rate(void) { return s_yaw_rate; }
+float imu_heading(void)  { return s_heading; }
+void  imu_reset_heading(void) { s_heading = 0.0f; }
+uint8_t imu_calibrated(void) { return s_cal; }
+
+void imu_accel(float *x, float *y, float *z)
+{
+  if (x) *x = s_acc[0];
+  if (y) *y = s_acc[1];
+  if (z) *z = s_acc[2];
+}
+
+void imu_gyro(float *x, float *y, float *z)
+{
+  if (x) *x = s_gyr[0];
+  if (y) *y = s_gyr[1];
+  if (z) *z = s_gyr[2];
+}
+
+/* ---------------------------------------------------------------- 零偏标定
+ * ⚠️ 期间车必须**完全静止**（人别碰、电机别转）。取 100 次平均。*/
+void imu_calibrate(void)
+{
+  float sum = 0.0f;
+  int   n   = 0;
+  struct bmi2_sens_data d;
+
+  if (!s_online) return;
+
+  for (int i = 0; i < 100; i++) {
+    if (bmi2_get_sensor_data(&d, &s_bmi) == BMI2_OK) {
+      sum += (float)d.gyr.z / IMU_LSB_PER_DPS;
+      n++;
+    }
+    bsp_delay_ms(5);
+  }
+  if (n == 0) return;
+
+  s_gz_bias = sum / (float)n;
+  s_heading = 0.0f;
+  s_cal = 1;
+  printf("IMU: 零偏标定完成 gz_bias=%.3f dps（航向已清零）\n", (double)s_gz_bias);
+}

@@ -47,7 +47,8 @@ $INC = @(
     "-Idrivers/CMSIS/Device/ST/STM32F4xx/Include",
     "-Idrivers/STM32F4xx_HAL_Driver/Inc",
     "-Idrivers/STM32F4xx_HAL_Driver/Inc/Legacy",
-    "-Idrivers/BSP/vl53l1x"
+    "-Idrivers/BSP/vl53l1x",
+    "-Idrivers/BSP/bmi270"
 )
 $DEF    = @("-DUSE_HAL_DRIVER", "-DSTM32F411xE")
 $OPT    = @("-Og", "-g3", "-gdwarf-2")
@@ -101,6 +102,13 @@ $BSP_SRCS = @(
     "vl53l1_platform.c"
 )
 foreach ($b in $BSP_SRCS) { $srcs += (Join-Path $root "drivers\BSP\vl53l1x\$b") }
+
+# --- BSP 组件：BMI270 官方 SensorAPI（Bosch，drivers/BSP/bmi270/）---
+$BSP2_SRCS = @(
+    "bmi270.c",
+    "bmi2.c"
+)
+foreach ($b in $BSP2_SRCS) { $srcs += (Join-Path $root "drivers\BSP\bmi270\$b") }
 
 Write-Host ""
 Write-Host "=== STM32F411 小车固件 ===" -ForegroundColor Cyan

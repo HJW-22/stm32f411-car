@@ -20,9 +20,11 @@
 #include "encoder.h"
 #include "esp8266.h"
 #include "hmi.h"
+#include "imu.h"
 #include "speed.h"
 #include "tof.h"
 #include "track.h"
+#include "turn.h"
 #include "wifi_config.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -283,6 +285,8 @@ static void cmd_help(void)
   printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
   printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
+  printf("  I       查看 IMU（姿态/航向/标定状态）· J C 标定 · J R 航向清零\r\n");
+  printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
   printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
   printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
   printf("  A S <m/s> / A T <mm>   设巡航速度 / 障碍阈值\r\n");
@@ -347,6 +351,7 @@ static void cmd_handle(char *s)
     case 'X':
       auto_enable(0);               /* 急停也要关自动避障 */
       track_follow(0);              /* 以及巡线 */
+      turn_stop();                  /* 以及定角度转弯 */
       speed_enable(0);              /* 以及退出速度环 */
       g_duty_l = 0.0f;
       g_duty_r = 0.0f;
@@ -585,6 +590,64 @@ static void cmd_handle(char *s)
       break;
     }
 
+    case 'I':                       /* I  查看 IMU：姿态 / 航向 / 标定 / 清零 */
+    {
+      float ax, ay, az, gx, gy, gz;
+      if (!imu_online()) {
+        printf("ERR IMU 未就绪（先看开机日志或发 D 扫 I2C 总线）\r\n");
+        break;
+      }
+      imu_accel(&ax, &ay, &az);
+      imu_gyro(&gx, &gy, &gz);
+      printf("OK  IMU accel 前%+.2f 右%+.2f 上%+.2f m/s² | gyro 前%+.1f 右%+.1f 上%+.1f °/s\r\n",
+             (double)ax, (double)ay, (double)az, (double)gx, (double)gy, (double)gz);
+      printf("    航向 %+.1f°  偏航率 %+.1f°/s  %s\r\n",
+             (double)imu_heading(), (double)imu_yaw_rate(),
+             imu_calibrated() ? "（已标定）" : "（未标定：发 I C 做零偏标定）");
+      break;
+    }
+
+    case 'J':                       /* J C = 零偏标定 / J R = 航向清零 */
+    {
+      char sub = 0;
+      const char *p = s + 1;
+      while ((*p == ' ') || (*p == '\t')) p++;
+      sub = *p;
+      if ((sub == 'C') || (sub == 'c')) {
+        printf("IMU: 标定中…请保持小车静止 1 秒\r\n");
+        imu_calibrate();
+      } else if ((sub == 'R') || (sub == 'r')) {
+        imu_reset_heading();
+        printf("OK  航向已清零\r\n");
+      } else {
+        printf("ERR 用法: J C = 零偏标定（车要静止）/ J R = 航向清零\r\n");
+      }
+      break;
+    }
+
+    case 'Y':                       /* Y <度>  定角度原地转弯（正 = 左转）*/
+    {
+      const char *p = s + 1;
+      float deg;
+
+      while ((*p == ' ') || (*p == '\t')) p++;
+      if (*p == '\0') {             /* 只发 Y：查当前航向 */
+        printf("OK  航向 %+.1f°  转弯%s\r\n", (double)imu_heading(),
+               turn_busy() ? "进行中" : "空闲");
+        break;
+      }
+      if (!imu_online())     { printf("ERR IMU 未就绪\r\n"); break; }
+      if (!imu_calibrated()) { printf("ERR 先做零偏标定：J C（车必须静止）\r\n"); break; }
+
+      deg = (float)atof(p);
+      if (turn_to(deg))
+        printf("OK  开始转弯：当前 %+.1f° → 目标 %+.1f°（误差容差 ±2°）\r\n",
+               (double)imu_heading(), (double)(imu_heading() + deg));
+      else
+        printf("ERR 无法启动（IMU 未就绪/未标定）\r\n");
+      break;
+    }
+
     case 'T':
       g_telemetry = (uint8_t)(g_telemetry ? 0U : 1U);
       printf("OK  遥测 %s\r\n", g_telemetry ? "开" : "关");
@@ -611,12 +674,14 @@ int main(void)
   speed_init();               /* 速度环 S3 —— 默认关闭，用 V / U 命令打开 */
   auto_init();                /* 自动避障 —— 默认关闭，用 A 命令打开 */
   track_init();               /* 8 路灰度循迹 —— 默认关闭，用 G 命令打开 */
+  turn_init();                /* 定角度转弯 —— 用 Y 命令触发 */
   adc_init();
   hmi_led_init();             /* WS2812B（PB2 bit-bang）*/
   hmi_led_set(0, 0, 32);      /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
   hmi_tft_init();             /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
   hmi_tft_bars();             /* 🔴 开机必须画一屏！只 init 不画 = 显存是随机值 → 花屏 */
   tof_init();                 /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
+  imu_init();                 /* BMI270（同一条 I2C1，0x68）—— 必须在 tof_init 之后 */
 
   printf("\r\n\r\n");
   printf("========================================\r\n");
@@ -652,10 +717,33 @@ int main(void)
       cmd_handle(line);
     }
 
+    /* 🔴 ESP 刚连上 TCP 时补打一份"上电状态报告"。
+     * 开机那 20 秒的 printf 走的是 USART1（蓝牙座），TCP 通道还没建立、全丢了。
+     * 这里不做日志缓存，直接报**当前**状态 —— 更实用。*/
+    {
+      static uint8_t reported = 0;
+      if (!reported && esp_online()) {
+        reported = 1;
+        printf("\r\n===== 上电状态报告 =====\r\n");
+        printf("  电池 : %.2f V\r\n", (double)battery_volts());
+        printf("  TOF  : %s\r\n", tof_online() ? "OK" : "★失败");
+        if (imu_online()) {
+          printf("  IMU  : OK（航向 %+.1f°，%s）\r\n", (double)imu_heading(),
+                 imu_calibrated() ? "已标定" : "未标定，发 J C");
+        } else {
+          printf("  IMU  : ★失败（err=%d）—— 发 D 扫 I2C 总线\r\n", (int)imu_last_error());
+        }
+        printf("  灰度 : 发 G 自查 · 按键 : 发 K 自查 · 屏幕 : 发 S 自查\r\n");
+        printf("========================\r\n");
+      }
+    }
+
     enc_poll();                 /* 尽量频繁：编码器增量累加（速度环 + 遥测共用同一份数据）*/
+    imu_read();                 /* BMI270：读一次（内部自限速 100 Hz）*/
     speed_tick();               /* 速度环：内部按 10 ms 自定时；没打开就立刻返回 */
     auto_tick();                /* 自动避障状态机：没打开就立刻返回 */
     track_tick();               /* 巡线闭环：内部 5 ms 自定时；没打开就立刻返回 */
+    turn_tick();                /* 定角度转弯：没在转就立刻返回 */
 
     /* --- 按键事件：50 ms 轮询，键值一变就打一行（1 Hz 遥测会漏掉快按）--- */
     if (bsp_millis() - t_key >= 50U) {
@@ -687,6 +775,8 @@ int main(void)
                (double)speed_output(0), (double)speed_output(1));
       }
       if (st) printf(" | 堵转!");
+      if (!imu_online()) printf(" | IMU=ERR(%d)", (int)imu_last_error());
+      else if (auto_enabled() || track_following() || 1) printf(" | YAW=%+.0f°", (double)imu_heading());
       if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
       if (track_following()) printf(" | TRK=%+.3f/0x%02X%s", (double)track_last_error(),
                                     (unsigned)track_bitmap(),

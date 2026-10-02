@@ -72,7 +72,18 @@ def now_str():
 
 def log(msg):
     line = f'[{now_str()}] {msg}'
-    print(line, flush=True)
+    # 🔴 控制台编码：Windows 默认 GBK，遇到 'm/s²' 这类字符会抛 UnicodeEncodeError。
+    #    这个异常如果发生在 car_thread 里会**整条监听线程死掉**（踩过一次：
+    #    现象是"小车回完一条含 ² 的日志就再也连不上"，排查了很久）。
+    try:
+        print(line, flush=True)
+    except UnicodeEncodeError:
+        try:
+            print(line.encode('gbk', 'replace').decode('gbk'), flush=True)
+        except Exception:
+            pass
+    except Exception:
+        pass
     try:
         with open(LOG_FILE, 'a', encoding='utf-8') as f:
             f.write(line + '\n')
@@ -150,7 +161,14 @@ def car_thread():
                 while b'\n' in buf:
                     raw, buf = buf.split(b'\n', 1)
                     line = raw.decode('utf-8', 'replace').rstrip('\r')
-                    handle_car_line(line)
+                    # 🔴 一行解析出错绝不能弄死监听线程
+                    try:
+                        handle_car_line(line)
+                    except Exception as e:
+                        try:
+                            log(f'!! 解析这行出错（已忽略）: {e}')
+                        except Exception:
+                            pass
         except OSError as e:
             log(f'*** 接收异常: {e}')
         finally:
@@ -302,6 +320,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    # 控制台强制 UTF-8，避免 GBK 编不出 '²' 之类的字符
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
     log('=' * 52)
     log(f'网页控制台启动：http://127.0.0.1:{WEB_PORT}')
     log(f'（小车请连到本机 {CAR_PORT} 端口；日志写到 {os.path.basename(LOG_FILE)}）')
