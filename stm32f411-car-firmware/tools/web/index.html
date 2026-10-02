@@ -155,6 +155,21 @@
         <button id="btn_zero">两轮归零</button>
       </div>
 
+      <h2 style="margin-top:14px">速度环（闭环，S3）</h2>
+      <div class="row">
+        <label>目标速度</label>
+        <input type="number" id="mps" value="0.30" step="0.05" min="-1.5" max="1.5" style="width:88px">
+        <span class="hint">m/s</span>
+        <button id="btn_go" class="go">▶ 闭环走</button>
+        <button id="btn_stop2">■ 停</button>
+      </div>
+      <div class="hint" id="spdinfo">闭环未启动 —— L/R 滑块直接给占空比（开环）</div>
+      <div class="row" style="margin-top:8px">
+        <button data-cmd="Z">退出闭环</button>
+        <button data-cmd="Q">查闭环状态</button>
+      </div>
+      <div class="hint">闭环开启后 L/R 滑块会被接管（发 L/R 会自动退出闭环）。建议先架空轮子试。</div>
+
       <h2 style="margin-top:14px">键盘驾驶（解锁后可用）</h2>
       <div class="hint">
         <kbd>W</kbd> 前进 · <kbd>S</kbd> 后退 · <kbd>A</kbd> 左转 · <kbd>D</kbd> 右转 ·
@@ -199,7 +214,7 @@ function logLine(cls, text){
 
 // ============================================================ 发命令
 async function send(cmd){
-  if (!armed && /^[LRM]/i.test(cmd.trim())) {
+  if (!armed && /^[LRMUV]/i.test(cmd.trim())) {
     logLine('sys', `已锁定，忽略驱动命令: ${cmd}`);
     return false;
   }
@@ -252,6 +267,16 @@ function onTelem(m){
   hist.push({t: Date.now(), l: lrpm, r: rrpm});
   if (hist.length > 120) hist.shift();
   draw();
+
+  // 速度环（闭环）状态
+  if (m.spd) {
+    const f = c => (c / 7130.3).toFixed(2);
+    $('spdinfo').innerHTML = `🔁 闭环中　目标 <b>${f(m.spd.tgt[0])} / ${f(m.spd.tgt[1])}</b> m/s　`
+      + `实际 <b>${f(m.spd.act[0])} / ${f(m.spd.act[1])}</b> m/s　`
+      + `输出 ${m.spd.duty[0].toFixed(2)} / ${m.spd.duty[1].toFixed(2)}`;
+  } else {
+    $('spdinfo').textContent = '闭环未启动 —— L/R 滑块直接给占空比（开环）';
+  }
 }
 
 // ============================================================ 曲线
@@ -325,6 +350,13 @@ $('btn_led').onclick = () => {
 $('btn_free').onclick = () => { const v = $('free').value.trim(); if (v){ send(v); $('free').value=''; } };
 $('free').onkeydown = e => { if (e.key === 'Enter') $('btn_free').click(); };
 $('btn_clear').onclick = () => { $('log').innerHTML = ''; };
+
+// 速度环
+$('btn_go').onclick = () => {
+  if (!armed) { logLine('sys', '⚠️ 请先解锁驱动'); return; }
+  send('V ' + $('mps').value);
+};
+$('btn_stop2').onclick = () => send('X');
 
 // ============================================================ 键盘驾驶
 const keys = {};

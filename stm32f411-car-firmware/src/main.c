@@ -19,6 +19,7 @@
 #include "encoder.h"
 #include "esp8266.h"
 #include "hmi.h"
+#include "speed.h"
 #include "wifi_config.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,6 +133,20 @@ static void motor_apply(void)
   motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, g_duty_r * (MOT_R_INVERT ? -1.0f : 1.0f));
 }
 
+/**
+ * @brief 给速度环（speed.c）用的最终写入口：直接按左右占空比驱动电机
+ *        与 motor_apply() 的区别：它不看 g_duty_l/g_duty_r，只认传进来的值。
+ */
+void motor_drive(float duty_l, float duty_r)
+{
+  if (duty_l >  1.0f) duty_l =  1.0f;
+  if (duty_l < -1.0f) duty_l = -1.0f;
+  if (duty_r >  1.0f) duty_r =  1.0f;
+  if (duty_r < -1.0f) duty_r = -1.0f;
+  motor_set(MOT_L_FWD_CH, MOT_L_REV_CH, duty_l * (MOT_L_INVERT ? -1.0f : 1.0f));
+  motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, duty_r * (MOT_R_INVERT ? -1.0f : 1.0f));
+}
+
 /* ---------------------------------------------------------------- ADC1: PB0 按键梯田 + PB1 电池 */
 static void adc_init(void)
 {
@@ -208,6 +223,11 @@ static void cmd_help(void)
   printf("  F <kHz> 改电机 PWM 频率（1~30，默认 20）\r\n");
   printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
+  printf("  ---- 速度环 S3（闭环，会覆盖 L/R）----\r\n");
+  printf("  V <m/s> 两轮按这个速度闭环，例：V 0.5\r\n");
+  printf("  U L|R|B <counts/s>  原始目标（调参用），例：U B 3000\r\n");
+  printf("  P <kp> <ki> [kd]    设 PID 参数，例：P 0.0002 0.002\r\n");
+  printf("  Q       查看速度环状态 / Z 退出速度环\r\n");
   printf("  T       遥测开关\r\n");
   printf("  ?       本帮助\r\n");
   printf("--------------\r\n");
@@ -243,6 +263,7 @@ static void cmd_handle(char *s)
     }
 
     case 'L':
+      speed_enable(0);              /* 开环命令 -> 自动退出速度环（否则会被立刻覆盖）*/
       v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
       g_duty_l = v;
       motor_apply();
@@ -250,6 +271,7 @@ static void cmd_handle(char *s)
       break;
 
     case 'R':
+      speed_enable(0);
       v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
       g_duty_r = v;
       motor_apply();
@@ -257,6 +279,7 @@ static void cmd_handle(char *s)
       break;
 
     case 'X':
+      speed_enable(0);              /* 急停也要退出速度环 */
       g_duty_l = 0.0f;
       g_duty_r = 0.0f;
       motor_stop();
@@ -327,6 +350,69 @@ static void cmd_handle(char *s)
       break;
     }
 
+    case 'V':                       /* V <m/s>  闭环：两轮按这个速度走 */
+    {
+      float mps = (float)atof(s + 1);
+      if (mps >  3.0f) mps =  3.0f;
+      if (mps < -3.0f) mps = -3.0f;
+      speed_set_mps(mps);
+      speed_enable(1);
+      printf("OK  速度环 ON：目标 %.3f m/s（%+.0f counts/s = %+.0f rpm）\r\n",
+             (double)mps, (double)(mps * SPD_COUNTS_PER_MPS),
+             (double)(mps * SPD_COUNTS_PER_MPS / SPD_COUNTS_PER_RPM));
+      break;
+    }
+
+    case 'U':                       /* U L|R|B <counts/s>  原始目标（调参用）*/
+    {
+      char  w   = 'B';
+      float cps = 0.0f;
+      if (sscanf(s + 1, " %c %f", &w, &cps) == 2) {
+        if ((w == 'L') || (w == 'l'))      speed_set_target(SPD_WHEEL_L, cps);
+        else if ((w == 'R') || (w == 'r')) speed_set_target(SPD_WHEEL_R, cps);
+        else                               speed_set_both(cps);
+        speed_enable(1);
+        printf("OK  %c 目标 %+.0f counts/s（%+.0f rpm / %+.3f m/s）\r\n", w,
+               (double)cps, (double)(cps / SPD_COUNTS_PER_RPM), (double)(cps / SPD_COUNTS_PER_MPS));
+      } else {
+        printf("ERR 用法: U L|R|B <counts/s>   例: U B 3000\r\n");
+      }
+      break;
+    }
+
+    case 'P':                       /* P <kp> <ki> [kd]  设 PID 参数 */
+    {
+      float kp = 0.0f, ki = 0.0f, kd = 0.0f;
+      int   n  = sscanf(s + 1, "%f %f %f", &kp, &ki, &kd);
+      if (n >= 2) {
+        if (n < 3) kd = 0.0f;
+        speed_set_gains(kp, ki, kd);
+        printf("OK  PID  kp=%.6f  ki=%.6f  kd=%.6f\r\n",
+               (double)kp, (double)ki, (double)kd);
+      } else {
+        printf("ERR 用法: P <kp> <ki> [kd]   例: P 0.0002 0.002\r\n");
+      }
+      break;
+    }
+
+    case 'Q':                       /* Q  查看速度环状态 */
+    {
+      float kp, ki, kd;
+      speed_get_gains(&kp, &ki, &kd);
+      printf("OK  速度环 %s | kp=%.6f ki=%.6f kd=%.6f | 堵转标志=%u\r\n",
+             speed_enabled() ? "ON" : "OFF", (double)kp, (double)ki, (double)kd,
+             (unsigned)speed_stalled());
+      printf("    L 目标%+7.0f 实测%+7.0f 输出%+.3f | R 目标%+7.0f 实测%+7.0f 输出%+.3f\r\n",
+             (double)speed_target(0), (double)speed_actual(0), (double)speed_output(0),
+             (double)speed_target(1), (double)speed_actual(1), (double)speed_output(1));
+      break;
+    }
+
+    case 'Z':                       /* Z  退出速度环（回开环）*/
+      speed_enable(0);
+      printf("OK  速度环 OFF（占空比已归零，可用 L/R 直接给）\r\n");
+      break;
+
     case 'W':                       /* W 0/1  诊断 WS2812B 数据线的静态电平 */
     {
       int v = atoi(s + 1);
@@ -365,6 +451,7 @@ int main(void)
   bsp_init();                 /* 时钟 100 MHz + GPIO + USART1 */
   motor_pwm_init();           /* 先把 TIM2 起起来，但占空比全 0 */
   enc_init();                 /* TIM3/TIM4 编码器接口（S2）*/
+  speed_init();               /* 速度环 S3 —— 默认关闭，用 V / U 命令打开 */
   adc_init();
   hmi_led_init();             /* WS2812B（PB2 bit-bang）*/
   hmi_led_set(0, 0, 32);      /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
@@ -405,6 +492,9 @@ int main(void)
       cmd_handle(line);
     }
 
+    enc_poll();                 /* 尽量频繁：编码器增量累加（速度环 + 遥测共用同一份数据）*/
+    speed_tick();               /* 速度环：内部按 10 ms 自定时；没打开就立刻返回 */
+
     /* --- 按键事件：50 ms 轮询，键值一变就打一行（1 Hz 遥测会漏掉快按）--- */
     if (bsp_millis() - t_key >= 50U) {
       uint16_t raw;
@@ -422,11 +512,20 @@ int main(void)
     /* 每 1 s 打一次状态（含编码器增量 = 过去 1 秒的 counts，÷14.56 就是 rpm）*/
     if (g_telemetry && (bsp_millis() - t_print >= 1000U)) {
       t_print = bsp_millis();
-      int32_t dl = enc_left_delta();
-      int32_t dr = enc_right_delta();
-      printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s\r\n",
+      int32_t dl = enc_take_left();
+      int32_t dr = enc_take_right();
+      uint8_t st = speed_stalled();
+      printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s",
              (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r,
              (long)dl, (long)dr, (unsigned)hmi_key_poll(), esp_online() ? "ON" : "OFF");
+      if (speed_enabled()) {
+        printf(" | SPD tgt=%+.0f/%+.0f act=%+.0f/%+.0f d=%+.2f/%+.2f",
+               (double)speed_target(0), (double)speed_target(1),
+               (double)speed_actual(0), (double)speed_actual(1),
+               (double)speed_output(0), (double)speed_output(1));
+      }
+      if (st) printf(" | 堵转!");
+      printf("\r\n");
     }
 
     /* TODO v0.4：编码器 TIM3/TIM4、循迹 ADC、I2C 传感器、TFT、WS2812B、PID、堵转保护 */

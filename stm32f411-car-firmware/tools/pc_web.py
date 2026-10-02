@@ -43,6 +43,10 @@ TELEM_RE = re.compile(
     r'L=(?P<l>[+-][\d.]+)\s+R=(?P<r>[+-][\d.]+)\s*\|\s*'
     r'encL=\s*(?P<encl>[+-]?\d+)\s+encR=\s*(?P<encr>[+-]?\d+)\s*\|\s*'
     r'KEY=(?P<key>\d+)\s*\|\s*W=(?P<wifi>\w+)'
+    # 速度环开启时固件会多打一段：SPD tgt=L/R act=L/R d=L/R
+    r'(?:\s*\|\s*SPD tgt=(?P<stl>[+-][\d.]+)/(?P<str>[+-][\d.]+)'
+    r'\s+act=(?P<sal>[+-][\d.]+)/(?P<sar>[+-][\d.]+)'
+    r'\s+d=(?P<sdl>[+-][\d.]+)/(?P<sdr>[+-][\d.]+))?'
 )
 KEY_RE = re.compile(r'\[KEY\]\s*(?P<from>\d+)\s*->\s*(?P<to>\d+)\s*\(raw=(?P<raw>\d+),\s*(?P<v>[\d.]+)\s*V\)')
 
@@ -173,6 +177,12 @@ def handle_car_line(line):
             'encl': int(d['encl']), 'encr': int(d['encr']),
             'key': int(d['key']), 'wifi': d['wifi'],
         }
+        if d.get('stl') is not None:          # 速度环开着才有这一段
+            telem['spd'] = {
+                'tgt':  [float(d['stl']), float(d['str'])],
+                'act':  [float(d['sal']), float(d['sar'])],
+                'duty': [float(d['sdl']), float(d['sdr'])],
+            }
         _state['last_telem'] = telem
         broadcast({'t': 'telem', **telem})
         log('RX  ' + line)
