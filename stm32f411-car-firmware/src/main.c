@@ -943,7 +943,10 @@ static void task_tune(void)
  *      · 全程非阻塞（状态机 + 定时），跑的时候主循环照常转
  */
 #define DZ_STEP       0.02f   /* 每档加多少占空比 */
-#define DZ_STEP_MS    150U    /* 每档停留多久（要够轮子起转）*/
+/* 🔴 每档停留时间：150 ms 太短 —— 电机从"给上电"到"真转起来"可能要 200~300 ms，
+ *    停不够就会把"还没起转"误判成"死区比实际更高"。
+ *    2026-10-02 第一轮实测（150 ms）得 0.40~0.42，改成 400 ms 复测取准。*/
+#define DZ_STEP_MS    400U    /* 每档停留多久（要 > 电机起转时间）*/
 #define DZ_MAX        0.60f   /* 扫到多少收工（超过 0.6 还不动就是坏了）*/
 #define DZ_MOVE_CPS   60.0f   /* 认为"动了"的转速门限 counts/s */
 
@@ -964,6 +967,13 @@ static void start_deadzone_sweep(void)
   g_duty_l = 0.0f;
   g_duty_r = 0.0f;
   motor_stop();
+
+  /* 🔴 先把这个通道攒的**历史增量**取走丢掉。
+   *    不丢的话第一档采样会把"开机以来累积的 counts"当成这一档的增量
+   *    （踩过：手拨过轮子后启动自测，第一档 0.00 就误判成"已起转"）。*/
+  (void)enc_take(ENC_C_DIAG, 0);
+  (void)enc_take(ENC_C_DIAG, 1);
+
   printf("DEADZONE: 开始自测（开环 0.00→%.2f，每档 %u ms）—— 轮子必须架空！\r\n",
          (double)DZ_MAX, (unsigned)DZ_STEP_MS);
 }
