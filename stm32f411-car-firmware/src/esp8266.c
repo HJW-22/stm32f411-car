@@ -110,15 +110,12 @@ static void rsp_snapshot(void)
 /* ================================================================ AT 收发
  * 0 = 命中 ack；1 = ERROR/FAIL；2 = 超时；3 = 一直 busy
  *
- * 🔴 2026-10-02 唯一的一处改动（其余逻辑与官方驱动完全一致，别再动）：
- *    加上**单次调用的总耗时上限** ESP_CMD_BUDGET_MS（3 s）。
- *
- *    原因：桥接服务不在时，连接重试会把主循环一占就是 25 s 以上
- *    （AT+CWJAP 20 s + RESTORE 4 s + 硬件复位 1.6 s …），期间编码器、
- *    速度环、遥测、心跳灯全停 —— 现象就是"整机假死、PC13 冻住"。
- *
- *    做法：一旦这次调用已经耗掉 3 s，就立刻返回"超时"，把控制权还给主循环，
- *    下一轮 esp_task() 再重试。AT 指令序列本身一个字节都没改。
+ * 🔴 相对原版**唯一的改动**（2026-10-02 加，其余全部与正点原子原版一致）：
+ *    加一个"单次调用总耗时上限" ESP_CMD_BUDGET_MS。
+ *    原因：桥接/WiFi 不在时，连接重试会把主循环一占 25 s 以上
+ *    （AT+CWJAP 20 s + RESTORE 4 s + 硬件复位 1.6 s），期间编码器、速度环、
+ *    遥测、心跳灯全停 —— 现象就是"整机假死"。加了预算后最坏只占 3 s 就让出。
+ *    AT 指令序列本身一个字节都没改。
  */
 #define ESP_CMD_BUDGET_MS   3000U
 
@@ -147,8 +144,6 @@ static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
     t0 = bsp_millis();
     for (;;) {
       if ((bsp_millis() - t0) >= to_ms) { rsp_snapshot(); return 2U; }
-
-      /* 🔴 本次调用已经占用主循环太久：立刻让出去，下一轮再试 */
       if ((bsp_millis() - t_begin) >= ESP_CMD_BUDGET_MS) { rsp_snapshot(); return 2U; }
 
       if (s_rx_len > 0U) {
@@ -169,7 +164,7 @@ static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
       }
     }
 
-    /* busy 重试也要受同一个预算约束，否则 5 次 × 300 ms 会再拖 1.5 s */
+    /* busy 重试也受同一个预算约束，否则 5 次 × 300 ms 会再拖 1.5 s */
     if ((bsp_millis() - t_begin) >= ESP_CMD_BUDGET_MS) { rsp_snapshot(); return 2U; }
   }
 }
@@ -220,22 +215,21 @@ static uint8_t esp_do_connect(void)
   }
 
   /* ---------- 🔴 先写死静态 IP，再去关联 AP（顺序不能反！）
-   * 现象：模块能关联上路由器，却**一直拿不到 DHCP 地址**（等不到 "WIFI GOT IP"），
-   *       固件 20 s 判超时 → 重试 → 模块掉线重连，死循环。
-   * 对策：关联**之前**就把静态地址下发好，让模块这一步就不需要 DHCP。
-   *       （踩过的坑：一开始写在 CWJAP 之后 —— 关联本来就失败，
-   *         那一步永远执行不到，等于没改。）*/
+   * 实测（2026-10-02）：模块能连上路由器（回 "WIFI CONNECTED"），
+   * 却**一直拿不到 DHCP 地址**（等不到 "WIFI GOT IP"）⇒ 关联这一步永远超时。
+   * 对策：关联**之前**就把静态地址下发好，让模块这一步不需要 DHCP。
+   * ⚠️ 必须写在 AT+CWJAP 之前 —— 写在后面的话关联本来就失败，那步永远执行不到。
+   * 容错：回 ERROR 也继续（有些固件不支持这条），用 1.5 s 短超时+只等一个字符。*/
   sprintf(cmd, "AT+CIPSTA=\"%s\",\"%s\",\"%s\"",
           WIFI_STATIC_IP, WIFI_STATIC_GW, WIFI_STATIC_MASK);
-  (void)esp_cmd(cmd, "K", 1500U);     /* 容错：回 ERROR 也继续 */
+  (void)esp_cmd(cmd, "K", 1500U);
   bsp_delay_ms(200);
 
   /* ---------- 连 WiFi ----------
-   * 🔴 等的关键字要跟着"用不用 DHCP"走：
-   *    · DHCP 方式：关联成功后模块会回 "WIFI GOT IP"（拿到地址的标志）
+   * 🔴 等待关键字要跟着"用不用 DHCP"走：
+   *    · DHCP 方式：关联成功后会回 "WIFI GOT IP"（拿到地址的标志）
    *    · 静态 IP 方式：模块**只回 "WIFI CONNECTED" + "OK"**，永远不会有
-   *      "WIFI GOT IP" —— 死等它必然 20 s 超时（踩过：这就是配了静态 IP
-   *      之后 s_err 还是 "join ap" 的原因）。
+   *      "WIFI GOT IP" —— 死等它必然超时（这就是加了静态 IP 后还报 "join ap" 的原因）。
    *    所以先等 "WIFI CONNECTED"（关联成功的直接证据），拿不到再退一步等 "OK"。*/
   sprintf(cmd, "AT+CWJAP=\"%s\",\"%s\"", WIFI_SSID, WIFI_PWD);
   if ((esp_cmd(cmd, "WIFI CONNECTED", 20000U) != 0U) &&

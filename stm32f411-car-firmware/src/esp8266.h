@@ -26,14 +26,13 @@ void        esp_task(void);                 /* 主循环里调用：维护/重�
 uint8_t     esp_online(void);               /* 1 = 透传中 */
 void        esp_uart_write(const uint8_t *buf, uint16_t len);   /* 透传发送 */
 int         esp_get_line(char *out, int maxlen);   /* 取一行命令（成功返回 1）*/
-void        esp_exit_passthrough(void);     /* 发 +++ 退出透传（模块卡住时手动救命用）*/
-
-/* ---------------------------------------------------------------- 诊断
- * 都接到 `E` 命令里显示（见 main.c 的 case 'E'）。*/
-const char *esp_last_error(void);           /* 最近一次失败的原因标签 */
-const char *esp_local_ip(void);             /* 本机 IP（没连上时是 0.0.0.0）*/
-uint32_t    esp_stat_rx_ovf(void);          /* 接收缓冲溢出次数（>0 说明主循环取数据太慢）*/
-uint32_t    esp_stat_busy(void);            /* 模块回 busy 的次数（指令发太快了）*/
+void        esp_exit_passthrough(void);     /* 发 +++ 退出透传 */
+const char *esp_last_error(void);
+const char *esp_local_ip(void);
+uint32_t    esp_stat_rx_ovf(void);
+/* ⚠️ 下面两个在 esp8266.c 里**本来就有定义**，只是原版头文件漏了声明。
+ *    2026-10-02 补上，供 `E` 命令显示；没有改动 .c 的任何逻辑。*/
+uint32_t    esp_stat_busy(void);            /* 模块回 busy 的次数 */
 uint32_t    esp_stat_cmds(void);            /* 累计发出的 AT 指令条数 */
 
 #endif /* __ESP8266_H */

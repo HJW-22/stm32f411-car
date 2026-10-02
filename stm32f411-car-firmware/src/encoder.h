@@ -24,7 +24,8 @@ void    enc_reset(void);
 #define ENC_C_SPEED   0     /* 速度环：10 ms 一次 */
 #define ENC_C_TELEM   1     /* 遥测：1 s 一次 */
 #define ENC_C_AUTO    2     /* 自动避障：转向里程 */
-#define ENC_C_COUNT   3
+#define ENC_C_DIAG    3     /* 诊断：死区自测（开环扫占空比时看轮子转没转）*/
+#define ENC_C_COUNT   4     /* ⚠️ 加通道时**必须**改这里，否则数组越界 */
 
 void    enc_poll(void);
 int32_t enc_take(int consumer, int wheel);   /* wheel: 0 = 左轮, 1 = 右轮 */

@@ -22,6 +22,7 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "heartbeat.h"      /* PC13 心跳灯：在 SysTick 中断里翻转（不走主循环）*/
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -187,6 +188,13 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
+
+  /* 🔴 心跳灯在这里翻转（不是主循环！）—— 2026-10-02
+   *    ESP 连接一卡住，主循环停摆 ⇒ 主循环里的灯就冻住了，
+   *    于是"主循环死了"和"只是网络不通"根本分不出来（排查吃过亏）。
+   *    放进中断后：灯还在闪 = 中断活着 = MCU 没死。
+   *    它只写 GPIO 的 BSRR 寄存器（几十个周期），不影响 HAL_IncTick 的时基精度。*/
+  heartbeat_tick_isr();
 
   /* USER CODE END SysTick_IRQn 1 */
 }

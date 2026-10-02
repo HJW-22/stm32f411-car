@@ -19,6 +19,7 @@
 #include "bsp.h"
 #include "encoder.h"
 #include "esp8266.h"
+#include "esp_diag.h"   /* W 3/4/5：ESP 复位脚电平诊断（驱动主体保持原版）*/
 #include "hmi.h"
 #include "imu.h"
 #include "speed.h"
@@ -27,6 +28,7 @@
 #include "turn.h"
 #include "wifi_config.h"
 #include "sched.h"
+#include <math.h>      /* fabsf：死区自测判"轮子动了没有" */
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -46,6 +48,14 @@ static uint8_t g_telemetry = 1U; /* 1 = 每秒打印一次状态 */
  *  ⚠️ 只打两个数，别往这行里加别的东西，否则高频率会被串口拖垮。*/
 #define YAW_FAST_MS 10U
 static uint8_t g_yaw_fast = 0U; /* 1 = 高频航向输出开（周期由调度器管）*/
+
+/* 调参模式（见 task_tune）：1 = 开。
+ * 报文以 'T' 开头，跟 1 Hz 遥测的 '[' 区分得开，PC 脚本好抓。*/
+#define TUNE_PERIOD_MS 20U
+static uint8_t g_tune = 0U;
+
+/* 死区自测的入口（定义在后面，这里先声明：命令处理要用）*/
+static void start_deadzone_sweep(void);
 
 /* 当前 PWM 的 ARR（可用 `F <kHz>` 命令运行时改）
  * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1)
@@ -228,7 +238,7 @@ uint16_t board_adc_read(uint32_t channel) {
  *   L 0.3   左轮占空比（最大 ±CMD_DUTY_MAX）
  *   R -0.3  右轮占空比
  *   X       急停（两轮占空比清零）
- *   M L/R/0 诊断：该轮 IN2 输出 100% 静态（万用表才好量）
+ *   N L/R/0 诊断：该轮 IN2 输出 100% 静态（万用表才好量）
  *   T       遥测开关
  *   ?       帮助
  */
@@ -301,7 +311,7 @@ static void cmd_help(void) {
   printf("  L <v>   左轮占空比 (%+.1f ~ %+.1f)\r\n", -CMD_DUTY_MAX, CMD_DUTY_MAX);
   printf("  R <v>   右轮占空比\r\n");
   printf("  X       急停（清零）\r\n");
-  printf("  M L/R/0 诊断：该轮 IN2 输出 100%% 静态（万用表才好量）\r\n");
+  printf("  N L/R/0 诊断：该轮 IN2 输出 100%% 静态（万用表才好量）\r\n");
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
@@ -311,6 +321,8 @@ static void cmd_help(void) {
   printf("  W 2     强制退出 ESP 透传（模块卡在透传、AT 指令被吞时用）\r\n");
   printf("  E       调度器体检：各环周期/抖动/耗时 + WiFi 诊断（调参必看）\r\n");
   printf("  E R     清零调度统计（调参前后对比）\r\n");
+  printf("  M 0/1   调参模式：每 20 ms 打目标/实测/输出/偏差/航向（配 tools\\tune.py）\r\n");
+  printf("  M D     死区自测（⚠️ 轮子会转，先架空）\r\n");
   printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
   printf("  I       查看 IMU（姿态/航向/标定状态）· J C 标定 · J R 航向清零\r\n");
   printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
@@ -345,7 +357,8 @@ static void cmd_handle(char *s) {
     c = (char)(c - 'a' + 'A');
 
   switch (c) {
-  case 'M': /* 诊断：静态 100%，万用表才好量（轮子必须架空！）*/
+  case 'N': /* 电机静态诊断：N L/R/0（万用表量 IN2 电平；轮子必须架空！）
+             * ⚠️ 2026-10-02 从 'M' 改成 'N'：'M' 让给"调参模式"了。*/
   {
     const char *p = s + 1;
     while ((*p == ' ') || (*p == '\t'))
@@ -568,8 +581,14 @@ static void cmd_handle(char *s) {
        * 用这个强制回 AT 模式（"+++" 的时序由驱动内部处理）。*/
       esp_exit_passthrough();
       printf("OK  已请求退出透传（约 1 秒后自动重连）\r\n");
+    } else if (v == 3 || v == 4) {
+      /* 把 ESP 复位脚钉在固定电平，用万用表量"复位线通不通"（见 esp8266.c 注释）*/
+      esp_rst_pin_force((v == 3) ? 0 : 1);
+    } else if (v == 5) {
+      esp_rst_pin_release();
     } else {
-      printf("ERR 用法: W 0 = 拉低 / W 1 = 释放 / W 2 = 退出 ESP 透传\r\n");
+      printf("ERR 用法: W 0 = WS 拉低 / W 1 = WS 释放 / W 2 = 退出 ESP 透传\r\n");
+      printf("         W 3 = ESP 复位脚钉低 / W 4 = 钉高 / W 5 = 交回驱动\r\n");
     }
     break;
   }
@@ -690,6 +709,31 @@ static void cmd_handle(char *s) {
            (double)ay, (double)az, (double)gx, (double)gy, (double)gz);
     printf("    航向 %+.1f°  偏航率 %+.1f°/s  %s\r\n", (double)imu_heading(), (double)imu_yaw_rate(),
            imu_calibrated() ? "（已标定）" : "（未标定：发 I C 做零偏标定）");
+    break;
+  }
+
+  case 'M': /* M 0/1 调参模式 · M D 死区自测 · M ? 说明 */
+  {
+    char sub;
+    float val = 0.0f;
+    sub = parse_sub(s + 1, &val, 0);
+
+    if (sub == '0' || sub == '1') {
+      g_tune = (uint8_t)(sub - '0');
+      printf("OK  调参模式 %s（%u ms 一条，用 PC 脚本抓更好读）\r\n",
+             g_tune ? "ON" : "OFF", (unsigned)TUNE_PERIOD_MS);
+    } else if (sub == 'D') {
+      /* 死区自测：轮子会被驱动，必须架空（见 §调参撞墙检查表 ②）*/
+      start_deadzone_sweep();
+    } else {
+      printf("---- 调参模式说明 ----\r\n");
+      printf("  M 1     开（每 %u ms 一条：目标/两轮实测/输出/偏差/航向）\r\n",
+             (unsigned)TUNE_PERIOD_MS);
+      printf("  M 0     关\r\n");
+      printf("  M D     死区自测（⚠️ 轮子会转，必须先架空！）\r\n");
+      printf("  建议   配合 tools/tune.py 抓数据，自动算超调/上升时间\r\n");
+      printf("----------------------\r\n");
+    }
     break;
   }
 
@@ -860,6 +904,118 @@ static void task_telem(void) {
   printf("\r\n");
 }
 
+/* ---------- 调参模式（`M 1` / `M 0`）----------
+ * 🔴 为什么需要它：
+ *    常规遥测 1 Hz 一条、150 字节。用 1 Hz 的数据调 PID **是不可能的** ——
+ *    看不到超调、看不到抖动、看不到上升时间，等于闭着眼调。
+ *    1 Hz 的那条是"人看状态"用的，这条是"调参看响应"用的。
+ *
+ * 报文格式（一行 ~40 字节，20 ms 一条 = 约 16% 带宽，**不会堵串口**）：
+ *     调 <ms> T<目标> L<实测><输出> R<实测><输出> E<偏差> Y<航向> C<转弯>
+ * 只看 6 个数，够算：超调 / 稳态误差 / 上升时间 / 两轮差。
+ *
+ * ⚠️ 别往这行里加字段。115200 下 40 字节 ≈ 3.5 ms，50 Hz 已经用了 17% 带宽；
+ *    之前 `Y H` 用 10 ms 全速打印，直接把串口堵死、命令都排不进去（踩过）。*/
+#define TUNE_PERIOD_MS   20U
+
+static void task_tune(void)
+{
+  if (!g_tune) return;
+  printf("T %lu %+.0f %+.0f %+.3f %+.0f %+.3f %+.0f %+.1f %u\r\n",
+         (unsigned long)bsp_millis(),
+         (double)speed_target(SPD_WHEEL_L),
+         (double)speed_actual(SPD_WHEEL_L), (double)speed_output(SPD_WHEEL_L),
+         (double)speed_actual(SPD_WHEEL_R), (double)speed_output(SPD_WHEEL_R),
+         (double)track_last_error(), (double)imu_heading(),
+         (unsigned)turn_busy());
+}
+
+/* ================================================================ 死区自测
+ * 🔴 为什么要量它（见 待办-调参撞墙检查表.md ②）：
+ *    电机低于某个占空比**根本不转**（实测 0.35~0.40）。不知道这个数就会出现
+ *    "小增益怎么给都不动、一大就猛冲" —— 看着像 PID 没调好，其实是死区。
+ *    速度环的 SPD_FF_DUTY=0.38 就是照它取的，所以这个数一变（换电池/改机械）
+ *    前馈也得跟着改。
+ *
+ * 做法：**开环**给两轮同一个占空比，从 0.00 每 150 ms 加 0.02，一边加一边看
+ *      编码器有没有动。第一次"持续性转动"的占空比就是死区。
+ *      · 用开环（不走速度环）：速度环会把死区绕过去，量不出来
+ *      · 全程非阻塞（状态机 + 定时），跑的时候主循环照常转
+ */
+#define DZ_STEP       0.02f   /* 每档加多少占空比 */
+#define DZ_STEP_MS    150U    /* 每档停留多久（要够轮子起转）*/
+#define DZ_MAX        0.60f   /* 扫到多少收工（超过 0.6 还不动就是坏了）*/
+#define DZ_MOVE_CPS   60.0f   /* 认为"动了"的转速门限 counts/s */
+
+static uint8_t  s_dz_on   = 0U;
+static float    s_dz_duty = 0.0f;
+static uint32_t s_dz_t    = 0U;
+static float    s_dz_lo   = -1.0f;   /* 结果：左轮起转占空比（-1 = 未测出）*/
+static float    s_dz_hi   = -1.0f;   /* 结果：右轮起转占空比 */
+
+static void start_deadzone_sweep(void)
+{
+  s_dz_on   = 1U;
+  s_dz_duty = 0.0f;
+  s_dz_lo   = -1.0f;
+  s_dz_hi   = -1.0f;
+  s_dz_t    = bsp_millis();
+  speed_enable(0);                    /* 必须开环，否则速度环会把死区绕过去 */
+  g_duty_l = 0.0f;
+  g_duty_r = 0.0f;
+  motor_stop();
+  printf("DEADZONE: 开始自测（开环 0.00→%.2f，每档 %u ms）—— 轮子必须架空！\r\n",
+         (double)DZ_MAX, (unsigned)DZ_STEP_MS);
+}
+
+/* 死区自测推进（挂在调度器上，50 ms 一次；没在跑就立刻返回）*/
+static void task_deadzone(void)
+{
+  int32_t dl, dr;
+  float   vl, vr;
+
+  if (!s_dz_on) return;
+  if ((uint32_t)(bsp_millis() - s_dz_t) < DZ_STEP_MS) return;
+  s_dz_t = bsp_millis();
+
+  /* 这一档两轮各转了多少 → 换算成 counts/s */
+  dl = enc_take(ENC_C_DIAG, 0);
+  dr = enc_take(ENC_C_DIAG, 1);
+  vl = (float)dl * (1000.0f / (float)DZ_STEP_MS);
+  vr = (float)dr * (1000.0f / (float)DZ_STEP_MS);
+
+  printf("DZ %.2f L%+.0f R%+.0f\r\n", (double)s_dz_duty, (double)vl, (double)vr);
+
+  if ((s_dz_lo < 0.0f) && (fabsf(vl) > DZ_MOVE_CPS)) s_dz_lo = s_dz_duty;
+  if ((s_dz_hi < 0.0f) && (fabsf(vr) > DZ_MOVE_CPS)) s_dz_hi = s_dz_duty;
+
+  if ((s_dz_lo >= 0.0f) && (s_dz_hi >= 0.0f)) {          /* 两轮都找到起转点 */
+    printf("DEADZONE: 结果 左轮 %.2f 右轮 %.2f（速度环前馈现在用的是 0.38）\r\n",
+           (double)s_dz_lo, (double)s_dz_hi);
+    s_dz_on = 0U;
+    g_duty_l = 0.0f;
+    g_duty_r = 0.0f;
+    motor_stop();
+    return;
+  }
+
+  s_dz_duty += DZ_STEP;
+  if (s_dz_duty > DZ_MAX) {                              /* 扫到底了 */
+    printf("DEADZONE: 扫到 %.2f 仍没起转 —— 左轮 %s / 右轮 %s（查供电与接线）\r\n",
+           (double)DZ_MAX, (s_dz_lo >= 0.0f) ? "OK" : "★没动",
+           (s_dz_hi >= 0.0f) ? "OK" : "★没动");
+    s_dz_on = 0U;
+    g_duty_l = 0.0f;
+    g_duty_r = 0.0f;
+    motor_stop();
+    return;
+  }
+
+  g_duty_l = s_dz_duty;               /* 开环直接写两轮 */
+  g_duty_r = s_dz_duty;
+  motor_apply();
+}
+
 /* ================================================================ 调度任务表
  * 顺序 = 执行顺序：快而关键的在前，慢的在后。
  * 预算（budget_us）依据：各环实测执行时间 × 2 倍余量（实测值见 `E` 命令）。
@@ -871,12 +1027,22 @@ static void task_telem(void) {
 sched_task_t g_tasks[] = {
     /* 名字        函数            周期ms  预算us   t_next n max sum over miss */
     {"enc", task_enc, 1, 200, 0, 0, 0, 0, 0, 0},           /* 1 kHz，最频繁 */
-    {"esp", task_esp, 2, 2000, 0, 0, 0, 0, 0, 0},          /* WiFi 维护（非阻塞）*/
+    /* 🔴 esp 的预算 6000 µs 是**故意给大**的，不是写错：
+     *    模块卡住时的恢复动作（硬复位 = 拉低 200 ms + 静默 2 s；一轮 AT 试探）
+     *    是**整段连续延时**——用户实测"AT 和复位之间必须给足延迟，否则模块不理人"。
+     *    所以这个任务最长会阻塞 ~2~6 秒。
+     *    ✅ 可以接受，因为：① 只在**联网异常**时才发生，正常联网走不到；
+     *                      ② 比原来的"无上限 10.6 秒"已经收窄；
+     *                      ③ 期间电机是停的（没人在跑车还去折腾模块）。
+     *    ❌ 不可以接受的是：这个数再往上长。`E` 命令里看到 esp 超预算就要警惕。*/
+    {"esp", task_esp, 2, 6000, 0, 0, 0, 0, 0, 0},          /* WiFi 维护（异常时可阻塞数秒）*/
     {"imu", task_imu, 10, 1200, 0, 0, 0, 0, 0, 0},         /* 100 Hz，I2C 读+积分 */
     {"speed", task_speed, 10, 800, 0, 0, 0, 0, 0, 0},      /* 100 Hz，速度环 ×2 */
     {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},     /* 100 Hz，巡线/转弯二选一 */
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},        /* 避障状态机 */
     {"yawfast", task_yaw_fast, 10, 400, 0, 0, 0, 0, 0, 0}, /* 高频航向（默认关）*/
+    {"tune", task_tune, 20, 800, 0, 0, 0, 0, 0, 0},        /* 调参模式（默认关）*/
+    {"deadzone", task_deadzone, 50, 400, 0, 0, 0, 0, 0, 0}, /* 死区自测（默认关）*/
     {"key", task_key, 50, 300, 0, 0, 0, 0, 0, 0},          /* 按键轮询 */
     {"telem", task_telem, 1000, 20000, 0, 0, 0, 0, 0, 0},  /* 1 Hz 遥测（最长）*/
 };
@@ -923,10 +1089,8 @@ int main(void) {
   char line[64];
 
   while (1) {
-    /* 心跳灯：内部 500 ms 自定时、非阻塞。
-     * ⚠️ 必须在主循环里反复调用 —— 这是"主循环还活着"的唯一外部指示。
-     *    （待办：挪进 SysTick 中断，这样主循环卡住时灯还会闪，见 bsp.h 注释）*/
-    bsp_heartbeat();
+    /* 心跳灯已经在 SysTick 中断里翻（heartbeat.c），主循环不用管。
+     * 所以"PC13 还在闪"就证明中断没死，问题只可能在主循环/外设。*/
 
     sched_run(); /* 🔴 所有控制环都在这里按周期跑（见 sched.c）*/
 

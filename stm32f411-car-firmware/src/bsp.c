@@ -19,6 +19,7 @@
  */
 #include "bsp.h"
 #include "esp8266.h"        /* printf 走 TCP 还是 USART1，由 esp_online() 决定 */
+#include "heartbeat.h"      /* PC13 心跳灯（SysTick 中断里翻转）*/
 #include <stdio.h>
 
 UART_HandleTypeDef huart1;
@@ -173,20 +174,22 @@ int _write(int fd, char *ptr, int len)
     esp_uart_write((const uint8_t *)ptr, (uint16_t)len);
     return len;
   }
-  HAL_UART_Transmit(&huart1, (uint8_t *)ptr, (uint16_t)len, HAL_MAX_DELAY);
+  HAL_UART_Transmit(&huart1, (uint8_t *)ptr, (uint16_t)len, BSP_UART_TX_TO_MS);
   return len;
 }
 
-/* ---------------------------------------------------------------- 心跳 */
-void bsp_heartbeat(void)
-{
-  static uint32_t t = 0;
-  if (bsp_millis() - t >= 500U) { t = bsp_millis(); LED_TOGGLE(); }
-}
+/* ---------------------------------------------------------------- 心跳
+ * 🔴 心跳灯已搬进 **SysTick 中断**（heartbeat.c），主循环版的 bsp_heartbeat() 已删除。
+ *    原因：ESP 连接重试一卡住主循环就停摆 → 灯冻住 →
+ *    「主循环死了」和「只是网络不通」完全分不出来（这次排查吃了这个亏）。
+ *    现在灯只在中断里翻转：**灯还在闪 = MCU 没死**。
+ */
 
 void bsp_init(void)
 {
   clock_init();
   gpio_init();
   bsp_uart_init(BT_BAUD);
+  dwt_init();                 /* 微秒计时（调度器量各环耗时用）*/
+  heartbeat_init();           /* PC13 交给 SysTick 里的节奏发生器 */
 }
