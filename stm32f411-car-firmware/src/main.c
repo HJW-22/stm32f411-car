@@ -34,9 +34,9 @@ TIM_HandleTypeDef htim2;
 ADC_HandleTypeDef hadc1;
 
 /* ---------------------------------------------------------------- 运行时状态 */
-static float   g_duty_l = 0.0f;      /* 左轮命令 -1.0 ~ +1.0 */
-static float   g_duty_r = 0.0f;      /* 右轮命令 */
-static uint8_t g_telemetry = 1U;     /* 1 = 每秒打印一次状态 */
+static float g_duty_l = 0.0f;    /* 左轮命令 -1.0 ~ +1.0 */
+static float g_duty_r = 0.0f;    /* 右轮命令 */
+static uint8_t g_telemetry = 1U; /* 1 = 每秒打印一次状态 */
 
 /* 🔴 2026-10-02 新增：**高频航向输出**（命令 `Y H 1` / `Y H 0`）
  *  为什么需要：定角度转弯的"抖动 / 惯性续转 / 收敛过程"是 100 ms 级现象，
@@ -44,8 +44,8 @@ static uint8_t g_telemetry = 1U;     /* 1 = 每秒打印一次状态 */
  *  这里每 YAW_FAST_MS 打一行**只有航向和偏航率**的短报文 ——
  *  115200 下约 20 字节 ≈ 1.7 ms，100 Hz 也只占约 17% 带宽。
  *  ⚠️ 只打两个数，别往这行里加别的东西，否则高频率会被串口拖垮。*/
-#define YAW_FAST_MS   10U
-static uint8_t  g_yaw_fast  = 0U;    /* 1 = 高频航向输出开（周期由调度器管）*/
+#define YAW_FAST_MS 10U
+static uint8_t g_yaw_fast = 0U; /* 1 = 高频航向输出开（周期由调度器管）*/
 
 /* 当前 PWM 的 ARR（可用 `F <kHz>` 命令运行时改）
  * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1)
@@ -56,12 +56,11 @@ static uint16_t s_pwm_arr = MOT_PWM_ARR;
 /* 某个轮子转的方向和命令相反时，把对应那行改成 1
  * 🔴 注意 09-26 定稿起 CN3/CN4 的 1/6 脚与 OUT1/OUT2 对应翻转过（硬件手册 §8.3）
  * 📌 2026-10-01 实测（两轮都挂 0.55）：左轮正 PWM = 前进 ✅；右轮正 PWM = 后退 ❌ */
-#define MOT_L_INVERT    0
-#define MOT_R_INVERT    1
+#define MOT_L_INVERT 0
+#define MOT_R_INVERT 1
 
 /* ---------------------------------------------------------------- TIM2 四路 PWM（20 kHz）*/
-static void motor_pwm_init(void)
-{
+static void motor_pwm_init(void) {
   GPIO_InitTypeDef g = {0};
   TIM_OC_InitTypeDef oc = {0};
   TIM_MasterConfigTypeDef mc = {0};
@@ -78,10 +77,11 @@ static void motor_pwm_init(void)
   htim2.Instance = MOT_PWM_TIM;
   htim2.Init.Prescaler = 0;
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim2.Init.Period = MOT_PWM_ARR;          /* 100 MHz / 5000 = 20 kHz */
+  htim2.Init.Period = MOT_PWM_ARR; /* 100 MHz / 5000 = 20 kHz */
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
   htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
-  if (HAL_TIM_PWM_Init(&htim2) != HAL_OK) Error_Handler();
+  if (HAL_TIM_PWM_Init(&htim2) != HAL_OK)
+    Error_Handler();
 
   oc.OCMode = TIM_OCMODE_PWM1;
   oc.Pulse = 0;
@@ -113,14 +113,15 @@ static void motor_pwm_init(void)
  *    编码器实测 0.30/0.55 都是 **0 counts/s**（完全不转），直到 0.75 才起转。
  *    改成两路互补后，任何占空比下电流都是连续的，低速就能平稳驱动。
  */
-void motor_set(uint32_t ch_fwd, uint32_t ch_rev, float duty)
-{
+void motor_set(uint32_t ch_fwd, uint32_t ch_rev, float duty) {
   uint16_t a, b;
 
-  if (duty >  1.0f) duty =  1.0f;
-  if (duty < -1.0f) duty = -1.0f;
+  if (duty > 1.0f)
+    duty = 1.0f;
+  if (duty < -1.0f)
+    duty = -1.0f;
 
-  if ((duty < 0.02f) && (duty > -0.02f)) {   /* 停：两路全 0 -> 高阻滑行 */
+  if ((duty < 0.02f) && (duty > -0.02f)) { /* 停：两路全 0 -> 高阻滑行 */
     __HAL_TIM_SET_COMPARE(&htim2, ch_fwd, 0);
     __HAL_TIM_SET_COMPARE(&htim2, ch_rev, 0);
     return;
@@ -129,21 +130,22 @@ void motor_set(uint32_t ch_fwd, uint32_t ch_rev, float duty)
   /* duty=+1 -> fwd 100% / rev 0%；duty=0 -> 各 50%；duty=-1 -> fwd 0% / rev 100% */
   a = (uint16_t)((duty + 1.0f) * 0.5f * (float)(s_pwm_arr + 1U));
   b = (uint16_t)((1.0f - duty) * 0.5f * (float)(s_pwm_arr + 1U));
-  if (a > (s_pwm_arr + 1U)) a = s_pwm_arr + 1U;
-  if (b > (s_pwm_arr + 1U)) b = s_pwm_arr + 1U;
+  if (a > (s_pwm_arr + 1U))
+    a = s_pwm_arr + 1U;
+  if (b > (s_pwm_arr + 1U))
+    b = s_pwm_arr + 1U;
 
   __HAL_TIM_SET_COMPARE(&htim2, ch_fwd, a);
   __HAL_TIM_SET_COMPARE(&htim2, ch_rev, b);
 }
 
-void motor_stop(void)   /* 滑行 */
+void motor_stop(void) /* 滑行 */
 {
   motor_set(MOT_L_FWD_CH, MOT_L_REV_CH, 0.0f);
   motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, 0.0f);
 }
 
-static void motor_apply(void)
-{
+static void motor_apply(void) {
   motor_set(MOT_L_FWD_CH, MOT_L_REV_CH, g_duty_l * (MOT_L_INVERT ? -1.0f : 1.0f));
   motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, g_duty_r * (MOT_R_INVERT ? -1.0f : 1.0f));
 }
@@ -152,34 +154,36 @@ static void motor_apply(void)
  * @brief 给速度环（speed.c）用的最终写入口：直接按左右占空比驱动电机
  *        与 motor_apply() 的区别：它不看 g_duty_l/g_duty_r，只认传进来的值。
  */
-void motor_drive(float duty_l, float duty_r)
-{
-  if (duty_l >  1.0f) duty_l =  1.0f;
-  if (duty_l < -1.0f) duty_l = -1.0f;
-  if (duty_r >  1.0f) duty_r =  1.0f;
-  if (duty_r < -1.0f) duty_r = -1.0f;
+void motor_drive(float duty_l, float duty_r) {
+  if (duty_l > 1.0f)
+    duty_l = 1.0f;
+  if (duty_l < -1.0f)
+    duty_l = -1.0f;
+  if (duty_r > 1.0f)
+    duty_r = 1.0f;
+  if (duty_r < -1.0f)
+    duty_r = -1.0f;
   motor_set(MOT_L_FWD_CH, MOT_L_REV_CH, duty_l * (MOT_L_INVERT ? -1.0f : 1.0f));
   motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, duty_r * (MOT_R_INVERT ? -1.0f : 1.0f));
 }
 
 /* ---------------------------------------------------------------- ADC1: PB0 按键梯田 + PB1 电池 */
-static void adc_init(void)
-{
+static void adc_init(void) {
   GPIO_InitTypeDef g = {0};
   __HAL_RCC_ADC1_CLK_ENABLE();
 
   g.Pin = KEY_ADC_PIN | BAT_ADC_PIN;
   g.Mode = GPIO_MODE_ANALOG;
   g.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(ADC_GPIO_PORT, &g);      /* PB0 = 按键梯田, PB1 = 电池电压 */
+  HAL_GPIO_Init(ADC_GPIO_PORT, &g); /* PB0 = 按键梯田, PB1 = 电池电压 */
 
   /* 🔴 PA4 = 循迹模块 OUT（ADC1_IN4）也要配成模拟输入：
    *    不配的话引脚停在复位后的"浮空输入"，数字输入缓冲还开着，会引进噪声。*/
   g.Pin = TRK_OUT_PIN;
-  HAL_GPIO_Init(TRK_GPIO_PORT, &g);      /* PA4 */
+  HAL_GPIO_Init(TRK_GPIO_PORT, &g); /* PA4 */
 
   hadc1.Instance = ADC1;
-  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;   /* 100/4 = 25 MHz, 上限 36 MHz */
+  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4; /* 100/4 = 25 MHz, 上限 36 MHz */
   hadc1.Init.Resolution = ADC_RESOLUTION_12B;
   hadc1.Init.ScanConvMode = DISABLE;
   hadc1.Init.ContinuousConvMode = DISABLE;
@@ -190,17 +194,18 @@ static void adc_init(void)
   hadc1.Init.NbrOfConversion = 1;
   hadc1.Init.DMAContinuousRequests = DISABLE;
   hadc1.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
-  if (HAL_ADC_Init(&hadc1) != HAL_OK) Error_Handler();
+  if (HAL_ADC_Init(&hadc1) != HAL_OK)
+    Error_Handler();
 }
 
-static uint16_t adc_read(uint32_t channel)
-{
+static uint16_t adc_read(uint32_t channel) {
   ADC_ChannelConfTypeDef ch = {0};
   ch.Channel = channel;
   ch.Rank = 1;
   ch.SamplingTime = ADC_SAMPLETIME_84CYCLES;
   ch.Offset = 0;
-  if (HAL_ADC_ConfigChannel(&hadc1, &ch) != HAL_OK) return 0;
+  if (HAL_ADC_ConfigChannel(&hadc1, &ch) != HAL_OK)
+    return 0;
 
   HAL_ADC_Start(&hadc1);
   HAL_ADC_PollForConversion(&hadc1, 10);
@@ -209,14 +214,12 @@ static uint16_t adc_read(uint32_t channel)
   return v;
 }
 
-static float battery_volts(void)
-{
-  return (float)adc_read(ADC_CHANNEL_9) * BAT_MV_PER_COUNT / 1000.0f;   /* PB1 = ADC1_IN9 */
+static float battery_volts(void) {
+  return (float)adc_read(ADC_CHANNEL_9) * BAT_MV_PER_COUNT / 1000.0f; /* PB1 = ADC1_IN9 */
 }
 
 /* 给其它模块用的 ADC 读入口（track.c 要读 PA4 = ADC1_IN4 的 8 路灰度）*/
-uint16_t board_adc_read(uint32_t channel)
-{
+uint16_t board_adc_read(uint32_t channel) {
   return adc_read(channel);
 }
 
@@ -229,10 +232,11 @@ uint16_t board_adc_read(uint32_t channel)
  *   T       遥测开关
  *   ?       帮助
  */
-static float clampf(float v, float lo, float hi)
-{
-  if (v < lo) return lo;
-  if (v > hi) return hi;
+static float clampf(float v, float lo, float hi) {
+  if (v < lo)
+    return lo;
+  if (v > hi)
+    return hi;
   return v;
 }
 
@@ -243,46 +247,56 @@ static float clampf(float v, float lo, float hi)
  *    atof() 不受影响（它走 strtod，nano 里是完整的），所以这里手工切词。*/
 
 /* 解析 " <字母> <浮点> [<浮点>]"；返回大写后的字母（没有则 0），a/b 为后续数值 */
-static char parse_sub(const char *s, float *a, float *b)
-{
+static char parse_sub(const char *s, float *a, float *b) {
   const char *p = s;
   char c;
 
-  if (a) *a = 0.0f;
-  if (b) *b = 0.0f;
+  if (a)
+    *a = 0.0f;
+  if (b)
+    *b = 0.0f;
 
-  while ((*p == ' ') || (*p == '\t')) p++;
-  if (*p == '\0') return 0;
+  while ((*p == ' ') || (*p == '\t'))
+    p++;
+  if (*p == '\0')
+    return 0;
 
   c = *p++;
-  if ((c >= 'a') && (c <= 'z')) c = (char)(c - 'a' + 'A');
+  if ((c >= 'a') && (c <= 'z'))
+    c = (char)(c - 'a' + 'A');
 
-  while ((*p == ' ') || (*p == '\t')) p++;
-  if (a && (*p != '\0')) *a = (float)atof(p);
-  while ((*p != '\0') && (*p != ' ') && (*p != '\t')) p++;   /* 跳过第一个数 */
-  while ((*p == ' ') || (*p == '\t')) p++;
-  if (b && (*p != '\0')) *b = (float)atof(p);
+  while ((*p == ' ') || (*p == '\t'))
+    p++;
+  if (a && (*p != '\0'))
+    *a = (float)atof(p);
+  while ((*p != '\0') && (*p != ' ') && (*p != '\t'))
+    p++; /* 跳过第一个数 */
+  while ((*p == ' ') || (*p == '\t'))
+    p++;
+  if (b && (*p != '\0'))
+    *b = (float)atof(p);
 
   return c;
 }
 
 /* 解析最多 n 个浮点数（用于 P <kp> <ki> [kd]）；返回实际解析到的个数 */
-static int parse_floats(const char *s, float *v, int n)
-{
+static int parse_floats(const char *s, float *v, int n) {
   const char *p = s;
   int cnt = 0;
 
   while (cnt < n) {
-    while ((*p == ' ') || (*p == '\t')) p++;
-    if (*p == '\0') break;
+    while ((*p == ' ') || (*p == '\t'))
+      p++;
+    if (*p == '\0')
+      break;
     v[cnt++] = (float)atof(p);
-    while ((*p != '\0') && (*p != ' ') && (*p != '\t')) p++;
+    while ((*p != '\0') && (*p != ' ') && (*p != '\t'))
+      p++;
   }
   return cnt;
 }
 
-static void cmd_help(void)
-{
+static void cmd_help(void) {
   printf("---- 命令 ----\r\n");
   printf("  L <v>   左轮占空比 (%+.1f ~ %+.1f)\r\n", -CMD_DUTY_MAX, CMD_DUTY_MAX);
   printf("  R <v>   右轮占空比\r\n");
@@ -317,399 +331,437 @@ static void cmd_help(void)
   printf("--------------\r\n");
 }
 
-static void cmd_handle(char *s)
-{
+static void cmd_handle(char *s) {
   float v;
-  char  c;
+  char c;
 
-  while ((*s == ' ') || (*s == '\t')) s++;
-  if (*s == '\0') return;
+  while ((*s == ' ') || (*s == '\t'))
+    s++;
+  if (*s == '\0')
+    return;
 
   c = *s;
-  if ((c >= 'a') && (c <= 'z')) c = (char)(c - 'a' + 'A');
+  if ((c >= 'a') && (c <= 'z'))
+    c = (char)(c - 'a' + 'A');
 
   switch (c) {
-    case 'M':                       /* 诊断：静态 100%，万用表才好量（轮子必须架空！）*/
-    {
-      const char *p = s + 1;
-      while ((*p == ' ') || (*p == '\t')) p++;
-      if ((*p == 'L') || (*p == 'l')) {
-        g_duty_l = 1.0f; g_duty_r = 0.0f; motor_apply();
-        printf("OK  诊断: 左轮 IN2 = 100%% 静态\r\n");
-      } else if ((*p == 'R') || (*p == 'r')) {
-        g_duty_r = 1.0f; g_duty_l = 0.0f; motor_apply();
-        printf("OK  诊断: 右轮 IN2 = 100%% 静态\r\n");
-      } else {
-        g_duty_l = 0.0f; g_duty_r = 0.0f; motor_stop();
-        printf("OK  诊断结束（已停）\r\n");
-      }
-      break;
-    }
-
-    case 'L':
-      speed_enable(0);              /* 开环命令 -> 自动退出速度环（否则会被立刻覆盖）*/
-      v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
-      g_duty_l = v;
+  case 'M': /* 诊断：静态 100%，万用表才好量（轮子必须架空！）*/
+  {
+    const char *p = s + 1;
+    while ((*p == ' ') || (*p == '\t'))
+      p++;
+    if ((*p == 'L') || (*p == 'l')) {
+      g_duty_l = 1.0f;
+      g_duty_r = 0.0f;
       motor_apply();
-      printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
-      break;
-
-    case 'R':
-      speed_enable(0);
-      v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
-      g_duty_r = v;
+      printf("OK  诊断: 左轮 IN2 = 100%% 静态\r\n");
+    } else if ((*p == 'R') || (*p == 'r')) {
+      g_duty_r = 1.0f;
+      g_duty_l = 0.0f;
       motor_apply();
-      printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
-      break;
-
-    case 'X':
-      auto_enable(0);               /* 急停也要关自动避障 */
-      track_follow(0);              /* 以及巡线 */
-      turn_stop();                  /* 以及定角度转弯 */
-      speed_enable(0);              /* 以及退出速度环 */
+      printf("OK  诊断: 右轮 IN2 = 100%% 静态\r\n");
+    } else {
       g_duty_l = 0.0f;
       g_duty_r = 0.0f;
       motor_stop();
-      printf("OK  急停 L=0.00 R=0.00\r\n");
-      break;
-
-    case 'K':                       /* 读一次按键 */
-    {
-      uint16_t raw = hmi_key_raw();
-      uint8_t  k   = hmi_key_from_adc(raw);
-      printf("OK  按键 raw=%u (%.3f V) -> KEY=%u %s\r\n",
-             (unsigned)raw, (double)raw * 3.3 / 4096.0, (unsigned)k,
-             k ? "<- 按下" : "(无)");
-      break;
+      printf("OK  诊断结束（已停）\r\n");
     }
+    break;
+  }
 
-    case 'C':                       /* C <r> <g> <b>  设置 WS2812B */
-    {
-      int r = 0, g = 0, b = 0;
-      if (sscanf(s + 1, "%d %d %d", &r, &g, &b) == 3) {
-        if (r < 0) r = 0;
-        if (r > 255) r = 255;
-        if (g < 0) g = 0;
-        if (g > 255) g = 255;
-        if (b < 0) b = 0;
-        if (b > 255) b = 255;
-        hmi_led_set((uint8_t)r, (uint8_t)g, (uint8_t)b);
-        printf("OK  LED R=%d G=%d B=%d\r\n", r, g, b);
-      } else {
-        printf("ERR 用法: C <r> <g> <b>   例: C 255 0 0\r\n");
-      }
-      break;
+  case 'L':
+    speed_enable(0); /* 开环命令 -> 自动退出速度环（否则会被立刻覆盖）*/
+    v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
+    g_duty_l = v;
+    motor_apply();
+    printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
+    break;
+
+  case 'R':
+    speed_enable(0);
+    v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
+    g_duty_r = v;
+    motor_apply();
+    printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
+    break;
+
+  case 'X':
+    auto_enable(0);  /* 急停也要关自动避障 */
+    track_follow(0); /* 以及巡线 */
+    turn_stop();     /* 以及定角度转弯 */
+    speed_enable(0); /* 以及退出速度环 */
+    g_duty_l = 0.0f;
+    g_duty_r = 0.0f;
+    motor_stop();
+    printf("OK  急停 L=0.00 R=0.00\r\n");
+    break;
+
+  case 'K': /* 读一次按键 */
+  {
+    uint16_t raw = hmi_key_raw();
+    uint8_t k = hmi_key_from_adc(raw);
+    printf("OK  按键 raw=%u (%.3f V) -> KEY=%u %s\r\n", (unsigned)raw, (double)raw * 3.3 / 4096.0,
+           (unsigned)k, k ? "<- 按下" : "(无)");
+    break;
+  }
+
+  case 'C': /* C <r> <g> <b>  设置 WS2812B */
+  {
+    int r = 0, g = 0, b = 0;
+    if (sscanf(s + 1, "%d %d %d", &r, &g, &b) == 3) {
+      if (r < 0)
+        r = 0;
+      if (r > 255)
+        r = 255;
+      if (g < 0)
+        g = 0;
+      if (g > 255)
+        g = 255;
+      if (b < 0)
+        b = 0;
+      if (b > 255)
+        b = 255;
+      hmi_led_set((uint8_t)r, (uint8_t)g, (uint8_t)b);
+      printf("OK  LED R=%d G=%d B=%d\r\n", r, g, b);
+    } else {
+      printf("ERR 用法: C <r> <g> <b>   例: C 255 0 0\r\n");
     }
+    break;
+  }
 
-    case 'S':                       /* TFT 简单测试 */
-      printf("OK  TFT 测试中（红/绿/蓝/白/黑 + 彩条）…\r\n");
-      hmi_tft_test();
-      printf("OK  TFT 测试完成\r\n");
-      break;
+  case 'S': /* TFT 简单测试 */
+    printf("OK  TFT 测试中（红/绿/蓝/白/黑 + 彩条）…\r\n");
+    hmi_tft_test();
+    printf("OK  TFT 测试完成\r\n");
+    break;
 
-    case 'F':                       /* F <kHz>  运行时改 PWM 频率（1~30 kHz）*/
-    {
-      float f = (float)atof(s + 1);
-      uint32_t arr;
-      if (f < 1.0f)  f = 1.0f;
-      if (f > 30.0f) f = 30.0f;
-      arr = (uint32_t)(100000000.0f / (f * 1000.0f));
-      if (arr > 0U) arr -= 1U;
-      if (arr < 100U)    arr = 100U;
-      if (arr > 0xFFFEU) arr = 0xFFFEU;
-      s_pwm_arr = (uint16_t)arr;
-      __HAL_TIM_SET_AUTORELOAD(&htim2, s_pwm_arr);
-      motor_apply();                /* 按新的 ARR 重写占空比 */
-      printf("OK  PWM = %lu Hz (ARR=%u)\r\n",
-             (unsigned long)(100000000UL / (unsigned long)(s_pwm_arr + 1U)), (unsigned)s_pwm_arr);
-      break;
-    }
+  case 'F': /* F <kHz>  运行时改 PWM 频率（1~30 kHz）*/
+  {
+    float f = (float)atof(s + 1);
+    uint32_t arr;
+    if (f < 1.0f)
+      f = 1.0f;
+    if (f > 30.0f)
+      f = 30.0f;
+    arr = (uint32_t)(100000000.0f / (f * 1000.0f));
+    if (arr > 0U)
+      arr -= 1U;
+    if (arr < 100U)
+      arr = 100U;
+    if (arr > 0xFFFEU)
+      arr = 0xFFFEU;
+    s_pwm_arr = (uint16_t)arr;
+    __HAL_TIM_SET_AUTORELOAD(&htim2, s_pwm_arr);
+    motor_apply(); /* 按新的 ARR 重写占空比 */
+    printf("OK  PWM = %lu Hz (ARR=%u)\r\n", (unsigned long)(100000000UL / (unsigned long)(s_pwm_arr + 1U)),
+           (unsigned)s_pwm_arr);
+    break;
+  }
 
-    case 'B':                       /* B <ms>  蜂鸣器响一下 */
-    {
-      int ms = atoi(s + 1);
-      if (ms <= 0)    ms = 100;
-      if (ms > 10000) ms = 10000;
-      HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_SET);   /* 有源蜂鸣器：高 = 响 */
-      bsp_delay_ms((uint32_t)ms);
-      HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
-      printf("OK  蜂鸣器 %d ms\r\n", ms);
-      break;
-    }
+  case 'B': /* B <ms>  蜂鸣器响一下 */
+  {
+    int ms = atoi(s + 1);
+    if (ms <= 0)
+      ms = 100;
+    if (ms > 10000)
+      ms = 10000;
+    HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_SET); /* 有源蜂鸣器：高 = 响 */
+    bsp_delay_ms((uint32_t)ms);
+    HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
+    printf("OK  蜂鸣器 %d ms\r\n", ms);
+    break;
+  }
 
-    case 'V':                       /* V <m/s>  闭环：两轮按这个速度走 */
-    {
-      float mps = (float)atof(s + 1);
-      if (mps >  3.0f) mps =  3.0f;
-      if (mps < -3.0f) mps = -3.0f;
-      speed_set_mps(mps);
-      speed_enable(1);
-      printf("OK  速度环 ON：目标 %.3f m/s（%+.0f counts/s = %+.0f rpm）\r\n",
-             (double)mps, (double)(mps * SPD_COUNTS_PER_MPS),
-             (double)(mps * SPD_COUNTS_PER_MPS / SPD_COUNTS_PER_RPM));
-      break;
-    }
+  case 'V': /* V <m/s>  闭环：两轮按这个速度走 */
+  {
+    float mps = (float)atof(s + 1);
+    if (mps > 3.0f)
+      mps = 3.0f;
+    if (mps < -3.0f)
+      mps = -3.0f;
+    speed_set_mps(mps);
+    speed_enable(1);
+    printf("OK  速度环 ON：目标 %.3f m/s（%+.0f counts/s = %+.0f rpm）\r\n", (double)mps,
+           (double)(mps * SPD_COUNTS_PER_MPS), (double)(mps * SPD_COUNTS_PER_MPS / SPD_COUNTS_PER_RPM));
+    break;
+  }
 
-    case 'U':                       /* U L|R|B <counts/s>  原始目标（调参用）*/
-    {
-      char  w = 'B';
-      float cps = 0.0f;
-      if (parse_sub(s + 1, &cps, 0) != 0) {      /* 解析 "L|R|B <counts/s>" */
-        const char *p = s + 1;
-        while ((*p == ' ') || (*p == '\t')) p++;
-        w = *p;
-        if ((w >= 'a') && (w <= 'z')) w = (char)(w - 'a' + 'A');
-        if ((w == 'L') || (w == 'R')) { /* 保持 */ } else { w = 'B'; }
-        if (w == 'L')      speed_set_target(SPD_WHEEL_L, cps);
-        else if (w == 'R') speed_set_target(SPD_WHEEL_R, cps);
-        else               speed_set_both(cps);
-        speed_enable(1);
-        printf("OK  %c 目标 %+.0f counts/s（%+.0f rpm / %+.3f m/s）\r\n", w,
-               (double)cps, (double)(cps / SPD_COUNTS_PER_RPM), (double)(cps / SPD_COUNTS_PER_MPS));
-      } else {
-        printf("ERR 用法: U L|R|B <counts/s>   例: U B 3000\r\n");
-      }
-      break;
-    }
-
-    case 'P':                       /* P <kp> <ki> [kd]  设 PID 参数 */
-    {
-      float kp = 0.0f, ki = 0.0f, kd = 0.0f;
-      float g[3];
-      int   n  = parse_floats(s + 1, g, 3);
-      if (n >= 2) {
-        kp = g[0]; ki = g[1]; kd = (n >= 3) ? g[2] : 0.0f;
-        speed_set_gains(kp, ki, kd);
-        printf("OK  PID  kp=%.6f  ki=%.6f  kd=%.6f\r\n",
-               (double)kp, (double)ki, (double)kd);
-      } else {
-        printf("ERR 用法: P <kp> <ki> [kd]   例: P 0.0002 0.002\r\n");
-      }
-      break;
-    }
-
-    case 'Q':                       /* Q  查看速度环状态 */
-    {
-      float kp, ki, kd;
-      speed_get_gains(&kp, &ki, &kd);
-      printf("OK  速度环 %s | kp=%.6f ki=%.6f kd=%.6f | 堵转标志=%u\r\n",
-             speed_enabled() ? "ON" : "OFF", (double)kp, (double)ki, (double)kd,
-             (unsigned)speed_stalled());
-      printf("    L 目标%+7.0f 实测%+7.0f 输出%+.3f | R 目标%+7.0f 实测%+7.0f 输出%+.3f\r\n",
-             (double)speed_target(0), (double)speed_actual(0), (double)speed_output(0),
-             (double)speed_target(1), (double)speed_actual(1), (double)speed_output(1));
-      printf("    转弯: %s", turn_busy() ? "进行中" : "空闲");
-      if (turn_busy()) printf("（当前误差 %+.1f°）", (double)turn_last_error());
-      printf("\r\n");
-      break;
-    }
-
-    case 'Z':                       /* Z  退出速度环（回开环）*/
-      speed_enable(0);
-      printf("OK  速度环 OFF（占空比已归零，可用 L/R 直接给）\r\n");
-      break;
-
-    case 'W':                       /* W 0/1 诊断 WS 数据线 / W 2 退出透传 */
-    {
-      int v = atoi(s + 1);
-      if (v == 1) {
-        hmi_led_dbg(1);
-        printf("OK  WS 数据线 = 释放（开漏；若已焊 5V 上拉应量到 ~5V，否则悬空 ~0V）\r\n");
-      } else if (v == 0) {
-        hmi_led_dbg(0);
-        printf("OK  WS 数据线 = 拉低（应量到 ~0V）\r\n");
-      } else if (v == 2) {
-        /* 手动退出透传：ESP 卡在透传模式时，AT 指令会被当数据吞掉，
-         * 用这个强制回 AT 模式（"+++" 的时序由驱动内部处理）。*/
-        esp_exit_passthrough();
-        printf("OK  已请求退出透传（约 1 秒后自动重连）\r\n");
-      } else {
-        printf("ERR 用法: W 0 = 拉低 / W 1 = 释放 / W 2 = 退出 ESP 透传\r\n");
-      }
-      break;
-    }
-
-    case 'A':                       /* A 0/1 | A S <m/s> | A T <mm>   自动避障 */
-    {
-      char  sub;
-      float val = 0.0f;
-      sub = parse_sub(s + 1, &val, 0);
-
-      if (sub == '0' || sub == '1') {
-        if (sub == '1') {
-          if (!tof_online()) {
-            printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
-            break;
-          }
-          auto_enable(1);
-          printf("OK  自动避障 ON：巡航 %.2f m/s，障碍阈值 %u mm（前进→后退→转向，左右交替）\r\n",
-                 (double)auto_speed(), (unsigned)auto_threshold());
-        } else {
-          auto_enable(0);
-          printf("OK  自动避障 OFF（已停车）\r\n");
-        }
-      } else if (sub == 'S') {
-        auto_set_speed(val);
-        printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
-      } else if (sub == 'T') {
-        auto_set_threshold((uint16_t)val);
-        printf("OK  障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
-      } else {
-        printf("ERR 用法: A 1 = 开 / A 0 = 关 / A S <m/s> / A T <mm>\r\n");
-      }
-      break;
-    }
-
-    case 'G':                       /* 8 路灰度：G=读数 · G 1|0=巡线开关 · G S=速度 · G K=参数 */
-    {
-      char  sub;
-      float a = 0.0f, b = 0.0f;
-      sub = parse_sub(s + 1, &a, &b);
-
-      /* ⚠️ 空字符串时 sscanf 返回 EOF，所以这里用"没解析到字母"判断 */
-      if (sub == 0) {                            /* 只发 G：读一次 8 路 */
-        uint16_t v[TRK_CHANNELS];
-        track_read_all(v);
-        printf("OK  灰度 X1..X8:");
-        for (int i = 0; i < TRK_CHANNELS; i++) printf(" %4u", (unsigned)v[i]);
-        printf("\r\n");
-        printf("    偏差 = %+.3f %s压线通道数 = %u\r\n",
-               (double)track_error(v), track_line_lost() ? "【丢线】" : "",
-               (unsigned)track_channel_count());
-      } else if (sub == '0' || sub == '1') {
-        track_follow((uint8_t)(sub - '0'));
-        printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n",
-               track_following() ? "ON" : "OFF", (double)track_speed());
-      } else if (sub == 'S') {
-        track_set_speed(a);
-        printf("OK  巡线基础速度 = %.2f m/s\r\n", (double)track_speed());
-      } else if (sub == 'K') {
-        float kp, kd;
-        track_set_gains(a, b);
-        track_get_gains(&kp, &kd);
-        printf("OK  巡线 kp=%.3f kd=%.3f\r\n", (double)kp, (double)kd);
-      } else {
-        printf("ERR 用法: G = 读数 / G 1|0 = 巡线开关 / G S <m/s> / G K <kp> <kd>\r\n");
-      }
-      break;
-    }
-
-    case 'E':                       /* E [R]  调度器体检 / 清零统计 */
-    {
-      /* E      → 打印各环周期/抖动/耗时 + WiFi 诊断
-       * E R    → 清零统计（调参前后对比用）*/
+  case 'U': /* U L|R|B <counts/s>  原始目标（调参用）*/
+  {
+    char w = 'B';
+    float cps = 0.0f;
+    if (parse_sub(s + 1, &cps, 0) != 0) { /* 解析 "L|R|B <counts/s>" */
       const char *p = s + 1;
-      while ((*p == ' ') || (*p == '\t')) p++;
-      if ((*p == 'R') || (*p == 'r')) { sched_reset(); break; }
-
-      sched_dump();
-      printf("---- WiFi 诊断 ----\r\n");
-      printf("  %s  IP=%s  err=%s\r\n",
-             esp_online() ? "在线" : "离线", esp_local_ip(), esp_last_error());
-      printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n",
-             (unsigned long)esp_stat_rx_ovf(), (unsigned long)esp_stat_busy(),
-             (unsigned long)esp_stat_cmds());
-      printf("-------------------\r\n");
-      break;
-    }
-
-    case 'D':                       /* D  测距（VL53L1X）*/
-    {
-      uint16_t mm;
-      if (!tof_online()) {
-        printf("ERR TOF 未就绪（初始化失败）\r\n");
-        tof_dump_bus();
-        break;
-      }
-      mm = tof_read_mm();
-      if (mm == TOF_MM_INVALID) {
-        printf("OK  TOF 无效 (RangeStatus=%u) —— 太远/太近/反光太弱/正在测下一帧\r\n",
-               (unsigned)tof_range_status());
+      while ((*p == ' ') || (*p == '\t'))
+        p++;
+      w = *p;
+      if ((w >= 'a') && (w <= 'z'))
+        w = (char)(w - 'a' + 'A');
+      if ((w == 'L') || (w == 'R')) { /* 保持 */
       } else {
-        printf("OK  TOF %u mm (RangeStatus=%u)\r\n", (unsigned)mm, (unsigned)tof_range_status());
+        w = 'B';
       }
-      break;
-    }
-
-    case 'I':                       /* I  查看 IMU：姿态 / 航向 / 标定 / 清零 */
-    {
-      float ax, ay, az, gx, gy, gz;
-      if (!imu_online()) {
-        printf("ERR IMU 未就绪（先看开机日志或发 D 扫 I2C 总线）\r\n");
-        break;
-      }
-      imu_accel(&ax, &ay, &az);
-      imu_gyro(&gx, &gy, &gz);
-      printf("OK  IMU accel 前%+.2f 右%+.2f 上%+.2f m/s² | gyro 前%+.1f 右%+.1f 上%+.1f °/s\r\n",
-             (double)ax, (double)ay, (double)az, (double)gx, (double)gy, (double)gz);
-      printf("    航向 %+.1f°  偏航率 %+.1f°/s  %s\r\n",
-             (double)imu_heading(), (double)imu_yaw_rate(),
-             imu_calibrated() ? "（已标定）" : "（未标定：发 I C 做零偏标定）");
-      break;
-    }
-
-    case 'J':                       /* J C = 零偏标定 / J R = 航向清零 */
-    {
-      char sub = 0;
-      const char *p = s + 1;
-      while ((*p == ' ') || (*p == '\t')) p++;
-      sub = *p;
-      if ((sub == 'C') || (sub == 'c')) {
-        printf("IMU: 标定中…请保持小车静止 1 秒\r\n");
-        imu_calibrate();
-      } else if ((sub == 'R') || (sub == 'r')) {
-        imu_reset_heading();
-        printf("OK  航向已清零\r\n");
-      } else {
-        printf("ERR 用法: J C = 零偏标定（车要静止）/ J R = 航向清零\r\n");
-      }
-      break;
-    }
-
-    case 'Y':                       /* Y <度>  定角度原地转弯（正 = 左转）*/
-    {
-      const char *p = s + 1;
-      float deg;
-
-      while ((*p == ' ') || (*p == '\t')) p++;
-      /* Y H 0/1：高频航向输出（每 10 ms 一行，用来观察抖动/收敛）*/
-      if ((*p == 'H') || (*p == 'h')) {
-        char v = *(p + 1);
-        g_yaw_fast = ((v == '1') || (v == ' ')) ? 1U : 0U;
-        printf("OK  高频航向输出 %s（调度器每 %u ms 一行）\r\n",
-               g_yaw_fast ? "开" : "关", (unsigned)YAW_FAST_MS);
-        break;
-      }
-      if (*p == '\0') {             /* 只发 Y：查当前航向 */
-        printf("OK  航向 %+.1f°  转弯%s\r\n", (double)imu_heading(),
-               turn_busy() ? "进行中" : "空闲");
-        break;
-      }
-      if (!imu_online())     { printf("ERR IMU 未就绪\r\n"); break; }
-      if (!imu_calibrated()) { printf("ERR 先做零偏标定：J C（车必须静止）\r\n"); break; }
-
-      deg = (float)atof(p);
-      if (turn_to(deg))
-        printf("OK  开始转弯：当前 %+.1f° → 目标 %+.1f°（误差容差 ±2°）\r\n",
-               (double)imu_heading(), (double)(imu_heading() + deg));
+      if (w == 'L')
+        speed_set_target(SPD_WHEEL_L, cps);
+      else if (w == 'R')
+        speed_set_target(SPD_WHEEL_R, cps);
       else
-        printf("ERR 无法启动（IMU 未就绪/未标定）\r\n");
+        speed_set_both(cps);
+      speed_enable(1);
+      printf("OK  %c 目标 %+.0f counts/s（%+.0f rpm / %+.3f m/s）\r\n", w, (double)cps,
+             (double)(cps / SPD_COUNTS_PER_RPM), (double)(cps / SPD_COUNTS_PER_MPS));
+    } else {
+      printf("ERR 用法: U L|R|B <counts/s>   例: U B 3000\r\n");
+    }
+    break;
+  }
+
+  case 'P': /* P <kp> <ki> [kd]  设 PID 参数 */
+  {
+    float kp = 0.0f, ki = 0.0f, kd = 0.0f;
+    float g[3];
+    int n = parse_floats(s + 1, g, 3);
+    if (n >= 2) {
+      kp = g[0];
+      ki = g[1];
+      kd = (n >= 3) ? g[2] : 0.0f;
+      speed_set_gains(kp, ki, kd);
+      printf("OK  PID  kp=%.6f  ki=%.6f  kd=%.6f\r\n", (double)kp, (double)ki, (double)kd);
+    } else {
+      printf("ERR 用法: P <kp> <ki> [kd]   例: P 0.0002 0.002\r\n");
+    }
+    break;
+  }
+
+  case 'Q': /* Q  查看速度环状态 */
+  {
+    float kp, ki, kd;
+    speed_get_gains(&kp, &ki, &kd);
+    printf("OK  速度环 %s | kp=%.6f ki=%.6f kd=%.6f | 堵转标志=%u\r\n", speed_enabled() ? "ON" : "OFF",
+           (double)kp, (double)ki, (double)kd, (unsigned)speed_stalled());
+    printf("    L 目标%+7.0f 实测%+7.0f 输出%+.3f | R 目标%+7.0f 实测%+7.0f 输出%+.3f\r\n",
+           (double)speed_target(0), (double)speed_actual(0), (double)speed_output(0), (double)speed_target(1),
+           (double)speed_actual(1), (double)speed_output(1));
+    printf("    转弯: %s", turn_busy() ? "进行中" : "空闲");
+    if (turn_busy())
+      printf("（当前误差 %+.1f°）", (double)turn_last_error());
+    printf("\r\n");
+    break;
+  }
+
+  case 'Z': /* Z  退出速度环（回开环）*/
+    speed_enable(0);
+    printf("OK  速度环 OFF（占空比已归零，可用 L/R 直接给）\r\n");
+    break;
+
+  case 'W': /* W 0/1 诊断 WS 数据线 / W 2 退出透传 */
+  {
+    int v = atoi(s + 1);
+    if (v == 1) {
+      hmi_led_dbg(1);
+      printf("OK  WS 数据线 = 释放（开漏；若已焊 5V 上拉应量到 ~5V，否则悬空 ~0V）\r\n");
+    } else if (v == 0) {
+      hmi_led_dbg(0);
+      printf("OK  WS 数据线 = 拉低（应量到 ~0V）\r\n");
+    } else if (v == 2) {
+      /* 手动退出透传：ESP 卡在透传模式时，AT 指令会被当数据吞掉，
+       * 用这个强制回 AT 模式（"+++" 的时序由驱动内部处理）。*/
+      esp_exit_passthrough();
+      printf("OK  已请求退出透传（约 1 秒后自动重连）\r\n");
+    } else {
+      printf("ERR 用法: W 0 = 拉低 / W 1 = 释放 / W 2 = 退出 ESP 透传\r\n");
+    }
+    break;
+  }
+
+  case 'A': /* A 0/1 | A S <m/s> | A T <mm>   自动避障 */
+  {
+    char sub;
+    float val = 0.0f;
+    sub = parse_sub(s + 1, &val, 0);
+
+    if (sub == '0' || sub == '1') {
+      if (sub == '1') {
+        if (!tof_online()) {
+          printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
+          break;
+        }
+        auto_enable(1);
+        printf("OK  自动避障 ON：巡航 %.2f m/s，障碍阈值 %u mm（前进→后退→转向，左右交替）\r\n",
+               (double)auto_speed(), (unsigned)auto_threshold());
+      } else {
+        auto_enable(0);
+        printf("OK  自动避障 OFF（已停车）\r\n");
+      }
+    } else if (sub == 'S') {
+      auto_set_speed(val);
+      printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
+    } else if (sub == 'T') {
+      auto_set_threshold((uint16_t)val);
+      printf("OK  障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+    } else {
+      printf("ERR 用法: A 1 = 开 / A 0 = 关 / A S <m/s> / A T <mm>\r\n");
+    }
+    break;
+  }
+
+  case 'G': /* 8 路灰度：G=读数 · G 1|0=巡线开关 · G S=速度 · G K=参数 */
+  {
+    char sub;
+    float a = 0.0f, b = 0.0f;
+    sub = parse_sub(s + 1, &a, &b);
+
+    /* ⚠️ 空字符串时 sscanf 返回 EOF，所以这里用"没解析到字母"判断 */
+    if (sub == 0) { /* 只发 G：读一次 8 路 */
+      uint16_t v[TRK_CHANNELS];
+      track_read_all(v);
+      printf("OK  灰度 X1..X8:");
+      for (int i = 0; i < TRK_CHANNELS; i++)
+        printf(" %4u", (unsigned)v[i]);
+      printf("\r\n");
+      printf("    偏差 = %+.3f %s压线通道数 = %u\r\n", (double)track_error(v),
+             track_line_lost() ? "【丢线】" : "", (unsigned)track_channel_count());
+    } else if (sub == '0' || sub == '1') {
+      track_follow((uint8_t)(sub - '0'));
+      printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n", track_following() ? "ON" : "OFF", (double)track_speed());
+    } else if (sub == 'S') {
+      track_set_speed(a);
+      printf("OK  巡线基础速度 = %.2f m/s\r\n", (double)track_speed());
+    } else if (sub == 'K') {
+      float kp, kd;
+      track_set_gains(a, b);
+      track_get_gains(&kp, &kd);
+      printf("OK  巡线 kp=%.3f kd=%.3f\r\n", (double)kp, (double)kd);
+    } else {
+      printf("ERR 用法: G = 读数 / G 1|0 = 巡线开关 / G S <m/s> / G K <kp> <kd>\r\n");
+    }
+    break;
+  }
+
+  case 'E': /* E [R]  调度器体检 / 清零统计 */
+  {
+    /* E      → 打印各环周期/抖动/耗时 + WiFi 诊断
+     * E R    → 清零统计（调参前后对比用）*/
+    const char *p = s + 1;
+    while ((*p == ' ') || (*p == '\t'))
+      p++;
+    if ((*p == 'R') || (*p == 'r')) {
+      sched_reset();
       break;
     }
 
-    case 'T':
-      g_telemetry = (uint8_t)(g_telemetry ? 0U : 1U);
-      printf("OK  遥测 %s\r\n", g_telemetry ? "开" : "关");
-      break;
+    sched_dump();
+    printf("---- WiFi 诊断 ----\r\n");
+    printf("  %s  IP=%s  err=%s\r\n", esp_online() ? "在线" : "离线", esp_local_ip(), esp_last_error());
+    printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n", (unsigned long)esp_stat_rx_ovf(),
+           (unsigned long)esp_stat_busy(), (unsigned long)esp_stat_cmds());
+    printf("-------------------\r\n");
+    break;
+  }
 
-    case '?':
-    case 'H':
-      cmd_help();
+  case 'D': /* D  测距（VL53L1X）*/
+  {
+    uint16_t mm;
+    if (!tof_online()) {
+      printf("ERR TOF 未就绪（初始化失败）\r\n");
+      tof_dump_bus();
       break;
+    }
+    mm = tof_read_mm();
+    if (mm == TOF_MM_INVALID) {
+      printf("OK  TOF 无效 (RangeStatus=%u) —— 太远/太近/反光太弱/正在测下一帧\r\n",
+             (unsigned)tof_range_status());
+    } else {
+      printf("OK  TOF %u mm (RangeStatus=%u)\r\n", (unsigned)mm, (unsigned)tof_range_status());
+    }
+    break;
+  }
 
-    default:
-      printf("ERR 不认识的命令: %s\r\n", s);
+  case 'I': /* I  查看 IMU：姿态 / 航向 / 标定 / 清零 */
+  {
+    float ax, ay, az, gx, gy, gz;
+    if (!imu_online()) {
+      printf("ERR IMU 未就绪（先看开机日志或发 D 扫 I2C 总线）\r\n");
       break;
+    }
+    imu_accel(&ax, &ay, &az);
+    imu_gyro(&gx, &gy, &gz);
+    printf("OK  IMU accel 前%+.2f 右%+.2f 上%+.2f m/s² | gyro 前%+.1f 右%+.1f 上%+.1f °/s\r\n", (double)ax,
+           (double)ay, (double)az, (double)gx, (double)gy, (double)gz);
+    printf("    航向 %+.1f°  偏航率 %+.1f°/s  %s\r\n", (double)imu_heading(), (double)imu_yaw_rate(),
+           imu_calibrated() ? "（已标定）" : "（未标定：发 I C 做零偏标定）");
+    break;
+  }
+
+  case 'J': /* J C = 零偏标定 / J R = 航向清零 */
+  {
+    char sub = 0;
+    const char *p = s + 1;
+    while ((*p == ' ') || (*p == '\t'))
+      p++;
+    sub = *p;
+    if ((sub == 'C') || (sub == 'c')) {
+      printf("IMU: 标定中…请保持小车静止 1 秒\r\n");
+      imu_calibrate();
+    } else if ((sub == 'R') || (sub == 'r')) {
+      imu_reset_heading();
+      printf("OK  航向已清零\r\n");
+    } else {
+      printf("ERR 用法: J C = 零偏标定（车要静止）/ J R = 航向清零\r\n");
+    }
+    break;
+  }
+
+  case 'Y': /* Y <度>  定角度原地转弯（正 = 左转）*/
+  {
+    const char *p = s + 1;
+    float deg;
+
+    while ((*p == ' ') || (*p == '\t'))
+      p++;
+    /* Y H 0/1：高频航向输出（每 10 ms 一行，用来观察抖动/收敛）*/
+    if ((*p == 'H') || (*p == 'h')) {
+      char v = *(p + 1);
+      g_yaw_fast = ((v == '1') || (v == ' ')) ? 1U : 0U;
+      printf("OK  高频航向输出 %s（调度器每 %u ms 一行）\r\n", g_yaw_fast ? "开" : "关",
+             (unsigned)YAW_FAST_MS);
+      break;
+    }
+    if (*p == '\0') { /* 只发 Y：查当前航向 */
+      printf("OK  航向 %+.1f°  转弯%s\r\n", (double)imu_heading(), turn_busy() ? "进行中" : "空闲");
+      break;
+    }
+    if (!imu_online()) {
+      printf("ERR IMU 未就绪\r\n");
+      break;
+    }
+    if (!imu_calibrated()) {
+      printf("ERR 先做零偏标定：J C（车必须静止）\r\n");
+      break;
+    }
+
+    deg = (float)atof(p);
+    if (turn_to(deg))
+      printf("OK  开始转弯：当前 %+.1f° → 目标 %+.1f°（误差容差 ±2°）\r\n", (double)imu_heading(),
+             (double)(imu_heading() + deg));
+    else
+      printf("ERR 无法启动（IMU 未就绪/未标定）\r\n");
+    break;
+  }
+
+  case 'T':
+    g_telemetry = (uint8_t)(g_telemetry ? 0U : 1U);
+    printf("OK  遥测 %s\r\n", g_telemetry ? "开" : "关");
+    break;
+
+  case '?':
+  case 'H':
+    cmd_help();
+    break;
+
+  default:
+    printf("ERR 不认识的命令: %s\r\n", s);
+    break;
   }
 }
 
@@ -717,40 +769,50 @@ static void cmd_handle(char *s)
  * 🔴 每个任务都必须是**非阻塞**的：sched_run() 按周期调用它们，
  *    任何一个卡住都会把整张表的时序拖垮（调度器会记 miss，用 `E` 能看出来）。
  * ------------------------------------------------------------------------- */
-static void task_enc(void)   { enc_poll(); }     /* 编码器增量累加：最频繁，放最前 */
-static void task_esp(void)   { esp_task(); }     /* WiFi 维护/重连（非阻塞）*/
-static void task_imu(void)   { imu_read(); }     /* BMI270 读取 + 航向积分（100 Hz）*/
-static void task_speed(void) { speed_tick(); }   /* 速度环 PID ×2 */
-static void task_auto(void)  { auto_tick(); }    /* 自动避障状态机 */
+static void task_enc(void) {
+  enc_poll();
+} /* 编码器增量累加：最频繁，放最前 */
+static void task_esp(void) {
+  esp_task();
+} /* WiFi 维护/重连（非阻塞）*/
+static void task_imu(void) {
+  imu_read();
+} /* BMI270 读取 + 航向积分（100 Hz）*/
+static void task_speed(void) {
+  speed_tick();
+} /* 速度环 PID ×2 */
+static void task_auto(void) {
+  auto_tick();
+} /* 自动避障状态机 */
 
 /* ---------- 横向控制（转向）：**唯一出口** ----------
  * 巡线和定角转弯都会写"左右轮目标速度"，绝不能让它们同时写 ——
  * 所以合并成一个任务，由 turn_busy() 决定这一拍归谁管。
  * （以前是两个独立任务各写各的，谁后跑谁覆盖，出了问题极难查。）*/
-static void task_steer(void)
-{
-  if (turn_busy()) turn_tick();     /* 定角转弯优先（它是一次性动作）*/
-  else             track_tick();    /* 否则走巡线闭环 */
+static void task_steer(void) {
+  if (turn_busy())
+    turn_tick(); /* 定角转弯优先（它是一次性动作）*/
+  else
+    track_tick(); /* 否则走巡线闭环 */
 }
 
 /* ---------- 高频航向输出（`Y H 1`）----------
  * 每 10 ms 一行短报文，用来观察转弯的抖动 / 惯性续转 / 收敛过程。*/
-static void task_yaw_fast(void)
-{
-  if (!g_yaw_fast) return;
-  printf("H %+6.1f %+6.1f %u\r\n",      /* H 航向 偏航率 转弯中? */
+static void task_yaw_fast(void) {
+  if (!g_yaw_fast)
+    return;
+  printf("H %+6.1f %+6.1f %u\r\n", /* H 航向 偏航率 转弯中? */
          (double)imu_heading(), (double)imu_yaw_rate(), (unsigned)turn_busy());
 }
 
 /* ---------- 按键轮询（50 ms）：键值一变就打一行 ---------- */
-static void task_key(void)
-{
+static void task_key(void) {
   static uint8_t last_key = 0;
   uint16_t raw = hmi_key_raw();
-  uint8_t  k   = hmi_key_from_adc(raw);
+  uint8_t k = hmi_key_from_adc(raw);
   if (k != last_key) {
-    printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k,
-           (unsigned)raw, (double)raw * 3.3 / 4096.0);
+    printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k, (unsigned)raw,
+           (double)raw * 3.3 / 4096.0);
     last_key = k;
   }
 }
@@ -759,36 +821,41 @@ static void task_key(void)
  * ⚠️ 这一条最长（100+ 字节，115200 下约 9 ms），所以：
  *    · 放任务表**最后**（慢的不许挡住控制环）
  *    · 预算给足（12 ms），超了 `E` 会报出来 */
-static void task_telem(void)
-{
+static void task_telem(void) {
   int32_t dl, dr;
   uint8_t st;
 
-  if (!g_telemetry) return;
+  if (!g_telemetry)
+    return;
 
   dl = enc_take(ENC_C_TELEM, 0);
   dr = enc_take(ENC_C_TELEM, 1);
   st = speed_stalled();
   printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s",
-         (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r,
-         (long)dl, (long)dr, (unsigned)hmi_key_poll(), esp_online() ? "ON" : "OFF");
+         (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r, (long)dl, (long)dr,
+         (unsigned)hmi_key_poll(), esp_online() ? "ON" : "OFF");
   if (speed_enabled()) {
-    printf(" | SPD tgt=%+.0f/%+.0f act=%+.0f/%+.0f d=%+.2f/%+.2f",
-           (double)speed_target(0), (double)speed_target(1),
-           (double)speed_actual(0), (double)speed_actual(1),
-           (double)speed_output(0), (double)speed_output(1));
+    printf(" | SPD tgt=%+.0f/%+.0f act=%+.0f/%+.0f d=%+.2f/%+.2f", (double)speed_target(0),
+           (double)speed_target(1), (double)speed_actual(0), (double)speed_actual(1), (double)speed_output(0),
+           (double)speed_output(1));
   }
-  if (st) printf(" | 堵转!");
-  if (!imu_online()) printf(" | IMU=ERR(%d)", (int)imu_last_error());
-  else               printf(" | YAW=%+.0f°", (double)imu_heading());
-  if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
-  if (track_following()) printf(" | TRK=%+.3f/0x%02X%s", (double)track_last_error(),
-                                (unsigned)track_bitmap(),
-                                track_line_lost() ? "(丢线)" : "");
+  if (st)
+    printf(" | 堵转!");
+  if (!imu_online())
+    printf(" | IMU=ERR(%d)", (int)imu_last_error());
+  else
+    printf(" | YAW=%+.0f°", (double)imu_heading());
+  if (auto_enabled())
+    printf(" | AUTO=%s", auto_state_name());
+  if (track_following())
+    printf(" | TRK=%+.3f/0x%02X%s", (double)track_last_error(), (unsigned)track_bitmap(),
+           track_line_lost() ? "(丢线)" : "");
   if (tof_online()) {
     uint16_t mm = tof_read_mm();
-    if (mm == TOF_MM_INVALID) printf(" | TOF=--");
-    else                      printf(" | TOF=%umm", (unsigned)mm);
+    if (mm == TOF_MM_INVALID)
+      printf(" | TOF=--");
+    else
+      printf(" | TOF=%umm", (unsigned)mm);
   }
   printf("\r\n");
 }
@@ -802,37 +869,36 @@ static void task_telem(void)
  *    "missing initializer" 告警，看着很吵。
  */
 sched_task_t g_tasks[] = {
-  /* 名字        函数            周期ms  预算us   t_next n max sum over miss */
-  { "enc",     task_enc,           1,     200,    0, 0, 0, 0, 0, 0 },  /* 1 kHz，最频繁 */
-  { "esp",     task_esp,           2,    2000,    0, 0, 0, 0, 0, 0 },  /* WiFi 维护（非阻塞）*/
-  { "imu",     task_imu,          10,    1200,    0, 0, 0, 0, 0, 0 },  /* 100 Hz，I2C 读+积分 */
-  { "speed",   task_speed,        10,     800,    0, 0, 0, 0, 0, 0 },  /* 100 Hz，速度环 ×2 */
-  { "steer",   task_steer,        10,    1200,    0, 0, 0, 0, 0, 0 },  /* 100 Hz，巡线/转弯二选一 */
-  { "auto",    task_auto,         20,     400,    0, 0, 0, 0, 0, 0 },  /* 避障状态机 */
-  { "yawfast", task_yaw_fast,     10,     400,    0, 0, 0, 0, 0, 0 },  /* 高频航向（默认关）*/
-  { "key",     task_key,          50,     300,    0, 0, 0, 0, 0, 0 },  /* 按键轮询 */
-  { "telem",   task_telem,      1000,   20000,    0, 0, 0, 0, 0, 0 },  /* 1 Hz 遥测（最长）*/
+    /* 名字        函数            周期ms  预算us   t_next n max sum over miss */
+    {"enc", task_enc, 1, 200, 0, 0, 0, 0, 0, 0},           /* 1 kHz，最频繁 */
+    {"esp", task_esp, 2, 2000, 0, 0, 0, 0, 0, 0},          /* WiFi 维护（非阻塞）*/
+    {"imu", task_imu, 10, 1200, 0, 0, 0, 0, 0, 0},         /* 100 Hz，I2C 读+积分 */
+    {"speed", task_speed, 10, 800, 0, 0, 0, 0, 0, 0},      /* 100 Hz，速度环 ×2 */
+    {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},     /* 100 Hz，巡线/转弯二选一 */
+    {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},        /* 避障状态机 */
+    {"yawfast", task_yaw_fast, 10, 400, 0, 0, 0, 0, 0, 0}, /* 高频航向（默认关）*/
+    {"key", task_key, 50, 300, 0, 0, 0, 0, 0, 0},          /* 按键轮询 */
+    {"telem", task_telem, 1000, 20000, 0, 0, 0, 0, 0, 0},  /* 1 Hz 遥测（最长）*/
 };
 const int g_task_n = (int)(sizeof(g_tasks) / sizeof(g_tasks[0]));
 
 /* ---------------------------------------------------------------- main */
-int main(void)
-{
+int main(void) {
   HAL_Init();
-  bsp_init();                 /* 时钟 100 MHz + GPIO + USART1 */
-  motor_pwm_init();           /* 先把 TIM2 起起来，但占空比全 0 */
-  enc_init();                 /* TIM3/TIM4 编码器接口（S2）*/
-  speed_init();               /* 速度环 S3 —— 默认关闭，用 V / U 命令打开 */
-  auto_init();                /* 自动避障 —— 默认关闭，用 A 命令打开 */
-  track_init();               /* 8 路灰度循迹 —— 默认关闭，用 G 命令打开 */
-  turn_init();                /* 定角度转弯 —— 用 Y 命令触发 */
+  bsp_init();       /* 时钟 100 MHz + GPIO + USART1 */
+  motor_pwm_init(); /* 先把 TIM2 起起来，但占空比全 0 */
+  enc_init();       /* TIM3/TIM4 编码器接口（S2）*/
+  speed_init();     /* 速度环 S3 —— 默认关闭，用 V / U 命令打开 */
+  auto_init();      /* 自动避障 —— 默认关闭，用 A 命令打开 */
+  track_init();     /* 8 路灰度循迹 —— 默认关闭，用 G 命令打开 */
+  turn_init();      /* 定角度转弯 —— 用 Y 命令触发 */
   adc_init();
-  hmi_led_init();             /* WS2812B（PB2 bit-bang）*/
-  hmi_led_set(0, 0, 32);      /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
-  hmi_tft_init();             /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
-  hmi_tft_bars();             /* 🔴 开机必须画一屏！只 init 不画 = 显存是随机值 → 花屏 */
-  tof_init();                 /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
-  imu_init();                 /* BMI270（同一条 I2C1，0x68）—— 必须在 tof_init 之后 */
+  hmi_led_init();        /* WS2812B（PB2 bit-bang）*/
+  hmi_led_set(0, 0, 32); /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
+  hmi_tft_init();        /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
+  hmi_tft_bars();        /* 🔴 开机必须画一屏！只 init 不画 = 显存是随机值 → 花屏 */
+  tof_init();            /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
+  imu_init();            /* BMI270（同一条 I2C1，0x68）—— 必须在 tof_init 之后 */
 
   printf("\r\n\r\n");
   printf("========================================\r\n");
@@ -851,19 +917,18 @@ int main(void)
   /* WiFi 调试通道：只初始化，真正的连接在 esp_task() 里做（失败不影响行车）*/
   esp_hw_init(WIFI_UART_BAUD);
 
-  dwt_init();                 /* 微秒计时（调度器用）*/
-  sched_init();               /* 把周期表挂上去 */
+  dwt_init();   /* 微秒计时（调度器用）*/
+  sched_init(); /* 把周期表挂上去 */
 
   char line[64];
 
-  while (1)
-  {
+  while (1) {
     /* 心跳灯：内部 500 ms 自定时、非阻塞。
      * ⚠️ 必须在主循环里反复调用 —— 这是"主循环还活着"的唯一外部指示。
      *    （待办：挪进 SysTick 中断，这样主循环卡住时灯还会闪，见 bsp.h 注释）*/
     bsp_heartbeat();
 
-    sched_run();              /* 🔴 所有控制环都在这里按周期跑（见 sched.c）*/
+    sched_run(); /* 🔴 所有控制环都在这里按周期跑（见 sched.c）*/
 
     /* --- 收 TCP 命令（放在调度之后：先保证控制环准时，再处理命令）--- */
     while (esp_get_line(line, (int)sizeof(line))) {
@@ -896,8 +961,11 @@ int main(void)
 }
 
 /* ---------------------------------------------------------------- 错误处理 */
-void Error_Handler(void)
-{
+void Error_Handler(void) {
   __disable_irq();
-  while (1) { LED_TOGGLE(); for (volatile uint32_t i = 0; i < 400000; i++) { } }
+  while (1) {
+    LED_TOGGLE();
+    for (volatile uint32_t i = 0; i < 400000; i++) {
+    }
+  }
 }
