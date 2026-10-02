@@ -294,7 +294,9 @@ static void cmd_help(void)
   printf("  F <kHz> 改电机 PWM 频率（1~30，默认 20）\r\n");
   printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
-  printf("  E       调度器体检：各环周期/抖动/最长耗时（调参必看）\r\n");
+  printf("  W 2     强制退出 ESP 透传（模块卡在透传、AT 指令被吞时用）\r\n");
+  printf("  E       调度器体检：各环周期/抖动/耗时 + WiFi 诊断（调参必看）\r\n");
+  printf("  E R     清零调度统计（调参前后对比）\r\n");
   printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
   printf("  I       查看 IMU（姿态/航向/标定状态）· J C 标定 · J R 航向清零\r\n");
   printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
@@ -496,6 +498,9 @@ static void cmd_handle(char *s)
       printf("    L 目标%+7.0f 实测%+7.0f 输出%+.3f | R 目标%+7.0f 实测%+7.0f 输出%+.3f\r\n",
              (double)speed_target(0), (double)speed_actual(0), (double)speed_output(0),
              (double)speed_target(1), (double)speed_actual(1), (double)speed_output(1));
+      printf("    转弯: %s", turn_busy() ? "进行中" : "空闲");
+      if (turn_busy()) printf("（当前误差 %+.1f°）", (double)turn_last_error());
+      printf("\r\n");
       break;
     }
 
@@ -504,7 +509,7 @@ static void cmd_handle(char *s)
       printf("OK  速度环 OFF（占空比已归零，可用 L/R 直接给）\r\n");
       break;
 
-    case 'W':                       /* W 0/1  诊断 WS2812B 数据线的静态电平 */
+    case 'W':                       /* W 0/1 诊断 WS 数据线 / W 2 退出透传 */
     {
       int v = atoi(s + 1);
       if (v == 1) {
@@ -513,8 +518,13 @@ static void cmd_handle(char *s)
       } else if (v == 0) {
         hmi_led_dbg(0);
         printf("OK  WS 数据线 = 拉低（应量到 ~0V）\r\n");
+      } else if (v == 2) {
+        /* 手动退出透传：ESP 卡在透传模式时，AT 指令会被当数据吞掉，
+         * 用这个强制回 AT 模式（"+++" 的时序由驱动内部处理）。*/
+        esp_exit_passthrough();
+        printf("OK  已请求退出透传（约 1 秒后自动重连）\r\n");
       } else {
-        printf("ERR 用法: W 0 = 拉低 / W 1 = 释放\r\n");
+        printf("ERR 用法: W 0 = 拉低 / W 1 = 释放 / W 2 = 退出 ESP 透传\r\n");
       }
       break;
     }
@@ -584,9 +594,24 @@ static void cmd_handle(char *s)
       break;
     }
 
-    case 'E':                       /* E  调度器体检：各环周期/抖动/耗时 */
+    case 'E':                       /* E [R]  调度器体检 / 清零统计 */
+    {
+      /* E      → 打印各环周期/抖动/耗时 + WiFi 诊断
+       * E R    → 清零统计（调参前后对比用）*/
+      const char *p = s + 1;
+      while ((*p == ' ') || (*p == '\t')) p++;
+      if ((*p == 'R') || (*p == 'r')) { sched_reset(); break; }
+
       sched_dump();
+      printf("---- WiFi 诊断 ----\r\n");
+      printf("  %s  IP=%s  err=%s\r\n",
+             esp_online() ? "在线" : "离线", esp_local_ip(), esp_last_error());
+      printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n",
+             (unsigned long)esp_stat_rx_ovf(), (unsigned long)esp_stat_busy(),
+             (unsigned long)esp_stat_cmds());
+      printf("-------------------\r\n");
       break;
+    }
 
     case 'D':                       /* D  测距（VL53L1X）*/
     {
@@ -770,19 +795,23 @@ static void task_telem(void)
 
 /* ================================================================ 调度任务表
  * 顺序 = 执行顺序：快而关键的在前，慢的在后。
- * 预算（budget_us）依据：各环实测执行时间 × 2 倍余量。
+ * 预算（budget_us）依据：各环实测执行时间 × 2 倍余量（实测值见 `E` 命令）。
+ *
+ * ⚠️ 后面 6 个字段（t_next/n/max_us/sum_us/over/miss）由调度器维护，
+ *    这里必须显式写 0 —— 不写的话 C 会用 0 填充但 gcc 会给 9 条
+ *    "missing initializer" 告警，看着很吵。
  */
 sched_task_t g_tasks[] = {
-  /* 名字        函数            周期ms  预算us */
-  { "enc",     task_enc,           1,     200 },   /* 1 kHz，必须最频繁 */
-  { "esp",     task_esp,           2,    2000 },   /* WiFi 维护（非阻塞）*/
-  { "imu",     task_imu,          10,    1200 },   /* 100 Hz，I2C 读+积分 */
-  { "speed",   task_speed,        10,     800 },   /* 100 Hz，速度环 ×2 */
-  { "steer",   task_steer,        10,    1200 },   /* 100 Hz，巡线/转弯二选一 */
-  { "auto",    task_auto,         20,     400 },   /* 避障状态机 */
-  { "yawfast", task_yaw_fast,     10,     400 },   /* 高频航向（调试用，默认关）*/
-  { "key",     task_key,          50,     300 },   /* 按键轮询 */
-  { "telem",   task_telem,      1000,   12000 },   /* 1 Hz 遥测（最长的一条）*/
+  /* 名字        函数            周期ms  预算us   t_next n max sum over miss */
+  { "enc",     task_enc,           1,     200,    0, 0, 0, 0, 0, 0 },  /* 1 kHz，最频繁 */
+  { "esp",     task_esp,           2,    2000,    0, 0, 0, 0, 0, 0 },  /* WiFi 维护（非阻塞）*/
+  { "imu",     task_imu,          10,    1200,    0, 0, 0, 0, 0, 0 },  /* 100 Hz，I2C 读+积分 */
+  { "speed",   task_speed,        10,     800,    0, 0, 0, 0, 0, 0 },  /* 100 Hz，速度环 ×2 */
+  { "steer",   task_steer,        10,    1200,    0, 0, 0, 0, 0, 0 },  /* 100 Hz，巡线/转弯二选一 */
+  { "auto",    task_auto,         20,     400,    0, 0, 0, 0, 0, 0 },  /* 避障状态机 */
+  { "yawfast", task_yaw_fast,     10,     400,    0, 0, 0, 0, 0, 0 },  /* 高频航向（默认关）*/
+  { "key",     task_key,          50,     300,    0, 0, 0, 0, 0, 0 },  /* 按键轮询 */
+  { "telem",   task_telem,      1000,   20000,    0, 0, 0, 0, 0, 0 },  /* 1 Hz 遥测（最长）*/
 };
 const int g_task_n = (int)(sizeof(g_tasks) / sizeof(g_tasks[0]));
 
@@ -829,6 +858,11 @@ int main(void)
 
   while (1)
   {
+    /* 心跳灯：内部 500 ms 自定时、非阻塞。
+     * ⚠️ 必须在主循环里反复调用 —— 这是"主循环还活着"的唯一外部指示。
+     *    （待办：挪进 SysTick 中断，这样主循环卡住时灯还会闪，见 bsp.h 注释）*/
+    bsp_heartbeat();
+
     sched_run();              /* 🔴 所有控制环都在这里按周期跑（见 sched.c）*/
 
     /* --- 收 TCP 命令（放在调度之后：先保证控制环准时，再处理命令）--- */

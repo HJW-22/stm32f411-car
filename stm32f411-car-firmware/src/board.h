@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file    board.h
  * @brief   扩展板引脚映射 —— 唯一真相源
  *
@@ -114,13 +114,5 @@ extern ADC_HandleTypeDef  hadc1;    /* ADC1 按键梯田 + 电池 */
 extern UART_HandleTypeDef huart1;   /* USART1 调试/蓝牙    */
 
 void Error_Handler(void);
-
-/* ---------------------------------------------------------------- 微秒计时
- * 用 Cortex-M4 的 DWT 周期计数器，1 个 tick = 1/SYSCLK ≈ 10 ns。
- * 用途：量各控制环的**执行时间**（P0 调度器的"时间预算"就靠它监控）。
- * 纯读寄存器，几十 ns，可以放心放在 1 kHz 的环里。
- */
-void     dwt_init(void);
-uint32_t dwt_us(void);
 
 #endif /* __BOARD_H */

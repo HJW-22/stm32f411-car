@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file    track.c
  * @brief   8 路灰度循迹驱动 + 巡线闭环
  *
@@ -15,6 +15,7 @@
 #include "encoder.h"
 #include "speed.h"
 #include <math.h>
+#include <stdio.h>   /* printf：调参/诊断要打数据，必须有（隐性声明是 UB）*/
 
 /* 🔴 2026-10-02 从 5 ms 改成 **10 ms**：
  *    5 ms 与速度环的 10 ms 混在一起时，最小公倍数还是 10 ms ——

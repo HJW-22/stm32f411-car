@@ -143,7 +143,10 @@ int8_t  imu_last_error(void) { return s_lasterr; }
 /* ---------------------------------------------------------------- 读数 */
 void imu_read(void)
 {
-  struct bmi2_sens_data d = { {0}, {0}, 0 };
+  /* ⚠️ 用 `= {0}` 而不是逐字段写：bmi2_sens_data 有 5 个成员
+   *    （acc / gyr / aux_data[9] / sens_time / status），
+   *    逐字段写会随 Bosch 驱动版本变化而漏字段、触发 "missing initializer" 告警。*/
+  struct bmi2_sens_data d = {0};
   uint32_t now;
   float dt;
 
@@ -209,7 +212,7 @@ void imu_calibrate(void)
 {
   float sum = 0.0f;
   int   n   = 0;
-  struct bmi2_sens_data d;
+  struct bmi2_sens_data d = {0};
 
   if (!s_online) return;
 

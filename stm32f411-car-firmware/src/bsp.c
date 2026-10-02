@@ -1,10 +1,41 @@
+/**
+ * @file    bsp.c
+ * @brief   板级支持：时钟、GPIO、调试串口、时基、printf 重定向
+ *
+ *  这个文件只干"最底层"的活，不含任何业务逻辑：
+ *    · clock_init()   HSE 25 MHz → SYSCLK 100 MHz
+ *    · gpio_init()    板载 LED / 蜂鸣器 / ESP 复位 / TFT 控制脚 / 循迹通道选择
+ *    · bsp_uart_init()USART1 = 调试口（也是蓝牙 JDY-31 的座）
+ *    · bsp_putchar() / _write()  printf 的重定向出口
+ *    · dwt_init() / dwt_us()     微秒级计时（调度器量各环耗时用）
+ *
+ *  🔴 printf 走哪条串口是**动态**的：
+ *       esp_online()==1（WiFi 透传已建立）→ 走 USART6 → ESP → TCP → 电脑
+ *       否则                              → 走 USART1（蓝牙座 / USB-TTL）
+ *     所以"开机日志看不到"是正常的：那时 TCP 还没建立，日志都在 USART1 上。
+ *
+ *  ⚠️ 所有串口发送都用**有限超时**（不用 HAL_MAX_DELAY）：
+ *     串口一旦出问题，HAL_MAX_DELAY 会把主循环连同心跳一起挂住（踩过）。
+ */
 #include "bsp.h"
 #include "esp8266.h"        /* printf 走 TCP 还是 USART1，由 esp_online() 决定 */
 #include <stdio.h>
 
 UART_HandleTypeDef huart1;
 
-/* ---------------------------------------------------------------- 时钟 25MHz -> 100MHz */
+/* 串口发送的超时上限（ms）。40 ms 远大于一个字节的发送时间（115200 下 87 µs），
+ * 正常情况一次就过；给这么大只是为了"绝不无限等"。*/
+#define BSP_UART_TX_TO_MS   40U
+
+/**
+ * @brief   时钟树：HSE 25 MHz → PLL → SYSCLK 100 MHz
+ *
+ *  25 MHz / PLLM(25) = 1 MHz  →  × PLLN(200) = 200 MHz VCO
+ *  200 / PLLP(2) = 100 MHz SYSCLK
+ *  AHB = 100 MHz；APB1 = 50 MHz（TIM2/3/4 计数时钟 ×2 = 100 MHz）；APB2 = 100 MHz
+ *
+ *  ⚠️ 板上晶振是 **25 MHz**，不是常见的 8 MHz —— 改 PLLM 前先确认硬件。
+ */
 static void clock_init(void)
 {
   RCC_OscInitTypeDef o = {0};
