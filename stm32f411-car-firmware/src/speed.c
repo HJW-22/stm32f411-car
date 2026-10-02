@@ -4,8 +4,9 @@
  *
  *  结构：out = 前馈(ff) + Kp·err + 积分 + Kd·(dPV/dt)
  *
- *  ① **前馈**是关键：本车实测死区 0.35~0.40（互补驱动下），如果只靠积分去爬，
- *     起步要等好几秒。所以按目标方向直接给 0.38 的前馈，PID 只负责修正误差。
+ *  ① **前馈**是关键：电机有死区（低于某个占空比根本不转），只靠积分去爬要等很久。
+ *     所以按目标方向直接给一个"略低于死区门槛"的前馈，PID 只负责修正误差。
+ *     📌 死区实测值与前馈取值的推导见下面 SPD_FF_DUTY 的注释。
  *  ② 目标从 0 变非 0 时，**积分项直接预置成前馈值**，进一步加快起步。
  *  ③ 积分限幅 ±0.55（占空比单位），防止长时间饱和后"松不开"。
  *  ④ 堵转保护：目标 >400 counts/s、输出已 >0.85，而实测转速 <120 counts/s
@@ -18,9 +19,24 @@
 #include <string.h>
 
 #define SPD_PERIOD_MS     10U       /* 控制周期 */
-#define SPD_FF_DUTY       0.38f     /* 前馈占空比（≈实测死区中点）*/
+/* 🔴 前馈占空比 = 电机的"死区门槛"，靠它直接跳过死区，省掉积分慢慢爬的时间。
+ *    这个值**必须跟着实测走**（换电池、改机械、磨合之后都会变）。
+ *
+ *    2026-10-02 实测（`M D` 死区自测，两轮独立验证一致）：
+ *      每档 150 ms -> 左 0.42 / 右 0.42
+ *      每档 400 ms -> 左 0.42 / 右 0.42
+ *      且 0.36~0.40 之间只有 +2 counts/s 噪声、到 0.42 直接跳到 +438
+ *      ⇒ 死区是**陡门槛 0.42**，不是缓变。
+ *    （交接单里记的 0.35~0.40 是 9-30 的旧值，已作废；当时电池 11.8 V，今天 12.7 V。）
+ *
+ *    取值原则：略**低于**死区门槛一点（0.41），
+ *      · 取 0.42 正好等于门槛：电机一给就转，容易起步窜一下
+ *      · 取 0.41：差一点点，积分补上那一丝就转，起步平顺
+ *      · 取 0.38（旧值）：落在死区**里面**，前馈完全不起作用，全靠积分爬 —— 起步明显迟钝
+ *    ⚠️ 重新测死区后，这个值要跟着改（`M D` 测完照抄过来）。*/
+#define SPD_FF_DUTY       0.41f
 #define SPD_DUTY_MAX      1.00f
-#define SPD_INT_MAX       0.55f     /* 积分限幅（占空比单位）*/
+#define SPD_INT_MAX       0.85f     /* 积分限幅（占空比单位）*/
 #define SPD_STALL_MS      400       /* 持续多久判堵转 */
 #define SPD_STALL_PV      120.0f    /* "转速上不去"的门限 counts/s */
 #define SPD_STALL_DUTY    0.85f     /* "已经给到底"的门限 */
@@ -36,7 +52,7 @@ typedef struct {
 } spd_wheel_t;
 
 static spd_wheel_t s_w[2];
-static float       s_kp = 0.00020f;    /* 1000 counts/s 误差 -> 0.2 占空比 */
+static float       s_kp = 0.00012f;    /* 1000 counts/s 误差 -> 0.12 占空比 */
 static float       s_ki = 0.00200f;    /* 单位：占空比/(counts/s·s) */
 static float       s_kd = 0.0f;        /* 速度环一般不用 D（编码器噪声会被放大）*/
 static uint8_t     s_on = 0;
@@ -133,9 +149,31 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
   err = w->sp - pv;
   ff  = (w->sp > 0.0f) ? SPD_FF_DUTY : -SPD_FF_DUTY;
 
-  w->integ += s_ki * err * dt;
-  if (w->integ >  SPD_INT_MAX) w->integ =  SPD_INT_MAX;
-  if (w->integ < -SPD_INT_MAX) w->integ = -SPD_INT_MAX;
+  /* 🔴 抗积分饱和（conditional integration）—— 2026-10-02 补，这是超调的真凶。
+   *
+   *  症状：起步时输出打满 1.000 约 80 ms（实测波形），期间积分仍按 Ki·err 猛涨
+   *        （0.002 × 3565 = 7.13/s，80 ms 就涨 0.57），轮子追上目标时积分已严重过量，
+   *        输出掉不下来 ⇒ 冲到 5750（目标 3565）才回落，超调 61%。
+   *
+   *  判据：只有当"加上本次积分后仍不会撞限幅"、或者"积分方向能把输出拉回线性区"时，
+   *        才允许积分累加。否则冻结积分 —— 饱和期间积分本来也起不了作用。
+   *
+   *  ⚠️ 这是**根因修复**，不是调参：之前把 Kp 从 0.0002 降到 0.00012 反而更糟
+   *     （误差降得慢 → 积分涨得更久 → 超调更大）。没有抗饱和，怎么调 Kp 都不对。*/
+  {
+    float out_now = ff + s_kp * err + w->integ - s_kd * ((pv - w->prev_pv) / dt);
+    float out_new = out_now + s_ki * err * dt;
+    uint8_t sat_high = (out_now >=  SPD_DUTY_MAX) ? 1U : 0U;
+    uint8_t sat_low  = (out_now <= -SPD_DUTY_MAX) ? 1U : 0U;
+
+    if ((!sat_high && !sat_low) ||                              /* 没饱和：正常累加 */
+        (sat_high && (out_new < out_now)) ||                    /* 饱和在上限但积分在往回拉：允许 */
+        (sat_low  && (out_new > out_now))) {                    /* 饱和在下限但积分在往回拉：允许 */
+      w->integ += s_ki * err * dt;
+    }
+    if (w->integ >  SPD_INT_MAX) w->integ =  SPD_INT_MAX;
+    if (w->integ < -SPD_INT_MAX) w->integ = -SPD_INT_MAX;
+  }
 
   d = (pv - w->prev_pv) / dt;
   w->prev_pv = pv;

@@ -86,7 +86,12 @@ def split_runs(rows, gap_ms=300):
         cur.append(r)
     if cur:
         runs.append(cur)
-    return [x for x in runs if len(x) >= 10]
+    # 只保留"真在做阶跃"的段：
+    #   · 目标必须非 0（目标 0 的段是静止或减速尾巴，算超调没意义）
+    #   · 至少 10 个样本
+    # 🔴 不滤掉的话，"刹车的减速过程"会被当成超调 —— 实测同一组参数
+    #    因日志窗口不同，一会儿报 1.0% 一会儿报 51.5%，全是这个原因。
+    return [x for x in runs if len(x) >= 10 and abs(x[0][1]) > 1.0]
 
 
 def analyze(run):
