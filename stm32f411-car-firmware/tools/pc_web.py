@@ -39,20 +39,38 @@ CAR_PORT = 8080          # 小车连过来的端口（与 pc_tcp.py 一致，两
 WEB_PORT = 8000          # 浏览器访问端口
 
 TELEM_RE = re.compile(
+    # ================================================================
+    # 🔴 字段顺序必须**与固件 printf 的顺序完全一致**（main.c 的 task_telem）。
+    #
+    #    2026-10-02 修：原来把 TOF 写在 YAW 前面，而固件实际是**先打 YAW 再打 TOF**，
+    #    导致 `TOF` **永远匹配不上**（一直是 None）——
+    #    网页上的测距扇形从来没画出来过，而且 YAW 后面的
+    #    "° | TOF=472mm" 被整段当垃圾丢掉。
+    #
+    #    ⇒ 改固件或改这段时，**两边顺序要一起改**。
+    #      固件顺序：... W=? [SPD ...] [堵转!] [IMU=ERR(n) | YAW=?]
+    #                [AUTO=?] [TRK=?/0x??(丢线)] [TOF=??mm]
+    # ================================================================
     r'\[\s*(?P<ms>\d+)\s*ms\]\s+VBAT=(?P<vbat>[\d.]+)\s*V\s+'
     r'L=(?P<l>[+-][\d.]+)\s+R=(?P<r>[+-][\d.]+)\s*\|\s*'
     r'encL=\s*(?P<encl>[+-]?\d+)\s+encR=\s*(?P<encr>[+-]?\d+)\s*\|\s*'
     r'KEY=(?P<key>\d+)\s*\|\s*W=(?P<wifi>\w+)'
-    # 速度环开启时固件会多打一段：SPD tgt=L/R act=L/R d=L/R
+    # 速度环开启时才有：SPD tgt=L/R act=L/R d=L/R
     r'(?:\s*\|\s*SPD tgt=(?P<stl>[+-][\d.]+)/(?P<str>[+-][\d.]+)'
     r'\s+act=(?P<sal>[+-][\d.]+)/(?P<sar>[+-][\d.]+)'
     r'\s+d=(?P<sdl>[+-][\d.]+)/(?P<sdr>[+-][\d.]+))?'
-    # 巡线：TRK=偏差/位图(丢线)
+    # 堵转标志（固件打的是" | 堵转!"）
+    r'(?:\s*\|\s*堵转!)?'
+    # IMU 掉线时固件打 IMU=ERR(n)，正常时打 YAW=+87°
+    # 🔴 那个 **度符号 ° 必须吃掉**：不吃的话正则停在 "YAW=+87"，
+    #    后面的 "° | TOF=..." 就永远匹配不上 —— TOF 一直是 None 的根因。
+    r'(?:\s*\|\s*(?:IMU=ERR\((?P<imerr>\d+)\)|YAW=(?P<yaw>[+-][\d.]+)°?))?'
+    # 避障状态机（开着才有）
+    r'(?:\s*\|\s*AUTO=(?P<auto>\S+))?'
+    # 巡线（开着才有）：TRK=偏差/位图(丢线)
     r'(?:\s*\|\s*TRK=(?P<trk>[+-][\d.]+)(?:/0x(?P<bm>[0-9A-Fa-f]{2}))?(?P<lost>\(丢线\))?)?'
-    # 测距：TOF=123mm 或 TOF=--
+    # 测距：TOF=123mm 或 TOF=--   ← 固件最后才打这个
     r'(?:\s*\|\s*TOF=(?P<tof>\d+|--))?'
-    # 航向：YAW=+87°
-    r'(?:\s*\|\s*YAW=(?P<yaw>[+-][\d.]+))?'
 )
 KEY_RE = re.compile(r'\[KEY\]\s*(?P<from>\d+)\s*->\s*(?P<to>\d+)\s*\(raw=(?P<raw>\d+),\s*(?P<v>[\d.]+)\s*V\)')
 
@@ -94,18 +112,26 @@ def log(msg):
 
 
 def broadcast(obj):
-    """把一条 JSON 事件推给所有 SSE 订阅者"""
-    dead = []
-    for q in list(_subs):
-        try:
-            q.put_nowait(obj)
-        except queue.Full:
-            dead.append(q)
-    for q in dead:
-        try:
-            _subs.remove(q)
-        except ValueError:
-            pass
+    """把一条 JSON 事件推给所有 SSE 订阅者。
+    🔴 2026-10-02 加固：整个函数包一层 try。
+       桥接是网页的唯一命脉 —— 它一死，网页就打不开（踩过一次）。
+       宁可丢一条事件，也绝不让一个异常把服务带下去。"""
+    try:
+        dead = []
+        for q in list(_subs):
+            try:
+                q.put_nowait(obj)
+            except queue.Full:
+                dead.append(q)
+            except Exception:
+                dead.append(q)
+        for q in dead:
+            try:
+                _subs.remove(q)
+            except ValueError:
+                pass
+    except Exception:
+        pass
 
 
 def send_to_car(text):
@@ -215,6 +241,10 @@ def handle_car_line(line):
             telem['tof'] = None if d['tof'] == '--' else int(d['tof'])
         if d.get('yaw') is not None:           # 航向角（度）
             telem['yaw'] = float(d['yaw'])
+        if d.get('imerr') is not None:         # IMU 掉线（网页据此提示）
+            telem['imerr'] = int(d['imerr'])
+        if d.get('auto') is not None:          # 避障状态机状态名
+            telem['auto'] = d['auto']
         _state['last_telem'] = telem
         broadcast({'t': 'telem', **telem})
         log('RX  ' + line)
@@ -284,12 +314,22 @@ class Handler(BaseHTTPRequestHandler):
                 while True:
                     try:
                         obj = q.get(timeout=15)
-                        self.wfile.write(f'data: {json.dumps(obj, ensure_ascii=False)}\n\n'.encode())
+                        # 🔴 json.dumps 与 write 都要单独保护：
+                        #    编码异常（比如字符串里带奇怪的代理字符）如果逃出去，
+                        #    会把整个连接线程带走；而线程一死，网页就一直转圈。
+                        try:
+                            payload = f'data: {json.dumps(obj, ensure_ascii=False)}\n\n'.encode()
+                        except (TypeError, ValueError, UnicodeEncodeError):
+                            continue
+                        self.wfile.write(payload)
                         self.wfile.flush()
                     except queue.Empty:
                         self.wfile.write(b': ping\n\n')     # 心跳，防代理超时
                         self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            except Exception:
+                # 兜底：任何意外都不许把连接线程带走（否则网页一直转圈）
                 pass
             finally:
                 try:

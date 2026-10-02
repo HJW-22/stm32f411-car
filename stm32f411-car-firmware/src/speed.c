@@ -42,8 +42,29 @@
 #define SPD_STALL_DUTY    0.85f     /* "已经给到底"的门限 */
 #define SPD_STALL_SP      400.0f    /* 目标大于此值才做堵转判断 */
 
+/* ---------------------------------------------------------------- 目标斜坡
+ * 🔴 2026-10-02 加，用来消掉"阶跃超调"（实测 100 Hz 黑匣子波形里 +45%）。
+ *
+ *  症状（黑匣子实测，目标 +2139）：
+ *      上升时间仅 30 ms，但峰值冲到 3099（+45%），要 300 ms 才收回来。
+ *  原因：速度环拿到的是**阶跃**（0 → 2139 一步到位）。
+ *      前馈 0.41 + P 项 0.26 = 0.67，再加积分立刻顶到 1.0 打满，
+ *      等轮子追上时已经冲过头了 —— 这是"输入信号本身太陡"，不是 PID 没调好。
+ *
+ *  对策：**在速度环内部把目标做成斜坡**（工业伺服的标配做法）。
+ *      外部给的还是阶跃，但内部 s_sp_ramp 按 SPD_RAMP_CPS_PER_S 慢慢爬过去。
+ *      这样误差始终很小、输出不会打满、超调自然消失。
+ *
+ *  副作用（要记住）：
+ *    · 起步变"温和"了 —— 但比赛时巡线环本来就是渐加速的，所以这才是**真实工况**。
+ *    · `Q`/调参报文里报的"目标"仍是**最终目标**（不是斜坡中间值），看着更直观。
+ *    · 要改快慢就改 SPD_RAMP_CPS_PER_S：值越大越接近原来的阶跃行为。
+ */
+#define SPD_RAMP_CPS_PER_S  20000.0f    /* 斜坡速度 counts/s²（0.5 m/s² 量级）*/
+
 typedef struct {
-  float   sp;          /* 目标 counts/s */
+  float   sp;          /* 最终目标 counts/s（外部设的，不回改）*/
+  float   sp_ramp;     /* 斜坡后的实际目标（控制器用这个）*/
   float   pv;          /* 实测 counts/s */
   float   integ;       /* 积分项（占空比单位）*/
   float   prev_pv;
@@ -101,9 +122,11 @@ void speed_set_target(int wheel, float cps)
   old = s_w[wheel].sp;
   s_w[wheel].sp = cps;
 
-  /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间 */
+  /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间。
+   * ⚠️ 斜坡也要从 0 重新爬（下面 run_wheel 会做），这里只处理积分。*/
   if ((fabsf(old) < 1.0f) && (fabsf(cps) >= 1.0f)) {
-    s_w[wheel].integ = (cps > 0.0f) ? SPD_FF_DUTY : -SPD_FF_DUTY;
+    s_w[wheel].integ    = (cps > 0.0f) ? SPD_FF_DUTY : -SPD_FF_DUTY;
+    s_w[wheel].sp_ramp  = 0.0f;     /* 斜坡重新起步 */
     s_w[wheel].stall_ms = 0;
   }
 }
@@ -135,19 +158,36 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
 {
   float pv  = (float)delta / dt;
   float err, out, ff, d;
+  float step;
 
+  (void)idx;
   w->pv = pv;
 
   if (fabsf(w->sp) < 1.0f) {          /* 目标为 0：不驱动、清状态 */
     w->integ = 0.0f;
+    w->sp_ramp = 0.0f;
     w->prev_pv = pv;
     w->out = 0.0f;
     w->stall_ms = 0;
     return;
   }
 
-  err = w->sp - pv;
-  ff  = (w->sp > 0.0f) ? SPD_FF_DUTY : -SPD_FF_DUTY;
+  /* ---------- 目标斜坡（见 SPD_RAMP_CPS_PER_S 的说明）
+   * 把"阶跃"变成"斜坡"，误差就不会一步变得很大 ⇒ 输出不打满 ⇒ 不超调。*/
+  step = SPD_RAMP_CPS_PER_S * dt;
+  if (w->sp_ramp < w->sp) {
+    w->sp_ramp += step;
+    if (w->sp_ramp > w->sp) w->sp_ramp = w->sp;
+  } else if (w->sp_ramp > w->sp) {
+    w->sp_ramp -= step;
+    if (w->sp_ramp < w->sp) w->sp_ramp = w->sp;
+  }
+
+  /* 控制器用**斜坡后的目标**算误差；ff 的方向也跟着它走，
+   * 否则"目标已给但斜坡还在 0"时前馈会朝一个还没到的方向硬推。*/
+  err = w->sp_ramp - pv;
+  ff  = (w->sp_ramp > 0.0f) ? SPD_FF_DUTY :
+        ((w->sp_ramp < 0.0f) ? -SPD_FF_DUTY : 0.0f);
 
   /* 🔴 抗积分饱和（conditional integration）—— 2026-10-02 补，这是超调的真凶。
    *
