@@ -59,6 +59,10 @@ void USART6_IRQHandler(void)
 {
   uint32_t sr = ESP_UART->SR;
 
+  /* 发送：把 bsp.c 环形缓冲里的字节喂出去（不阻塞主循环）*/
+  if (sr & USART_SR_TXE) {
+    bsp_tx6_isr();
+  }
   if (sr & USART_SR_RXNE) {
     uint8_t b = (uint8_t)(ESP_UART->DR & 0xFF);
     if (s_rx_len < (ESP_RX_SZ - 1U)) {
@@ -94,7 +98,13 @@ static void esp_tx(const char *s)
 void esp_uart_write(const uint8_t *buf, uint16_t len)
 {
   if ((buf == NULL) || (len == 0U)) return;
-  HAL_UART_Transmit(&huart6, (uint8_t *)buf, len, 300U);
+
+  /* 🔴 2026-10-02 改：不再用 HAL_UART_Transmit 阻塞发送。
+   *    原来 300 ms 超时的阻塞发送，一行 60 字节的日志要卡 5.2 ms，
+   *    而控制周期只有 10 ms —— `E` 表里 steer 最长 7435 µs、控制环迟到 442 次
+   *    就是这个造成的（日志把控制环堵死 → 采样滞后 → 转弯超调抖动）。
+   *    现在塞进 USART6 的环形缓冲（bsp.c），由 TXE 中断在后台发，绝不阻塞。*/
+  bsp_tx6_write(buf, len);
 }
 
 /* 把当前缓冲快照进 s_last_rsp（调试器可读）*/

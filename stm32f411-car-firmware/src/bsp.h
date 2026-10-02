@@ -18,6 +18,18 @@ int      bsp_putchar(int c);        /* 供 printf 重定向（不直接调用）
 void     bsp_delay_ms(uint32_t ms); /* ⚠️ 阻塞！只在初始化/非控制路径用 */
 uint32_t bsp_millis(void);          /* 1 ms 时基（HAL_GetTick）*/
 
+/* ---------------------------------------------------------------- 串口发送（非阻塞）
+ * 🔴 printf 走**环形缓冲 + TXE 中断**，主循环只负责塞缓冲，绝不阻塞。
+ *    原因：原来 HAL_UART_Transmit 阻塞发送，一行 60 字节日志卡 5.2 ms，
+ *    而控制周期只有 10 ms —— 日志把控制环堵死，表现为转弯超调/抖动。
+ *    缓冲满时**丢字符**（绝不阻塞），丢弃数可用 `E` 命令看。*/
+void     bsp_tx1_write(const uint8_t *p, uint16_t len);   /* 塞进 USART1 发送缓冲 */
+void     bsp_tx6_write(const uint8_t *p, uint16_t len);   /* 塞进 USART6 发送缓冲 */
+void     bsp_tx1_isr(void);                               /* USART1 TXE 中断里调 */
+void     bsp_tx6_isr(void);                               /* USART6 TXE 中断里调（在 esp8266.c）*/
+uint32_t bsp_tx_drop(void);                               /* 缓冲满丢掉的字节总数 */
+uint32_t bsp_tx6_pending(void);                           /* USART6 缓冲里还没发出去的字节数 */
+
 /* ---------------------------------------------------------------- 心跳灯
  * 🔴 已搬进 SysTick 中断（heartbeat.h），主循环版的 bsp_heartbeat() 已删除。
  *    现在：灯还在闪 = 中断活着 = MCU 没死；灯完全不闪 = 真死机。

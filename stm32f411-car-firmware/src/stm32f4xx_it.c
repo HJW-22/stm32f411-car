@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "heartbeat.h"      /* PC13 心跳灯：在 SysTick 中断里翻转（不走主循环）*/
+#include "bsp.h"            /* bsp_tx1_isr：USART1 发送环形缓冲 */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -207,5 +208,19 @@ void SysTick_Handler(void)
 /******************************************************************************/
 
 /* USER CODE BEGIN 1 */
+
+/**
+  * @brief USART1 中断 —— 只为**发送**服务（调试口/蓝牙）。
+  *
+  * 🔴 为什么要有它：printf 改走环形缓冲后，必须有人在后台把缓冲里的字节喂给串口。
+  *    主循环只负责"塞进缓冲"（几十个周期），发送交给这里。
+  *    这样一行 60 字节的日志不会再卡住控制环 5.2 ms（见 bsp.c 的 txring 说明）。
+  */
+void USART1_IRQHandler(void)
+{
+  if ((USART1->SR & USART_SR_TXE) != 0U) {
+    bsp_tx1_isr();
+  }
+}
 
 /* USER CODE END 1 */

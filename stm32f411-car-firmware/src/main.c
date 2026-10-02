@@ -20,6 +20,7 @@
 #include "encoder.h"
 #include "esp8266.h"
 #include "esp_diag.h"   /* W 3/4/5：ESP 复位脚电平诊断（驱动主体保持原版）*/
+#include "blackbox.h"   /* O 命令：控制环黑匣子 */
 #include "hmi.h"
 #include "imu.h"
 #include "speed.h"
@@ -674,6 +675,9 @@ static void cmd_handle(char *s) {
     printf("  %s  IP=%s  err=%s\r\n", esp_online() ? "在线" : "离线", esp_local_ip(), esp_last_error());
     printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n", (unsigned long)esp_stat_rx_ovf(),
            (unsigned long)esp_stat_busy(), (unsigned long)esp_stat_cmds());
+    /* 🔴 串口发送缓冲丢字节数。>0 说明打印速度快过串口带宽、日志被丢过 ——
+     *    诊断"黑匣子倾倒不全"这类问题的关键指标（踩过：307 条只收到 97 条）。*/
+    printf("  日志丢字节=%lu\r\n", (unsigned long)bsp_tx_drop());
     printf("-------------------\r\n");
     break;
   }
@@ -709,6 +713,33 @@ static void cmd_handle(char *s) {
            (double)ay, (double)az, (double)gx, (double)gy, (double)gz);
     printf("    航向 %+.1f°  偏航率 %+.1f°/s  %s\r\n", (double)imu_heading(), (double)imu_yaw_rate(),
            imu_calibrated() ? "（已标定）" : "（未标定：发 I C 做零偏标定）");
+    break;
+  }
+
+  case 'O': /* O 1/0/D/S  控制环黑匣子（100 Hz 记录，事后倾倒）
+             *
+             * 🔴 给"调参抓数"用：控制环跑 100 Hz，而调参模式只能 50 Hz 打、
+             *    常规遥测 1 Hz —— 低采样率看控制环会**混叠**，波形是假的。
+             *    黑匣子在 RAM 里按 100 Hz 记满 20 秒，事后整批倒出，
+             *    既能看到每一个控制周期，又不占串口、不影响控制。*/
+  {
+    char sub;
+    float val = 0.0f;
+    sub = parse_sub(s + 1, &val, 0);
+
+    if (sub == '1')      bb_start();
+    else if (sub == '0') bb_stop();
+    else if (sub == 'D' || sub == 'd') bb_dump();
+    else if (sub == 'S' || sub == 's') bb_status();
+    else {
+      printf("---- 黑匣子（控制环 100 Hz 记录）----\r\n");
+      printf("  O 1     开始记录（清空，可记 20 秒）\r\n");
+      printf("  O 0     停止记录\r\n");
+      printf("  O D     倾倒数据（每行 B,t_ms,tgt,act,out,err,actR,outR）\r\n");
+      printf("  O S     看状态\r\n");
+      printf("  用途   抓 10 ms 级的真实波形，避免低采样率混叠\r\n");
+      printf("--------------------------------------\r\n");
+    }
     break;
   }
 
@@ -1026,6 +1057,14 @@ static void task_deadzone(void)
   motor_apply();
 }
 
+/* ---------- 黑匣子：挂在**速度环同一个 10 ms 周期**上
+ *  🔴 为什么必须另开一个任务（而不是塞进 task_speed）：
+ *     它要记的正是"速度环这一拍做了什么"，跟速度环同频但独立计时，
+ *     调度器会给它自己的 t_next —— 不会被速度环的耗时影响，
+ *     记下来的时间戳才是真实的控制节奏（10 ms 间隔）。
+ *  ⚠️ 它只写 RAM，不打印，所以不会占串口、不会拖慢控制环。*/
+static void task_bb(void) { bb_record(); }
+
 /* ================================================================ 调度任务表
  * 顺序 = 执行顺序：快而关键的在前，慢的在后。
  * 预算（budget_us）依据：各环实测执行时间 × 2 倍余量（实测值见 `E` 命令）。
@@ -1048,6 +1087,7 @@ sched_task_t g_tasks[] = {
     {"esp", task_esp, 2, 6000, 0, 0, 0, 0, 0, 0},          /* WiFi 维护（异常时可阻塞数秒）*/
     {"imu", task_imu, 10, 1200, 0, 0, 0, 0, 0, 0},         /* 100 Hz，I2C 读+积分 */
     {"speed", task_speed, 10, 800, 0, 0, 0, 0, 0, 0},      /* 100 Hz，速度环 ×2 */
+    {"bb", task_bb, 10, 200, 0, 0, 0, 0, 0, 0},            /* 100 Hz 黑匣子（只写 RAM，默认关）*/
     {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},     /* 100 Hz，巡线/转弯二选一 */
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},        /* 避障状态机 */
     {"yawfast", task_yaw_fast, 10, 400, 0, 0, 0, 0, 0, 0}, /* 高频航向（默认关）*/

@@ -106,29 +106,156 @@ static void gpio_init(void)
 uint32_t bsp_millis(void) { return HAL_GetTick(); }
 void bsp_delay_ms(uint32_t ms) { HAL_Delay(ms); }
 
-/* ---------------------------------------------------------------- DWT 微秒计时
- * Cortex-M4 的 DWT->CYCCNT 是 32 位周期计数器（100 MHz 下约 43 s 翻转一次，
- * 用"差值"就够）。专门用来量"某个环跑了多少微秒"。
+/* ---------------------------------------------------------------- 微秒计时
+ * 🔴 2026-10-02 重写：原来用 DWT->CYCCNT 直接算微秒，而它是 32 位、
+ *    100 MHz 下 **42.9 秒就翻转一次**。翻转时 "现在 - 开始" 会算出一个
+ *    42 亿的差值，`E` 表里就出现了 `imu 实测max 4252019625` 这种鬼数，
+ *    还把"超预算"计数刷到 38095 次，等于这块体检数据全废。
  *
- * ⚠️ CYCCNT 是全局共享的：dwt_us() 返回"开机以来的微秒"，
- *    只在同一处做两次差才有意义，不要跨模块比大小。
+ *    现在改用 **SysTick 的毫秒计数 + 当前计数值**：
+ *      · bsp_millis() 是 32 位毫秒，49.7 天才翻，够用
+ *      · SysTick 是递减计数器，VAL 从 LOAD 递减到 0
+ *      · 微秒 = 毫秒×1000 + (LOAD - VAL) / 每微秒周期数
+ *
+ *    ⚠️ 读 VAL 和读毫秒之间必须一致：先读 ms、再读 VAL、再读 ms，
+ *       两次 ms 不同就重读 —— 否则在毫秒边界上会差 1000 µs。
+ *
+ *    精度 1 µs，量"某个环跑了多少微秒"完全够（各环在几百 µs 量级）。
  */
 void dwt_init(void)
 {
 #if defined(DWT) && defined(CoreDebug)
-  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;   /* 打开跟踪单元 */
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
   DWT->CYCCNT = 0U;
-  DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;             /* 启动周期计数器 */
+  DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;
 #endif
+  /* 什么都不用配：SysTick 由 HAL_Init() 起好，直接用 */
 }
 
 uint32_t dwt_us(void)
 {
-#if defined(DWT) && defined(CoreDebug)
-  return DWT->CYCCNT / (SystemCoreClock / 1000000U);
-#else
-  return HAL_GetTick() * 1000U;
-#endif
+  uint32_t ms0, ms1, load, val, cycles;
+
+  load = SysTick->LOAD;                 /* 一个毫秒周期数（如 100000-1）*/
+  if (load == 0U) return bsp_millis() * 1000U;
+
+  for (;;) {
+    ms0 = bsp_millis();
+    val = SysTick->VAL;
+    ms1 = bsp_millis();
+    if (ms0 == ms1) break;              /* 两次毫秒一致，说明没跨边界 */
+  }
+
+  /* VAL 递减：已走过的周期 = LOAD - VAL（VA 可能是 LOAD 或 0）*/
+  cycles = (val > load) ? 0U : (load - val);
+  return ms0 * 1000U + cycles / (SystemCoreClock / 1000000U);
+}
+
+/* ================================================================ 串口发送环形缓冲
+ * 🔴 2026-10-02 加，这是"控制环抖动/迟到"的**真正根因**：
+ *
+ *  症状：`E` 表里 steer 最长 7435 µs（周期只有 10 ms）、tune 超预算 1142 次、
+ *        控制环迟到 442 次。
+ *  原因：`_write()` 原来用 HAL_UART_Transmit **阻塞发送**。
+ *        115200 波特率下 1 字节约 87 µs，一行 60 字节的日志就是 **5.2 ms 纯阻塞**。
+ *        每打一行日志，控制环就停 5 ms —— 采样和输出都被推迟，
+ *        转弯/巡线自然"超调、抖动"。
+ *  对策：printf 只往**环形缓冲**里塞（几十个周期，立即返回），
+ *        由 TXE 中断在后台把字节喂给串口。控制环再也不会被日志卡住。
+ *
+ *  代价：缓冲满时**丢字符**（返回丢弃数），绝不阻塞。
+ *        缓冲 2048 字节 @115200 ≈ 178 ms 的日志量，正常打印远远够。
+ */
+#define BSP_TX_BUF_SZ   2048U
+#define BSP_TX_BUF_MASK (BSP_TX_BUF_SZ - 1U)
+
+typedef struct {
+  volatile uint16_t head;     /* 写入位置（主循环改）*/
+  volatile uint16_t tail;     /* 读出位置（中断改）*/
+  volatile uint32_t drop;     /* 缓冲满丢掉的字节数（诊断用）*/
+  uint8_t           buf[BSP_TX_BUF_SZ];
+} bsp_txring_t;
+
+static bsp_txring_t s_tx1;    /* USART1：调试口 / 蓝牙 */
+static bsp_txring_t s_tx6;    /* USART6：ESP8266 */
+
+static void txring_reset(bsp_txring_t *r)
+{
+  r->head = 0U;
+  r->tail = 0U;
+  r->drop = 0U;
+}
+
+/* 往环形缓冲塞数据：**不阻塞**。返回被丢掉的字节数（0 = 全部收下）。*/
+static uint32_t txring_push(bsp_txring_t *r, const uint8_t *p, uint16_t len)
+{
+  uint16_t i;
+  uint32_t dropped = 0U;
+
+  for (i = 0U; i < len; i++) {
+    uint16_t next = (uint16_t)((r->head + 1U) & BSP_TX_BUF_MASK);
+    if (next == r->tail) {          /* 满：丢这个字节（不阻塞！）*/
+      r->drop++;
+      dropped++;
+      continue;
+    }
+    r->buf[r->head] = p[i];
+    r->head = next;
+  }
+  return dropped;
+}
+
+/* 中断里调：把缓冲里的字节喂给串口，直到没数据或 TXE 消失 */
+void bsp_tx1_isr(void)
+{
+  if ((USART1->SR & USART_SR_TXE) == 0U) return;
+  while (s_tx1.tail != s_tx1.head) {
+    if ((USART1->SR & USART_SR_TXE) == 0U) break;
+    USART1->DR = s_tx1.buf[s_tx1.tail];
+    s_tx1.tail = (uint16_t)((s_tx1.tail + 1U) & BSP_TX_BUF_MASK);
+  }
+  if (s_tx1.tail == s_tx1.head) {
+    __HAL_UART_DISABLE_IT(&huart1, UART_IT_TXE);   /* 发完就关中断，省 CPU */
+  }
+}
+
+void bsp_tx6_isr(void)
+{
+  if ((USART6->SR & USART_SR_TXE) == 0U) return;
+  while (s_tx6.tail != s_tx6.head) {
+    if ((USART6->SR & USART_SR_TXE) == 0U) break;
+    USART6->DR = s_tx6.buf[s_tx6.tail];
+    s_tx6.tail = (uint16_t)((s_tx6.tail + 1U) & BSP_TX_BUF_MASK);
+  }
+  if (s_tx6.tail == s_tx6.head) {
+    __HAL_UART_DISABLE_IT(&huart6, UART_IT_TXE);
+  }
+}
+
+/* 给外面的入口：把数据塞进 USART1 / USART6 的发送缓冲并启动中断发送 */
+void bsp_tx1_write(const uint8_t *p, uint16_t len)
+{
+  if (len == 0U) return;
+  (void)txring_push(&s_tx1, p, len);
+  __HAL_UART_ENABLE_IT(&huart1, UART_IT_TXE);
+}
+
+void bsp_tx6_write(const uint8_t *p, uint16_t len)
+{
+  if (len == 0U) return;
+  (void)txring_push(&s_tx6, p, len);
+  __HAL_UART_ENABLE_IT(&huart6, UART_IT_TXE);
+}
+
+uint32_t bsp_tx_drop(void) { return s_tx1.drop + s_tx6.drop; }
+
+/* 缓冲里还没发出去的字节数。
+ * 🔴 黑匣子倾倒时用它做**流控**：一次灌 8 KB 进 2 KB 的缓冲必然丢数据
+ *    （踩过：307 条只收到 97 条、最后一行断在半截）。
+ *    倾倒方每写一行就等缓冲排空，才能一条不少地送出去。*/
+uint32_t bsp_tx6_pending(void)
+{
+  return (uint32_t)((uint16_t)(s_tx6.head - s_tx6.tail) & BSP_TX_BUF_MASK);
 }
 
 /* ---------------------------------------------------------------- USART1 (调试口 / 蓝牙) */
@@ -154,27 +281,39 @@ void bsp_uart_init(uint32_t baud)
   huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
   huart1.Init.OverSampling = UART_OVERSAMPLING_16;
   if (HAL_UART_Init(&huart1) != HAL_OK) Error_Handler();
+
+  /* 🔴 发送走环形缓冲+中断，所以这里**不开 TXE 中断**（没数据时开着会空转），
+   *    等 bsp_tx1_write() 塞进第一个字节时再开。但 NVIC 必须先使能。*/
+  txring_reset(&s_tx1);
+  HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
+  HAL_NVIC_EnableIRQ(USART1_IRQn);
 }
 
 int bsp_putchar(int c)
 {
   uint8_t b = (uint8_t)c;
-  HAL_UART_Transmit(&huart1, &b, 1, HAL_MAX_DELAY);
+  bsp_tx1_write(&b, 1U);          /* 走缓冲，不阻塞 */
   return c;
 }
 
 /* newlib 的 printf 走这里
- * 🔴 WiFi 透传建立后（esp_online()==1）日志改走 USART6 → ESP8266 → TCP，
- *    电脑上直接就能看到；没连上就走 USART1（蓝牙 / 调试口）。
+ * 🔴 改走**环形缓冲 + 中断发送**（见上面 bsp_txring_t 的说明）：
+ *    原来用 HAL_UART_Transmit 阻塞发送，一行 60 字节的日志在 115200 下
+ *    要卡主循环 5.2 ms —— 控制周期才 10 ms，等于日志把控制环堵死了。
+ *    现在塞进缓冲就返回（几十个周期），串口由中断在后台慢慢发。
+ * 日志走哪条串口：WiFi 通了走 USART6（→TCP→电脑），否则走 USART1（蓝牙/调试口）。
  */
 int _write(int fd, char *ptr, int len)
 {
   (void)fd;
-  if ((len > 0) && (esp_online() != 0U)) {
-    esp_uart_write((const uint8_t *)ptr, (uint16_t)len);
-    return len;
+  if (len <= 0) return len;
+  if (len > 0xFFFF) len = 0xFFFF;
+
+  if (esp_online() != 0U) {
+    bsp_tx6_write((const uint8_t *)ptr, (uint16_t)len);
+  } else {
+    bsp_tx1_write((const uint8_t *)ptr, (uint16_t)len);
   }
-  HAL_UART_Transmit(&huart1, (uint8_t *)ptr, (uint16_t)len, BSP_UART_TX_TO_MS);
   return len;
 }
 
