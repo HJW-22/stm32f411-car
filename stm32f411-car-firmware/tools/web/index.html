@@ -336,11 +336,14 @@ function drawPose() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
 
-  const cx = w / 2, cy = h * 0.64;
-  /* 实车尺寸：20 cm 长 × 15 cm 宽（三轮二驱：后二驱 + 前万向轮）
-   * 画布按 1 cm ≈ 5.4 px 折算 → 108 × 81... 这里为了看清细节用 1cm≈7px */
-  const carW = 105, carL = 140;
-  const trkY = -carL / 2 - 15;                            // 灰度条：外挂在车头之外
+  const cx = w / 2, cy = h * 0.60;
+  /* 实车（整车-三轮小车-俯视图.jpg，单位 mm）：
+   *   长 203.5 · 前宽 110 · 后宽 145 · 后轴两个驱动轮各 49 长 · 车前万向轮（激光测距在其上方）
+   *   画布按 1 mm ≈ 0.60 px 折算 */
+  const K = 0.60;
+  const carL = 203.5 * K, fw = 110 * K, rw = 145 * K;
+  const halfL = carL / 2, halfF = fw / 2, halfR = rw / 2;
+  const trkY = -halfL - 16;                               // 灰度条：外挂在车头之外
   const off = Math.max(-1, Math.min(1, pose.trk)) * 30;   // 线相对车身中心的偏移
 
   // 地面 + 黑胶带（用偏差反推线在车下的位置）
@@ -351,59 +354,71 @@ function drawPose() {
   g.quadraticCurveTo(cx + off * 1.6, cy * 0.6, cx + off, h);
   g.stroke();
 
-  // TOF 扇形（从车头前方发射）
+  // TOF 扇形（**从万向轮上方的激光模块发出**，不是从灰度条）
+  const tofY = cy - halfL + 8;
   if (pose.tof !== null && pose.tof !== undefined) {
     const d = Math.min(pose.tof, 2500) / 2500;
-    const gd = g.createLinearGradient(0, trkY, 0, 0);
+    const gd = g.createLinearGradient(0, tofY, 0, 0);
     gd.addColorStop(0, 'rgba(63,185,80,.40)');
     gd.addColorStop(1, 'rgba(63,185,80,0)');
     g.fillStyle = gd;
     g.beginPath();
-    g.moveTo(cx - 14, trkY);
-    g.lineTo(cx - 14 - 46 * d, trkY - 200 * d);
-    g.lineTo(cx + 14 + 46 * d, trkY - 200 * d);
-    g.lineTo(cx + 14, trkY);
+    g.moveTo(cx - 6, tofY);
+    g.lineTo(cx - 6 - 50 * d, tofY - 200 * d);
+    g.lineTo(cx + 6 + 50 * d, tofY - 200 * d);
+    g.lineTo(cx + 6, tofY);
     g.closePath(); g.fill();
     g.fillStyle = '#7ee2a8'; g.font = '11px Consolas,monospace'; g.textAlign = 'center';
-    g.fillText(pose.tof + ' mm', cx, Math.max(11, trkY - 200 * d - 3));
+    g.fillText(pose.tof + ' mm', cx, Math.max(11, tofY - 200 * d - 3));
   }
 
-  // 车身
+  // 车身：**梯形**（前窄后宽）
   g.save(); g.translate(cx, cy);
   g.fillStyle = '#2b333d'; g.strokeStyle = '#3fb950'; g.lineWidth = 2;
-  roundRect(g, -carW / 2, -carL / 2, carW, carL, 8); g.fill(); g.stroke();
-
-  // 车轮：**三轮二驱** —— 后轴两个驱动轮（转速越快越亮）+ 前万向轮
-  const sp = Math.min(1, Math.abs(pose.spd));
-  g.fillStyle = `rgb(${20 + sp * 40},${20 + sp * 60},${30 + sp * 80})`;
-  [[-carW / 2 - 7, carL / 2 - 42], [carW / 2 - 3, carL / 2 - 42]]   // 两个驱动轮（后）
-    .forEach(([x, y]) => g.fillRect(x, y, 10, 26));
-  g.beginPath();                                                    // 前万向轮
-  g.arc(0, -carL / 2 + 16, 6, 0, 6.2832);
-  g.fillStyle = '#57606a'; g.fill();
   g.beginPath();
-  g.arc(0, -carL / 2 + 16, 2.4, 0, 6.2832);
-  g.fillStyle = '#20262d'; g.fill();
+  g.moveTo(-halfF, -halfL);                       // 车头左
+  g.lineTo( halfF, -halfL);                       // 车头右
+  g.lineTo( halfR,  halfL - 6);                   // 车尾右
+  g.quadraticCurveTo(halfR, halfL, halfR - 6, halfL);
+  g.lineTo(-halfR + 6, halfL);
+  g.quadraticCurveTo(-halfR, halfL, -halfR, halfL - 6);
+  g.closePath(); g.fill(); g.stroke();
+
+  // 后轴两个驱动轮（各 49 mm 长）
+  const sp = Math.min(1, Math.abs(pose.spd));
+  const wheelL = 49 * K;
   g.fillStyle = `rgb(${20 + sp * 40},${20 + sp * 60},${30 + sp * 80})`;
+  [[-halfR - 5, halfL - wheelL - 6], [halfR - 5, halfL - wheelL - 6]]
+    .forEach(([x, y]) => g.fillRect(x, y, 10, wheelL));
+
+  // 前万向轮（**激光测距模块就在它上方**）
+  g.beginPath(); g.arc(0, -halfL + 20, 7, 0, 6.2832);
+  g.fillStyle = '#57606a'; g.fill();
+  g.beginPath(); g.arc(0, -halfL + 20, 3, 0, 6.2832);
+  g.fillStyle = '#20262d'; g.fill();
+  // 激光模块本体（画在万向轮位置上）
+  g.fillStyle = '#39424e';
+  roundRect(g, -7, -halfL + 8, 14, 10, 2); g.fill();
+  g.fillStyle = '#7ee2a8';
+  g.beginPath(); g.arc(0, -halfL + 13, 2.2, 0, 6.2832); g.fill();
   g.restore();
 
   // 8 路灰度：**外挂在车头之外**的一根横条（实车是悬空外置的）
   g.save(); g.translate(cx, cy);
-  const barW = carW + 22;
+  const barW = 130;
   g.fillStyle = '#1b2129'; g.strokeStyle = '#39424e'; g.lineWidth = 1;
   roundRect(g, -barW / 2, trkY - 7, barW, 14, 4); g.fill(); g.stroke();
   for (let i = 0; i < 8; i++) {
     const on = (pose.bm >> i) & 1;
-    const x = -barW / 2 + 8 + i * (barW - 16) / 7;
-    g.beginPath(); g.arc(x, trkY, 4, 0, 6.2832);
+    const x = -barW / 2 + 9 + i * (barW - 18) / 7;
+    g.beginPath(); g.arc(x, trkY, 4.2, 0, 6.2832);
     g.fillStyle = on ? '#f85149' : '#57606a'; g.fill();
     if (on) { g.strokeStyle = 'rgba(248,81,73,.45)'; g.lineWidth = 2;
-              g.beginPath(); g.arc(x, trkY, 7, 0, 6.2832); g.stroke(); }
+              g.beginPath(); g.arc(x, trkY, 7.5, 0, 6.2832); g.stroke(); }
   }
-  // 连接支架（外挂）
   g.strokeStyle = '#39424e'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(-14, -carL / 2); g.lineTo(-14, trkY);
-  g.moveTo(14, -carL / 2); g.lineTo(14, trkY); g.stroke();
+  g.beginPath(); g.moveTo(-16, -halfL); g.lineTo(-16, trkY);
+  g.moveTo(16, -halfL); g.lineTo(16, trkY); g.stroke();
   // 航向指针（BMI270 接入后把 pose.ang 接上真实航向即可）
   g.strokeStyle = '#388bfd'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, 0);
