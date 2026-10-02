@@ -300,7 +300,7 @@
   </section>
 </main>
 
-<script data-ver="2026-10-03c">
+<script data-ver="2026-10-03d">
 // ============================================================ 常量
 const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
 const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
@@ -647,6 +647,36 @@ function draw(){
 const keys = {};                 // 方向键当前是否按下
 let   estopLatched = false;      // 急停后锁住键盘，直到所有键松开
 
+// ============================================================ 键盘驾驶
+// 🔴 驱动模型：**按住持续走 + 心跳刷新**（2026-10-03 重做）
+//
+//  以前的模型是"边沿触发"：按下发一次 L/R，松开发一次 X。
+//  问题（用户实测）：按一下只走一下、松手立刻停 —— 根本没法开；
+//  而且命令一旦丢包，车就停在半路（没有任何重发）。
+//
+//  现在改成"电平 + 心跳"：
+//    · 方向键状态变化 → 立刻算一次目标并下发
+//    · **每 200ms 重发一次当前目标**（心跳）—— 丢包自愈、长按不会停
+//    · 所有键松开 → 发一次 X 停车（这才是真正的"松手即停"）
+//    · 急停 → 清状态 + 加锁，键盘在所有键松开前保持静默
+function driveFromKeys(){
+  if (!armed) return;
+  if (estopLatched) return;
+  const v = KSPD();
+  let l = 0, r = 0;
+  if (keys['w']) { l = v;  r = v;  }
+  if (keys['s']) { l = -v; r = -v; }
+  if (keys['a']) { l = -v; r = v;  }   // 左转：左轮后退、右轮前进
+  if (keys['d']) { l = v;  r = -v; }
+  send(`L ${l.toFixed(2)}`); setTimeout(()=>send(`R ${r.toFixed(2)}`), 60);
+}
+
+// 心跳：只要有方向键按着，就每 200ms 重发当前目标
+setInterval(() => {
+  if (!armed || estopLatched) return;
+  if (Object.values(keys).some(Boolean)) driveFromKeys();
+}, 200);
+
 // 键盘驾驶的速度（占空比）：滑块 10~100 对应 0.10~1.00
 const KSPD = () => $('kspd').value / 100;
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
@@ -856,22 +886,10 @@ $('btn_bb_dump').onclick = async () => {
 };
 
 
-function driveFromKeys(){
-  if (!armed) return;
-  // 🔴 急停之后键盘必须"松手才能复活"：
-  //    急停会清掉 keys[]，但浏览器**不会再补发 keyup**（键其实还按着）
-  //    ⇒ 不加这道锁的话，用户松开再按，第二次 keydown 会被当成 false→true 正常触发，
-  //      看着像"能用了"；但如果他**一直按着不动**，就永远收不到新的 keydown ⇒ 死住。
-  //    加锁后：急停 → 必须把所有方向键松开（keyup 清锁）→ 再按才动。这是可预期行为。
-  if (estopLatched) return;
-  const v = KSPD();
-  let l = 0, r = 0;
-  if (keys['w']) { l = v;  r = v;  }
-  if (keys['s']) { l = -v; r = -v; }
-  if (keys['a']) { l = -v; r = v;  }   // 左转：左轮后退、右轮前进
-  if (keys['d']) { l = v;  r = -v; }
-  send(`L ${l.toFixed(2)}`); setTimeout(()=>send(`R ${r.toFixed(2)}`), 60);
-}
+// （driveFromKeys 的实现在上面「键盘驾驶」段，这里不再重复定义 ——
+//   踩过的坑：同一函数定义两次，函数声明提升导致**后一个覆盖前一个**，
+//   我改的那份被旧版默默顶掉，表现就是"改了没用"。）
+
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); estop(); return; }
