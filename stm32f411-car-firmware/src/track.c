@@ -34,9 +34,15 @@ static const float s_w[TRK_CHANNELS] = {
 };
 
 static uint16_t s_v[TRK_CHANNELS];
-static float    s_kp = 0.55f;        /* 偏差 0.14（只有一路压线）→ 转向 0.08 m/s */
-static float    s_kd = 0.12f;
-static float    s_base = 0.30f;      /* 基础速度 m/s */
+/* 🔴 2026-10-02 调参（解决"画龙"）：本模块是**数字量**输出，偏差只能取
+ *    0 / ±0.143 / ±0.429 / ±0.714 / ±1.0 这几个台阶值，是**跳变**的。
+ *    用大 kp 直接放大台阶 → 车左右摆（实测 X1~X8 依次闪）。
+ *    所以：① kp 降下来 ② 加一级偏差低通 ③ kd 从"尖刺"改成"真阻尼"。*/
+static float    s_kp = 0.22f;
+static float    s_kd = 0.08f;
+static float    s_base = 0.25f;      /* 基础速度 m/s */
+static float    s_err_f = 0.0f;      /* 低通滤波后的偏差 */
+static float    s_steer_prev = 0.0f; /* 上一次的转向量（用于限速）*/
 static uint8_t  s_on = 0;
 static uint32_t s_t_last = 0;
 static float    s_prev_err = 0.0f;
@@ -47,6 +53,7 @@ static uint8_t  s_pressed = 0;
 static uint32_t s_lost_ms = 0;
 
 #define TRK_STEER_MAX   0.18f        /* 转向量限幅（m/s）—— 之前 0.35 太猛，一侧直接归零打转 */
+#define TRK_STEER_SLEW  2.0f         /* 转向量变化率上限（m/s²）—— 治画龙 */
 #define TRK_LOST_STOP   700U         /* 丢线超过这么久还找不回来 → 停车 */
 
 /* 粗略微秒延时（100 MHz 内核；每轮约 4 个周期，多给一些不亏）*/
@@ -120,6 +127,8 @@ void track_follow(uint8_t on)
     speed_enable(1);
     speed_set_both(s_base * SPD_COUNTS_PER_MPS);
     s_prev_err = 0.0f;
+    s_err_f = 0.0f;
+    s_steer_prev = 0.0f;
     s_lost_ms = 0;
     s_t_last = bsp_millis();
   } else {
@@ -169,9 +178,13 @@ void track_tick(void)
         return;
       }
       err = (float)s_last_dir * 0.8f;
+      s_err_f = err;
     } else {
       s_lost_ms = 0;
       if (fabsf(err) > 0.02f) s_last_dir = (err > 0.0f) ? 1 : -1;
+      /* 一阶低通（EMA）把数字量的台阶抹平成连续量 */
+      s_err_f = 0.55f * s_err_f + 0.45f * err;
+      err = s_err_f;
     }
 
     d = (err - s_prev_err) / dt;
@@ -181,6 +194,16 @@ void track_tick(void)
     steer = s_kp * err + s_kd * d;
     if (steer >  TRK_STEER_MAX) steer =  TRK_STEER_MAX;
     if (steer < -TRK_STEER_MAX) steer = -TRK_STEER_MAX;
+
+    /* 🔴 转向限速：每秒钟最多让转向量变化 TRK_STEER_SLEW（≈2 m/s²）。
+     *    这一条是治"画龙"的关键 —— 数字量传感器给出的偏差是台阶，
+     *    不限速的话车会一看到偏差就打满方向，然后冲过线再打回来。*/
+    {
+      float dmax = TRK_STEER_SLEW * dt;
+      if (steer > s_steer_prev + dmax) steer = s_steer_prev + dmax;
+      if (steer < s_steer_prev - dmax) steer = s_steer_prev - dmax;
+      s_steer_prev = steer;
+    }
 
     base_cps = s_base * SPD_COUNTS_PER_MPS;
     lt = base_cps + steer * SPD_COUNTS_PER_MPS;
