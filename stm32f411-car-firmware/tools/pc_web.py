@@ -200,16 +200,23 @@ def car_thread():
         except OSError as e:
             log(f'*** 接收异常: {e}')
         finally:
+            # 🔴 2026-10-02 修：**必须判断"这还是当前那条连接吗"**。
+            #    原来只给 _car_sock 加了 `is conn` 判断，但
+            #    `_state['car_connected'] = False` 是**无条件**执行的 ——
+            #    于是"旧线程退出"会把**刚接上的新连接**也标成已断开，
+            #    表现就是：小车明明连着、网页却显示未连接，而且旧 socket 泄漏
+            #    （netstat 里能看到两条 ESTABLISHED）。
             with _lock:
                 if _car_sock is conn:
                     _car_sock = None
-                _state['car_connected'] = False
+                    _state['car_connected'] = False
             try:
                 conn.close()
             except OSError:
                 pass
             log('*** 小车断开 ***')
             broadcast({'t': 'car', 'connected': False})
+            continue                                # 回到 accept，等下一辆车
 
 
 def handle_car_line(line):

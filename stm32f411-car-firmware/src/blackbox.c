@@ -36,10 +36,11 @@
 #include "speed.h"      /* speed_target/speed_actual/speed_output + SPD_WHEEL_L */
 #include "imu.h"        /* imu_heading / imu_yaw_rate（转弯模式要记）*/
 #include "turn.h"       /* turn_busy() */
+#include "track.h"      /* track_raw / track_last_error（巡线模式要记）*/
 #include <stdio.h>
 
 /* 2000 条 × 10 ms = 完整 20 秒 @100 Hz。
- * 每条 12 字节 ⇒ 静态占用 24 KB（RAM 有 128 KB，bss 才 6.5 KB，够）*/
+ * 每条 16 字节 ⇒ 静态占用 32 KB（RAM 有 128 KB，够）*/
 #define BB_CAP   2000U
 
 typedef struct {
@@ -57,13 +58,26 @@ typedef struct {
   int16_t  heading; /* 航向角 ×10（+873 = +87.3°）*/
   int16_t  yawrate; /* 偏航率 ×10 */
   int16_t  turn;    /* 1 = 转弯进行中 */
-  int16_t  pad;
+  /* 🔴 2026-10-02 扩展：**巡线模式**。
+   *    自动调参要看"偏差怎么变、转向量怎么跟"，所以把滤波后的偏差、
+   *    原始偏差、转向量、压线位图都记进来（位图单独放一个字段，事后能看压了哪几路）。*/
+  int16_t  trk_err;   /* 滤波后的偏差 ×1000（+125 = +0.125）*/
+  int16_t  trk_steer; /* 转向量 ×1000（m/s）*/
+  int16_t  trk_bits;  /* 8 路压线位图（bit0 = X1）*/
+  /* 🔴 标号：给"上车自动扫参"用（见 bb_set_tag）。
+   *    一次记录里会跑好几组参数，靠这个字段分组 —— 否则事后分不清
+   *    "这段数据是哪组参数跑的"。tag = 组号×1000 + kp×100。*/
+  int16_t  tag;
 } bb_sample_t;
 
 static bb_sample_t s_buf[BB_CAP];
 static uint16_t    s_n;
 static uint8_t     s_on;
 static uint8_t     s_full;
+static int16_t     s_tag;      /* 当前标号（哪组参数在跑）*/
+
+void bb_set_tag(int16_t tag) { s_tag = tag; }
+int16_t bb_tag(void)         { return s_tag; }
 
 void bb_start(void)
 {
@@ -105,7 +119,11 @@ void bb_record(void)
   b->heading = (int16_t)(imu_heading()  * 10.0f);
   b->yawrate = (int16_t)(imu_yaw_rate() * 10.0f);
   b->turn    = (int16_t)(turn_busy() ? 1 : 0);
-  b->pad     = 0;
+  /* 巡线模式：偏差 / 转向量 / 压线位图（自动调参用）*/
+  b->trk_err   = (int16_t)(track_last_error() * 1000.0f);
+  b->trk_steer = (int16_t)(track_last_steer() * 1000.0f);
+  b->trk_bits  = (int16_t)track_bitmap();
+  b->tag       = s_tag;
 
   s_n++;
 }
@@ -127,7 +145,7 @@ void bb_dump(void)
   }
 
   printf("BB: 共 %u 条\r\n", (unsigned)s_n);
-  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn\r\n");
+  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag\r\n");
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
@@ -139,10 +157,11 @@ void bb_dump(void)
       /* 空转等中断把缓冲发出去（TXE 中断在后台干活）*/
     }
 
-    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
            (unsigned long)b->t_ms, (int)b->tgt, (int)b->act, (int)b->out,
            (int)b->err, (int)b->act_r, (int)b->out_r,
-           (int)b->heading, (int)b->yawrate, (int)b->turn);
+           (int)b->heading, (int)b->yawrate, (int)b->turn,
+           (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag);
   }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
 }

@@ -20,4 +20,10 @@ void bb_dump(void);     /* O D：整批倾倒 */
  * ⚠️ 必须与 speed_tick 同频（10 ms），否则记录的就不是控制环的真实节奏。*/
 void bb_record(void);
 
+/* ---- 标号：给"上车自动扫参"用 ----
+ * 一次记录里会跑好几组参数，靠 tag 分组，事后才分得清哪段是哪组。
+ * 约定：tag = 组号 × 1000 + kp×100（如第 2 组 kp=0.15 → 2015）。*/
+void    bb_set_tag(int16_t tag);
+int16_t bb_tag(void);
+
 #endif /* __BLACKBOX_H */

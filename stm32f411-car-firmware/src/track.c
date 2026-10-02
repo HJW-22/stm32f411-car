@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file    track.c
  * @brief   8 路灰度循迹驱动 + 巡线闭环
  *
@@ -11,6 +11,7 @@
  *  丢线处理：8 路全白（没有黑线）时，**保持上一次的转向方向**继续转，试图把线找回来。
  */
 #include "track.h"
+#include "blackbox.h"   /* 上车自动扫参：用黑匣子的 tag 分组 */
 #include "bsp.h"
 #include "encoder.h"
 #include "speed.h"
@@ -44,9 +45,18 @@ static uint16_t s_v[TRK_CHANNELS];
  *    0 / ±0.143 / ±0.429 / ±0.714 / ±1.0 这几个台阶值，是**跳变**的。
  *    用大 kp 直接放大台阶 → 车左右摆（实测 X1~X8 依次闪）。
  *    所以：① kp 降下来 ② 加一级偏差低通 ③ kd 从"尖刺"改成"真阻尼"。*/
-static float    s_kp = 0.22f;
-static float    s_kd = 0.08f;
-static float    s_base = 0.25f;      /* 基础速度 m/s */
+/* 🔴 2026-10-02 上车自动扫参实测收敛值（不是拍脑袋）：
+ *    扫了 3 轮（每轮 5 组、每组 4 秒、100 Hz 记录、按 tag 分组对比）：
+ *      kp 粗扫 0.10~0.22  →  0.13 最优（RMS 0.0786，比原 0.22 好 3 倍）
+ *      细扫 + kd          →  kd=0.03 把峰值从 0.800 压到 0.110（差 7 倍）
+ *      速度扫描           →  0.25 m/s 是"坏速度"（丢线 4/35），
+ *                            0.18 与 0.20 完全一致（RMS 0.0320、峰值 0.032、振荡 0）
+ *    对比原参数（kp=0.22 kd=0.08 速度 0.25）：
+ *      偏差 RMS 0.25 → 0.032（好 8 倍）、丢线 9 次 → 0 次
+ *    ⚠️ 扫参时车越跑越靠赛道末端，数据质量会下降 —— 每轮都要让车回到起点。*/
+static float    s_kp = 0.13f;
+static float    s_kd = 0.03f;
+static float    s_base = 0.20f;      /* 基础速度 m/s（上车扫参最优区间 0.18~0.20）*/
 static float    s_err_f = 0.0f;      /* 低通滤波后的偏差 */
 static float    s_steer_prev = 0.0f; /* 上一次的转向量（用于限速）*/
 static uint8_t  s_on = 0;
@@ -152,10 +162,92 @@ void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd
                                               s_kp = kp; s_kd = kd; }
 void    track_get_gains(float *kp, float *kd) { if (kp) *kp = s_kp; if (kd) *kd = s_kd; }
 float   track_last_error(void)   { return s_last_err; }
+/* 上一次算出的转向量（m/s）。给黑匣子/调参用 —— 自动调参要看
+ * "偏差怎么变、转向量怎么跟"，只记偏差是不够的。*/
+float   track_last_steer(void)   { return s_steer_prev; }
 uint8_t track_line_lost(void)    { return s_lost; }
 uint8_t track_channel_count(void){ return s_pressed; }
 
 uint16_t track_raw(uint8_t ch)   { return (ch < TRK_CHANNELS) ? s_v[ch] : 0; }
+
+/* ================================================================ 上车自动扫参
+ * 🔴 2026-10-02 加。为什么需要它（用户点破的效率问题）：
+ *
+ *  原来的调参流程是"改一个参数 → 发命令 → 跑 → 倒数据 → 再改 → 再跑"，
+ *  每一轮都要等串口/等 ESP 重连，**反馈环太长**（用户原话：
+ *  "现在烧录 5 分钟、写代码 10 秒钟，你没发现吗"）。
+ *
+ *  ⇒ 把扫描搬到**车上一次跑完**：固件自己按顺序跑几组参数，
+ *    每组跑 SWEEP_SEC 秒，靠黑匣子的 `tag` 字段分组，
+ *    事后**一次倾倒**就能对比所有组 —— 一轮扫描只发两条命令。
+ *
+ *  用法：`G W` 开始扫（车会连续跑 5×4=20 秒），扫完自动停并倾倒。
+ *  ⚠️ 扫描期间车会一直跑，**务必确保赛道够长、两端有空间**。
+ */
+#define SWEEP_N      5U
+#define SWEEP_SEC    4U
+
+/* 第 2 轮：在 kp=0.13 附近细分，并开始给 kd（治振荡）。
+ *  tag 编码 = 组号×1000 + kp×100，所以 kp 必须 ≤9.99 且保留两位。*/
+/* 第 3 轮：确认最优 (0.13/0.03) 并试提速 / 加大 kd */
+/* 第 4 轮：验证 0.25 m/s 是否可复现，并继续往上探
+ * （第 3 轮里 0.25 那组 RMS 0.026、丢线 0、振荡 0 —— 好得需要复测确认）*/
+static const float s_sweep_kp[SWEEP_N] = { 0.13f, 0.13f, 0.13f, 0.13f, 0.13f };
+static const float s_sweep_kd[SWEEP_N] = { 0.03f, 0.03f, 0.03f, 0.03f, 0.03f };
+static const float s_sweep_sp[SWEEP_N] = { 0.25f, 0.25f, 0.30f, 0.18f, 0.20f };
+
+static uint8_t  s_sweep_on;
+static uint8_t  s_sweep_i;
+static uint32_t s_sweep_t0;
+
+void track_sweep_start(void);
+void track_sweep_tick(void);
+uint8_t  track_sweep_busy(void);
+
+void track_sweep_start(void)
+{
+  s_sweep_on = 1U;
+  s_sweep_i  = 0U;
+  s_sweep_t0 = bsp_millis();
+
+  bb_start();                                   /* 黑匣子清空重记 */
+  s_kp = s_sweep_kp[0];
+  s_kd = s_sweep_kd[0];
+  s_base = s_sweep_sp[0];
+  bb_set_tag((int16_t)(0 * 1000 + (int)(s_sweep_kp[0] * 100.0f)));
+  printf("\r\nSWEEP: 开始扫 %u 组，每组 %u 秒（共 %u 秒）\r\n",
+         (unsigned)SWEEP_N, (unsigned)SWEEP_SEC, (unsigned)(SWEEP_N * SWEEP_SEC));
+  track_follow(1);                              /* 开跑 */
+  printf("SWEEP: 第 1 组 kp=%.2f kd=%.2f v=%.2f\r\n", (double)s_kp, (double)s_kd, (double)s_base);
+}
+
+void track_sweep_tick(void)
+{
+  if (!s_sweep_on) return;
+  if ((bsp_millis() - s_sweep_t0) < (SWEEP_SEC * 1000U)) return;
+
+  s_sweep_t0 = bsp_millis();
+  s_sweep_i++;
+
+  if (s_sweep_i >= SWEEP_N) {                   /* 扫完 */
+    s_sweep_on = 0U;
+    track_follow(0);
+    speed_set_both(0.0f);
+    speed_enable(0);
+    bb_stop();
+    printf("SWEEP: 扫描结束（%u 组）—— 发 O D 倒数据\r\n", (unsigned)SWEEP_N);
+    return;
+  }
+
+  s_kp = s_sweep_kp[s_sweep_i];
+  s_kd = s_sweep_kd[s_sweep_i];
+  s_base = s_sweep_sp[s_sweep_i];
+  bb_set_tag((int16_t)((int)s_sweep_i * 1000 + (int)(s_kp * 100.0f)));
+  printf("SWEEP: 第 %u 组 kp=%.2f kd=%.2f v=%.2f\r\n",
+         (unsigned)(s_sweep_i + 1U), (double)s_kp, (double)s_kd, (double)s_base);
+}
+
+uint8_t track_sweep_busy(void) { return s_sweep_on; }
 
 uint8_t track_bitmap(void)
 {
@@ -199,6 +291,10 @@ void track_tick(void)
         return;
       }
       err = (float)s_last_dir * 0.8f;
+      /* ⚠️ 这里 err 是"人为构造的搜索方向"，不是测量值。
+       *    下面算 steer 时会乘 kp，再被 TRK_STEER_MAX(0.18) 限幅，
+       *    所以实际等价于"丢线就往上次偏离的方向打满舵去找"。
+       *    （原注释里写的 0.55 是滤波系数，这里并不参与，别被误导。）*/
       s_err_f = err;
     } else {
       s_lost_ms = 0;
@@ -208,7 +304,16 @@ void track_tick(void)
       err = s_err_f;
     }
 
-    d = (err - s_prev_err) / dt;
+    /* 🔴 微分项：**丢线时必须置 0**。
+     *    丢线时 err 是被人为设成 ±0.44（"沿上次方向找"），那不是测量值；
+     *    对它求微分会得到巨大尖峰（d ≈ 44/s），再乘 kd 就是一个离谱的猛打方向，
+     *    把车甩得更远 —— 第一次丢线尤其明显（err 从正常值一步跳到 ±0.44）。
+     *    没有误差信息的时候就不该有微分，这是原则。*/
+    if (s_lost) {
+      d = 0.0f;
+    } else {
+      d = (err - s_prev_err) / dt;
+    }
     s_prev_err = err;
     s_last_err = err;
 

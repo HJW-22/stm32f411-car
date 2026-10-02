@@ -21,6 +21,7 @@
 #include "esp8266.h"
 #include "esp_diag.h"   /* W 3/4/5：ESP 复位脚电平诊断（驱动主体保持原版）*/
 #include "blackbox.h"   /* O 命令：控制环黑匣子 */
+#include "finish.h"     /* 终点检测 + 自动掉头（自动调参时不用人手搬车）*/
 #include "hmi.h"
 #include "imu.h"
 #include "speed.h"
@@ -57,6 +58,17 @@ static uint8_t g_tune = 0U;
 
 /* 死区自测的入口（定义在后面，这里先声明：命令处理要用）*/
 static void start_deadzone_sweep(void);
+
+/* ---- 防撞保护接口（实现在 task_steer 上面，命令处理要用，所以先声明）----
+ * 🔴 加它的原因：**我第一次跑巡线测试时车撞墙了** —— 完全没管前方。
+ *    以后任何"让车自己跑"的测试，默认都要有这层兜底。*/
+#define WALL_GUARD_MM   250U        /* 默认：前方 25 cm 内停车 */
+uint8_t  wall_guard_on(void);
+uint16_t wall_guard_mm(void);
+uint8_t  wall_stopped(void);
+void     wall_guard_set(uint8_t on);
+void     wall_guard_set_mm(uint16_t mm);
+void     wall_clear(void);
 
 /* 当前 PWM 的 ARR（可用 `F <kHz>` 命令运行时改）
  * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1)
@@ -449,26 +461,39 @@ static void cmd_handle(char *s) {
     printf("OK  TFT 测试完成\r\n");
     break;
 
-  case 'F': /* F <kHz>  运行时改 PWM 频率（1~30 kHz）*/
+  case 'F': /* F 1/0 自动往返 · F T <mm> 终点距离 · F P <kHz> PWM 频率
+             *
+             * 🔴 字母已经用满（A~Z 全占），所以把"极少用的 PWM 频率"并进 'F'
+             *    当子命令 F P，把 'F' 这个好记的字母让给"终点自动掉头"。
+             *    PWM 频率原来就是 F 命令，这里保留成 F P，老习惯不受影响。*/
   {
-    float f = (float)atof(s + 1);
-    uint32_t arr;
-    if (f < 1.0f)
-      f = 1.0f;
-    if (f > 30.0f)
-      f = 30.0f;
-    arr = (uint32_t)(100000000.0f / (f * 1000.0f));
-    if (arr > 0U)
-      arr -= 1U;
-    if (arr < 100U)
-      arr = 100U;
-    if (arr > 0xFFFEU)
-      arr = 0xFFFEU;
-    s_pwm_arr = (uint16_t)arr;
-    __HAL_TIM_SET_AUTORELOAD(&htim2, s_pwm_arr);
-    motor_apply(); /* 按新的 ARR 重写占空比 */
-    printf("OK  PWM = %lu Hz (ARR=%u)\r\n", (unsigned long)(100000000UL / (unsigned long)(s_pwm_arr + 1U)),
-           (unsigned)s_pwm_arr);
+    char sub;
+    float val = 0.0f;
+    sub = parse_sub(s + 1, &val, 0);
+
+    if (sub == 'P') {
+      /* ---------- PWM 频率（原 F 命令）---------- */
+      if (sub == 0) {
+        printf("OK  当前 PWM = %lu Hz (ARR=%u)\r\n",
+               (unsigned long)(100000000UL / (unsigned long)(s_pwm_arr + 1U)), (unsigned)s_pwm_arr);
+      } else {
+        float f = val;
+        uint32_t arr;
+        if (f < 1.0f)  f = 1.0f;
+        if (f > 30.0f) f = 30.0f;
+        arr = (uint32_t)(100000000.0f / (f * 1000.0f));
+        if (arr > 0U) arr -= 1U;
+        if (arr < 100U)    arr = 100U;
+        if (arr > 0xFFFEU) arr = 0xFFFEU;
+        s_pwm_arr = (uint16_t)arr;
+        __HAL_TIM_SET_AUTORELOAD(&htim2, s_pwm_arr);
+        motor_apply();
+        printf("OK  PWM = %lu Hz (ARR=%u)\r\n",
+               (unsigned long)(100000000UL / (unsigned long)(s_pwm_arr + 1U)), (unsigned)s_pwm_arr);
+      }
+    } else {
+      finish_cmd(sub, val);      /* 1/0/T/? 由 finish.c 处理 */
+    }
     break;
   }
 
@@ -618,12 +643,33 @@ static void cmd_handle(char *s) {
       printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
     } else if (sub == 'T') {
       auto_set_threshold((uint16_t)val);
-      printf("OK  障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+      printf("OK  避障状态机的障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+    } else if (sub == 'C') {
+      /* A C：清除防撞停车标志（被防撞停住之后靠它复位）*/
+      wall_clear();
+    } else if (sub == 'W') {
+      /* A W 0/1：防撞保护开关（默认开）。
+       * ⚠️ 关掉它车就会一路跑到贴墙 —— 除非明确要测这个，否则别关。*/
+      wall_guard_set((val >= 0.5f) ? 1U : 0U);
+      printf("OK  防撞保护 %s（阈值 %u mm）\r\n",
+             wall_guard_on() ? "ON" : "OFF", (unsigned)wall_guard_mm());
+    } else if (sub == 'P') {
+      /* A P <mm>：防撞阈值（与避障状态机的阈值是两回事）*/
+      wall_guard_set_mm((uint16_t)val);
+      printf("OK  防撞阈值 = %u mm\r\n", (unsigned)wall_guard_mm());
     } else {
-      printf("ERR 用法: A 1 = 开 / A 0 = 关 / A S <m/s> / A T <mm>\r\n");
+      printf("---- A 命令 ----\r\n");
+      printf("  A 1 / A 0   自动避障状态机 开/关（后退+转180°，独立于巡线）\r\n");
+      printf("  A S <m/s>   避障巡航速度\r\n");
+      printf("  A T <mm>    避障状态机的障碍阈值\r\n");
+      printf("  A W 0/1     **防撞保护** 开/关（默认 ON，巡线时兜底停车）\r\n");
+      printf("  A P <mm>    防撞阈值（默认 %u mm）\r\n", (unsigned)WALL_GUARD_MM);
+      printf("  A C         清除防撞停车标志\r\n");
+      printf("---------------\r\n");
     }
     break;
   }
+
 
   case 'G': /* 8 路灰度：G=读数 · G 1|0=巡线开关 · G S=速度 · G K=参数 */
   {
@@ -652,8 +698,14 @@ static void cmd_handle(char *s) {
       track_set_gains(a, b);
       track_get_gains(&kp, &kd);
       printf("OK  巡线 kp=%.3f kd=%.3f\r\n", (double)kp, (double)kd);
+    } else if (sub == 'W') {
+      /* 🔴 上车自动扫参（治"烧录5分钟、写代码10秒"的反馈环）：
+       *    固件自己按顺序跑 5 组 kp，每组 4 秒，靠黑匣子 tag 分组，
+       *    事后**一次倾倒**就能对比所有组 —— 一轮扫描只发两条命令（G W + O D），
+       *    不用"改一次参数、等一次串口"。*/
+      track_sweep_start();
     } else {
-      printf("ERR 用法: G = 读数 / G 1|0 = 巡线开关 / G S <m/s> / G K <kp> <kd>\r\n");
+      printf("ERR 用法: G=读数 / G 1|0=开关 / G S <m/s> / G K <kp> <kd> / G W=上车自动扫参\r\n");
     }
     break;
   }
@@ -867,7 +919,7 @@ static void cmd_handle(char *s) {
     break;
 
   case '?':
-  case 'H':
+  case 'H': /* H = 帮助的别名（历史习惯），真正的帮助就是 ? */
     cmd_help();
     break;
 
@@ -897,11 +949,93 @@ static void task_auto(void) {
   auto_tick();
 } /* 自动避障状态机 */
 
+/* ================================================================ 防撞保护
+ * 🔴 2026-10-02 加。**因为巡线测试时车撞墙了** —— 我第一次跑巡线完全没有
+ *    管前方有什么，这是我的疏漏。以后任何"让车自己跑"的测试，
+ *    默认必须有这一层兜底。
+ *
+ *  设计原则（故意做得又简单又硬）：
+ *    · 位置：放在 `task_steer()` 里、**巡线和转弯之前** ——
+ *      横向控制只有一个出口，防撞插在这里就能盖住所有自动行为。
+ *    · 判据：TOF 有效读数 < 阈值就动作。读数无效（TOF=--）时**不动作**
+ *      （否则测距一抖动就误停车，反而没法调试）。
+ *    · 动作：**立刻停车 + 关巡线 + 关转弯**。不自动恢复 ——
+ *      撞墙的代价远大于多按一次按钮，宁可停下来等人清标志。
+ *
+ *  ⚠️ 阈值可运行时改（命令 `A T <mm>`）；想让它晚点介入就调小，
+ *     但**不建议关掉** —— 撞一次墙的成本比这高得多。
+ */
+static uint8_t  s_wall_on   = 1U;   /* 1 = 防撞生效（默认开）*/
+static uint16_t s_wall_mm   = WALL_GUARD_MM;
+static uint8_t  s_wall_stop = 0U;   /* 1 = 因为快撞上而停车了 */
+
+uint8_t  wall_guard_on(void)            { return s_wall_on; }
+uint16_t wall_guard_mm(void)            { return s_wall_mm; }
+uint8_t  wall_stopped(void)             { return s_wall_stop; }
+void     wall_guard_set(uint8_t on)     { s_wall_on = on ? 1U : 0U; if (!s_wall_on) s_wall_stop = 0U; }
+void     wall_guard_set_mm(uint16_t mm) { s_wall_mm = (mm < 50U) ? 50U : mm; }
+void     wall_clear(void)               { s_wall_stop = 0U; printf("OK  防撞标志已清除，可以继续跑\r\n"); }
+
+/* 每个横向控制周期（10 ms）调一次；返回 1 = 已被防撞接管 */
+static uint8_t wall_guard_tick(void)
+{
+  uint16_t mm;
+
+  if (!s_wall_on) return 0U;
+
+  /* 🔴 自动往返开着时，**终点检测优先**，防撞让位。
+   *
+   *  为什么（实测踩到的冲突）：
+   *    两者阈值都是 250 mm，而防撞在 task_steer 里排得更前，
+   *    于是"到头"那一瞬防撞先动手 —— 停车 + 关巡线，
+   *    而它的设计是"不自动恢复"，结果 **终点掉头永远没机会执行**，
+   *    车就停在墙边变成死锁（实测：TOF 243mm → 防撞停车，没掉头）。
+   *
+   *  为什么让位是安全的：
+   *    终点模块会立刻调 turn_to(180°) 掉头，转弯自带"后退脱困"，
+   *    离墙越转越远，比"钉死不动"更合理。
+   *  ⚠️ 只在自动往返**开着**时让位；关着时防撞照旧兜底。*/
+  if (fin_enabled()) return 0U;
+
+  if (s_wall_stop) {                  /* 已停：保持停住，等人清标志 */
+    motor_drive(0.0f, 0.0f);
+    return 1U;
+  }
+
+  if (!tof_online()) return 0U;       /* 没测距就不做保护 */
+  mm = tof_read_mm();
+  if (mm == TOF_MM_INVALID) return 0U;/* 读数无效 -> 不动作，避免误停 */
+
+  if (mm < s_wall_mm) {
+    s_wall_stop = 1U;
+    track_follow(0);                  /* 先关巡线，别再往前拱 */
+    turn_stop();
+    speed_set_both(0.0f);
+    speed_enable(0);
+    motor_drive(0.0f, 0.0f);
+    printf("\r\n[防撞] 停车：前方 %u mm < %u mm（巡线已关）\r\n",
+           (unsigned)mm, (unsigned)s_wall_mm);
+    printf("       移开障碍后发 A C 清除标志再继续\r\n");
+    return 1U;
+  }
+  return 0U;
+}
+
 /* ---------- 横向控制（转向）：**唯一出口** ----------
  * 巡线和定角转弯都会写"左右轮目标速度"，绝不能让它们同时写 ——
  * 所以合并成一个任务，由 turn_busy() 决定这一拍归谁管。
- * （以前是两个独立任务各写各的，谁后跑谁覆盖，出了问题极难查。）*/
+ * （以前是两个独立任务各写各的，谁后跑谁覆盖，出了问题极难查。）
+ *
+ * 🔴 防撞放在最前面：它是**最高优先级**，一旦触发就接管，
+ *    巡线/转弯这拍都不再动速度。*/
 static void task_steer(void) {
+  if (wall_guard_tick()) return;      /* 防撞优先（最高优先级）*/
+
+  /* 终点检测 + 自动掉头。它**自己在管速度**，所以一旦它说"我在接管"，
+   * 这一拍就不用再跑巡线/转弯了（否则两个模块抢着写左右轮目标）。
+   * 顺序放在防撞之后、巡线之前：防撞 > 终点掉头 > 巡线。*/
+  if (fin_tick()) return;
+
   if (turn_busy())
     turn_tick(); /* 定角转弯优先（它是一次性动作）*/
   else
@@ -1102,6 +1236,10 @@ static void task_deadzone(void)
  *  ⚠️ 它只写 RAM，不打印，所以不会占串口、不会拖慢控制环。*/
 static void task_bb(void) { bb_record(); }
 
+/* 上车自动扫参的"切组计时器"：每 100 ms 看一眼该不该换下一组。
+ * 放调度器里而不是 track_tick 里：换组要打日志（慢），别拖累 10 ms 的控制环。*/
+static void task_sweep(void) { track_sweep_tick(); }
+
 /* ================================================================ 调度任务表
  * 顺序 = 执行顺序：快而关键的在前，慢的在后。
  * 预算（budget_us）依据：各环实测执行时间 × 2 倍余量（实测值见 `E` 命令）。
@@ -1125,6 +1263,7 @@ sched_task_t g_tasks[] = {
     {"imu", task_imu, 10, 1200, 0, 0, 0, 0, 0, 0},         /* 100 Hz，I2C 读+积分 */
     {"speed", task_speed, 10, 800, 0, 0, 0, 0, 0, 0},      /* 100 Hz，速度环 ×2 */
     {"bb", task_bb, 10, 200, 0, 0, 0, 0, 0, 0},            /* 100 Hz 黑匣子（只写 RAM，默认关）*/
+    {"sweep", task_sweep, 100, 200, 0, 0, 0, 0, 0, 0},     /* 上车自动扫参：切组计时（默认闲）*/
     {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},     /* 100 Hz，巡线/转弯二选一 */
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},        /* 避障状态机 */
     {"yawfast", task_yaw_fast, 10, 400, 0, 0, 0, 0, 0, 0}, /* 高频航向（默认关）*/

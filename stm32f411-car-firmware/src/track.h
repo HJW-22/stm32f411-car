@@ -39,6 +39,12 @@ void   track_set_gains(float kp, float kd);  /* 转向 P / D */
 void   track_get_gains(float *kp, float *kd);
 void   track_tick(void);                     /* 主循环里反复调用（内部 5 ms 自定时）*/
 float  track_last_error(void);
+float  track_last_steer(void);
+
+/* 上车自动扫参：固件自己跑几组 kp，用黑匣子 tag 分组，一次倾倒对比 */
+void    track_sweep_start(void);
+void    track_sweep_tick(void);
+uint8_t track_sweep_busy(void);               /* 上一次的转向量（m/s）—— 黑匣子/自动调参用 */
 uint8_t track_line_lost(void);               /* 8 路全白 = 丢线 */
 uint8_t track_channel_count(void);           /* 上一次读数里"压线"的通道数 */
 
