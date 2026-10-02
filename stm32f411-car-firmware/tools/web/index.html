@@ -281,10 +281,15 @@
       <h2 style="margin-top:16px">键盘驾驶（解锁后可用）</h2>
       <div class="hint">
         <kbd>W</kbd> 前进 · <kbd>S</kbd> 后退 · <kbd>A</kbd> 左转 · <kbd>D</kbd> 右转 ·
-        <kbd>空格</kbd> 急停<br>
-        <b>松手即停</b>（松开按键自动发 X）。速度用下面的滑块设：
+        <kbd>空格</kbd> 停车<br>
+        <b>按一下就走、一直走；再按同一个键 / 按空格才停</b>（不用一直按住 ——
+        车会跑远，按住没法开）。速度用下面的滑块设：
         <input type="range" id="kspd" min="10" max="100" value="35" step="5" style="width:100%;margin-top:6px">
         <span id="kspdv">35</span>% 占空比
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="hint" id="driveinfo" style="flex:1;font-weight:700">已停车</span>
+        <button id="btn_kstop">⛔ 停车</button>
       </div>
     </div>
 
@@ -300,7 +305,7 @@
   </section>
 </main>
 
-<script data-ver="2026-10-03d">
+<script data-ver="2026-10-03e">
 // ============================================================ 常量
 const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
 const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
@@ -644,36 +649,49 @@ function draw(){
 // ============================================================ 键盘状态
 // ⚠️ 这两个必须在滑块/急停/键盘事件**之前**声明：
 //    滑块要清键盘状态、急停要清+加锁，而 const/let 有暂时性死区。
-const keys = {};                 // 方向键当前是否按下
-let   estopLatched = false;      // 急停后锁住键盘，直到所有键松开
+const keys = {};                 // 当前**锁定**的方向（切换式：按一下锁定，再按取消）
 
 // ============================================================ 键盘驾驶
-// 🔴 驱动模型：**按住持续走 + 心跳刷新**（2026-10-03 重做）
+// 🔴 驱动模型：**锁定式（latch）+ 心跳刷新**（2026-10-03 第二次重做）
 //
-//  以前的模型是"边沿触发"：按下发一次 L/R，松开发一次 X。
-//  问题（用户实测）：按一下只走一下、松手立刻停 —— 根本没法开；
-//  而且命令一旦丢包，车就停在半路（没有任何重发）。
+//  第一版是"按住走、松手停"，用户实测根本没法开：
+//    车在物理世界会跑远，人**必须松手** ⇒ 一松手就停 ⇒ 按一下只走一下。
+//  ⇒ 改成遥控车的标准做法：**按一下锁定方向、一直走；再按同键 / 空格 停车。**
 //
-//  现在改成"电平 + 心跳"：
-//    · 方向键状态变化 → 立刻算一次目标并下发
-//    · **每 200ms 重发一次当前目标**（心跳）—— 丢包自愈、长按不会停
-//    · 所有键松开 → 发一次 X 停车（这才是真正的"松手即停"）
-//    · 急停 → 清状态 + 加锁，键盘在所有键松开前保持静默
+//  规则：
+//    · W/S/A/D —— **切换**该方向（按下开始走；再按同一个键停）
+//    · 空格 / ⛔ 按钮 —— 立刻停，并清掉所有方向
+//    · 每 200ms 重发当前方向（心跳）⇒ 丢包自愈、不会半路停
+//    · 顶栏显示当前方向，避免"到底走没走"的疑惑
 function driveFromKeys(){
   if (!armed) return;
-  if (estopLatched) return;
+
   const v = KSPD();
   let l = 0, r = 0;
   if (keys['w']) { l = v;  r = v;  }
   if (keys['s']) { l = -v; r = -v; }
   if (keys['a']) { l = -v; r = v;  }   // 左转：左轮后退、右轮前进
   if (keys['d']) { l = v;  r = -v; }
+
+  const el = $('driveinfo');
+  if (l === 0 && r === 0) {
+    send('X');
+    if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
+    return;
+  }
   send(`L ${l.toFixed(2)}`); setTimeout(()=>send(`R ${r.toFixed(2)}`), 60);
+
+  if (el) {
+    const nm = { w:'▲ 前进', s:'▼ 后退', a:'◀ 左转', d:'▶ 右转' };
+    const on = ['w','s','a','d'].filter(k => keys[k]).map(k => nm[k]).join(' + ');
+    el.textContent = `🚗 ${on}（${(v*100).toFixed(0)}%）—— 空格停车`;
+    el.style.color = '#3fb950';
+  }
 }
 
-// 心跳：只要有方向键按着，就每 200ms 重发当前目标
+// 心跳：只要还有方向锁定着，就每 200ms 重发一次（丢包自愈、不会半路停）
 setInterval(() => {
-  if (!armed || estopLatched) return;
+  if (!armed) return;
   if (Object.values(keys).some(Boolean)) driveFromKeys();
 }, 200);
 
@@ -682,14 +700,12 @@ const KSPD = () => $('kspd').value / 100;
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
 // ============================================================ 解锁 / 急停
-// 🔴 急停与键盘的仲裁（2026-10-03 修）
-//    以前的问题：急停只发 X、不清键盘状态，于是
-//      · 急停后 keys[] 里还留着 true ⇒ 再按同一个键被 `keys[k]` 挡住，键盘"失灵"
-//      · 松一个键就无条件发 X ⇒ 按 W+A 时松掉 A，连 W 也一起停了
-//    现在的规矩（**输入源单一化 + 急停绝对优先**）：
-//      · 急停：清空键盘状态 + 置锁 estopLatched，键盘在"所有键松开"之前不发任何东西
-//      · 键盘：只在按键状态真的变化时发一次；松键时若还有别的键按着就继续走
-//      · 滑块：动滑块时清掉键盘状态（避免两套输入互相打架）
+// 🔴 输入仲裁（2026-10-03 定稿：**锁定式驾驶**）
+//    规矩：
+//      · 急停：清空所有方向 + 发 X。**之后不会自己复活** ——
+//        想再走就重新按键（键盘已经是"按一下锁定方向"，所以这很自然）
+//      · 键盘：按一下锁定/解锁某个方向，不依赖"按住"
+//      · 滑块：一动就清掉键盘方向（滑块和键盘都写 L/R，必须互斥）
 //      · 关页面/刷新：sendBeacon 发 X（最后一道保险）
 
 function setArmed(v){
@@ -701,17 +717,21 @@ function setArmed(v){
   $('lockbar').textContent = v
     ? '🔓 已解锁 —— 滑块/键盘会让轮子转动，注意安全'
     : '🔒 已锁定 —— 点下面的按钮解锁后才能驱动';
-  if (!v) { $('sl').value = 0; $('sr').value = 0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00'; send('X'); }
+  if (!v) {
+    $('sl').value = 0; $('sr').value = 0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
+    for (const k in keys) keys[k] = false;
+    send('X');
+  }
   logLine('sys', v ? '驱动已解锁' : '驱动已锁定（已发 X）');
 }
 function estop(){
   $('sl').value = 0; $('sr').value = 0;
   $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
-  // 清空键盘状态并加锁：否则急停后键盘会"半死"（按住不放就永远不动）
-  for (const k in keys) keys[k] = false;
-  estopLatched = true;
+  for (const k in keys) keys[k] = false;      // 清掉所有锁定方向
+  const el = $('driveinfo');
+  if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
   send('X');
-  logLine('sys', '⛔ 急停（键盘锁住 —— 松开所有方向键后自动恢复）');
+  logLine('sys', '⛔ 急停（方向已清空；想再走就重新按键）');
 }
 
 // ============================================================ 绑定
@@ -725,7 +745,8 @@ let t1=null, t2=null;
 //    规矩：谁最后动，谁接管；动滑块 = 没收键盘。
 function releaseKeys() {
   for (const k in keys) keys[k] = false;
-  estopLatched = false;
+  const el = $('driveinfo');
+  if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
 }
 $('sl').oninput = () => {
   const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2);
@@ -756,6 +777,7 @@ $('btn_free').onclick = () => {
 };
 $('free').onkeydown = e => { if (e.key === 'Enter') $('btn_free').click(); };
 $('btn_clear').onclick = () => { $('log').innerHTML = ''; };
+$('btn_kstop').onclick = estop;      // 键盘驾驶区的"停车"（与急停同一个动作）
 
 // 速度环
 $('btn_go').onclick = () => {
@@ -895,30 +917,21 @@ window.addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); estop(); return; }
   if (['w','a','s','d'].includes(k) && document.activeElement.tagName !== 'INPUT'){
     e.preventDefault();
-    // 🔴 必须判断"状态有没有真的变"：
-    //    浏览器按住一个键会**自动连发 keydown**（e.repeat = true），
-    //    以前不加判断 ⇒ 每 30ms 就重发一次 L/R，命令历史里一片重复。
-    //    只在 false→true 时发一次。
-    if (e.repeat || keys[k]) return;
-    keys[k] = true;
+    // 🔴 切换式（latch），不是"按住"：
+    //    按住走不了 —— 车会跑远，人必须松手，一松手就停 ⇒ 按一下只走一下。
+    //    现在：按一下锁定方向并开始走；再按同一个键（或空格）停。
+    //    `e.repeat` 必须挡掉：浏览器按住键会自动连发 keydown，
+    //    不挡的话"按一下"会变成"切换很多下"，看着像随机启停。
+    if (e.repeat) return;
+    keys[k] = !keys[k];
     driveFromKeys();
   }
 });
+// 松键不发任何东西（切换式驾驶里 keyup 无意义）——
+// 这是关键差别：以前松手就发 X，导致"按一下走一下"。
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
-  if (['w','a','s','d'].includes(k)) {
-    if (!keys[k]) return;            // 本来就松着，不发
-    keys[k] = false;
-    // 还有别的方向键按着就继续走（原来一松手就发 X，按 W+A 松一个就全停）
-    if (Object.values(keys).some(Boolean)) {
-      driveFromKeys();
-    } else if (estopLatched) {
-      estopLatched = false;          // 全松开了 ⇒ 解除急停锁，键盘恢复可用
-      logLine('sys', '🔓 键盘恢复可用（急停锁已解除）');
-    } else if (armed) {
-      send('X');
-    }
-  }
+  if (['w','a','s','d'].includes(k)) e.preventDefault();
 });
 // 关页面/刷新就停车
 window.addEventListener('beforeunload', () => {
