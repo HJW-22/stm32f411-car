@@ -1,0 +1,428 @@
+{
+ "C11": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R9": {
+  "value": "10K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "LED1": {
+  "value": "",
+  "device": "XL-5050RGBC-WS2812B",
+  "mfr": "XL-5050RGBC-WS2812B",
+  "lcsc": "C2843785"
+ },
+ "BUZZER1": {
+  "value": "2.7kHz",
+  "device": "MLT-9650",
+  "mfr": "MLT-9650",
+  "lcsc": "C96127"
+ },
+ "Q2": {
+  "value": "",
+  "device": "AO3400A_C20917",
+  "mfr": "AO3400A",
+  "lcsc": "C20917"
+ },
+ "R11": {
+  "value": "10K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R12": {
+  "value": "5.1K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R13": {
+  "value": "2K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "D2": {
+  "value": "",
+  "device": "1N4148W_C7420318",
+  "mfr": "1N4148W",
+  "lcsc": "C7420318"
+ },
+ "C15": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R14": {
+  "value": "220R",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U6": {
+  "value": "",
+  "device": "A4950ELJTR-T",
+  "mfr": "A4950ELJTR-T",
+  "lcsc": "C82404"
+ },
+ "U7": {
+  "value": "",
+  "device": "A4950ELJTR-T",
+  "mfr": "A4950ELJTR-T",
+  "lcsc": "C82404"
+ },
+ "C16": {
+  "value": "0.22uF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C13": {
+  "value": "0.22uF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C12": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "CN2": {
+  "value": "",
+  "device": "HX-XH2.54-6PWZ",
+  "mfr": "HX-XH2.54-6PWZ",
+  "lcsc": "C48641718"
+ },
+ "CN1": {
+  "value": "",
+  "device": "HX-XH2.54-6PWZ",
+  "mfr": "HX-XH2.54-6PWZ",
+  "lcsc": "C48641718"
+ },
+ "R10": {
+  "value": "10K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R15": {
+  "value": "220R",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R16": {
+  "value": "100K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U5": {
+  "value": "",
+  "device": "STM32F411",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "SW2": {
+  "value": "",
+  "device": "TS-1009B-05026",
+  "mfr": "TS-1009B-05026",
+  "lcsc": "C455252"
+ },
+ "SW3": {
+  "value": "",
+  "device": "TS-1009B-05026",
+  "mfr": "TS-1009B-05026",
+  "lcsc": "C455252"
+ },
+ "SW4": {
+  "value": "",
+  "device": "TS-1009B-05026",
+  "mfr": "TS-1009B-05026",
+  "lcsc": "C455252"
+ },
+ "SW5": {
+  "value": "",
+  "device": "TS-1009B-05026",
+  "mfr": "TS-1009B-05026",
+  "lcsc": "C455252"
+ },
+ "C17": {
+  "value": "100uF",
+  "device": "RVE100UF35V67RV0072",
+  "mfr": "RVE100UF35V67RV0072",
+  "lcsc": "C2836437"
+ },
+ "C14": {
+  "value": "100uF",
+  "device": "RVE100UF35V67RV0072",
+  "mfr": "RVE100UF35V67RV0072",
+  "lcsc": "C2836437"
+ },
+ "SW6": {
+  "value": "",
+  "device": "TS-1101-C-W",
+  "mfr": "TS-1101-C-W",
+  "lcsc": "C318938"
+ },
+ "LCD1": {
+  "value": "",
+  "device": "TFT 2.4\" ST7789 240*320",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U9": {
+  "value": "",
+  "device": "esp8266-正点原子模块",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U8": {
+  "value": "",
+  "device": "HC-PM254-8.5H-1x4PW",
+  "mfr": "HC-PM254-8.5H-1x4PW",
+  "lcsc": "C22373928"
+ },
+ "U10": {
+  "value": "",
+  "device": "BMI270",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "H3": {
+  "value": "",
+  "device": "HDR-F_2.54_1x3P",
+  "mfr": "",
+  "lcsc": "C541850"
+ },
+ "H1": {
+  "value": "",
+  "device": "HDR-F_2.54_1x2P",
+  "mfr": "",
+  "lcsc": "C49661"
+ },
+ "H2": {
+  "value": "",
+  "device": "HDR-F_2.54_1x4P",
+  "mfr": "",
+  "lcsc": "C2718488"
+ },
+ "CN3": {
+  "value": "",
+  "device": "HX-XH2.54-6PWZ",
+  "mfr": "HX-XH2.54-6PWZ",
+  "lcsc": "C48641718"
+ },
+ "CN4": {
+  "value": "",
+  "device": "HX-XH2.54-6PWZ",
+  "mfr": "HX-XH2.54-6PWZ",
+  "lcsc": "C48641718"
+ },
+ "R17": {
+  "value": "4.7K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R18": {
+  "value": "4.7K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U1": {
+  "value": "",
+  "device": "KF301-5.0-2P",
+  "mfr": "KF301-5.0-2P",
+  "lcsc": "C474881"
+ },
+ "R4": {
+  "value": "100K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C1": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "Q1": {
+  "value": "",
+  "device": "",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "D1": {
+  "value": "",
+  "device": "BZX84C15LT1G",
+  "mfr": "BZX84C15LT1G",
+  "lcsc": "C80857"
+ },
+ "U2": {
+  "value": "",
+  "device": "SMAJ15A_C148216",
+  "mfr": "SMAJ15A",
+  "lcsc": "C148216"
+ },
+ "R_JUMP1": {
+  "value": "0/NC",
+  "device": "",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C7": {
+  "value": "22uF",
+  "device": "CAP_0805",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C6": {
+  "value": "22uF",
+  "device": "CAP_0805",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C4": {
+  "value": "10uF",
+  "device": "CAP_0805",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C2": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C3": {
+  "value": "33nF",
+  "device": "CAP_0402",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C5": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U3": {
+  "value": "",
+  "device": "TPS62933DRLR",
+  "mfr": "TPS62933DRLR",
+  "lcsc": "C3200405"
+ },
+ "R2": {
+  "value": "464K",
+  "device": "Res_0402",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R1": {
+  "value": "61.9K",
+  "device": "Res_0402",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R6": {
+  "value": "68K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R5": {
+  "value": "13K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R3": {
+  "value": "13.7k",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C9": {
+  "value": "2.2uF",
+  "device": "CAP_0805",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C10": {
+  "value": "4.7uF",
+  "device": "CAP_0805",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "U4": {
+  "value": "",
+  "device": "TLV75733PDBVR",
+  "mfr": "TLV75733PDBVR",
+  "lcsc": "C485517"
+ },
+ "R7": {
+  "value": "100K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "R8": {
+  "value": "20K",
+  "device": "Res_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "C8": {
+  "value": "100nF",
+  "device": "CAP_0603",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "L1": {
+  "value": "",
+  "device": "FXLB252012-2R2-M",
+  "mfr": "FXLB252012-2R2-M",
+  "lcsc": "C3040393"
+ },
+ "SCREW1": {
+  "value": "",
+  "device": "M3螺丝",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "SCREW2": {
+  "value": "",
+  "device": "M3螺丝",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "SCREW3": {
+  "value": "",
+  "device": "M3螺丝",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "SCREW4": {
+  "value": "",
+  "device": "M3螺丝",
+  "mfr": "",
+  "lcsc": ""
+ },
+ "SW1": {
+  "value": "",
+  "device": "",
+  "mfr": "CAX-MTS102C3-YB-10.8JL",
+  "lcsc": "C55159897"
+ }
+}

@@ -1,0 +1,145 @@
+============================================================================================================
+1) 坐标约定证明：.epru COMPONENT.(x,y) 单位 mil；×0.0254 后与 PnP 列比对（容差 0.02mm）
+============================================================================================================
+  [OLD] 共 71 个位号: 与 PnP「Ref X/Y」吻合 71 个；与「Mid X/Y」吻合 67 个
+       与 Ref 不吻合的: （无）
+  [NEW] 共 73 个位号: 与 PnP「Ref X/Y」吻合 73 个；与「Mid X/Y」吻合 69 个
+       与 Ref 不吻合的: （无）
+  ▶ 结论：.epru COMPONENT 的 x/y = PickAndPlace 的 **Ref X/Y = 元件原点/锚点(封装 0,0)**，
+     不是元件包围盒中心（Mid）。本报告所有 Δ 均基于该锚点坐标。
+     若按「元件中心」算，仅换过封装/被旋转的元件会有差异；本工程无换封装元件，
+     故 6 个移动元件的锚点 Δ 与中心 Δ 数值相同（C12/R10 旋转角变了，见备注）。
+
+============================================================================================================
+2) 工程内部 DOCHEAD 时间戳（毫秒 → 本地时间 UTC+8）
+============================================================================================================
+  [OLD] PCB DOCHEAD updateTime=1790409732064  version=1790409732064  editVersion=3.2.186  client=9ba1b95b10b691c3
+        本地时间 ≈ 2026-09-26 16:02:12 (UTC+8)
+  [NEW] PCB DOCHEAD updateTime=1790482396464  version=1790482396464  editVersion=3.2.186  client=3484df7026f878db
+        本地时间 ≈ 2026-09-27 12:13:16 (UTC+8)
+
+============================================================================================================
+3) 其它 zip 条目
+============================================================================================================
+  FlyingProbeTesting.json: OLD 87889 bytes  NEW 88346 bytes  内容相同=False
+  PCB下单必读.txt: OLD 94 bytes  NEW 94 bytes  内容相同=True
+    JSON 顶层键: ['lengthUnit', 'remark', 'components', 'pins']
+      remark           元素数 OLD 0  NEW 0
+      components       OLD {'fields': ['COMPONENT_NO', 'COMPONENT_NAME', 'LAYER', 'X_COORDINATE', 'Y_COORDI  NEW {'fields': ['COMPONENT_NO', 'COMPONENT_NAME', 'LAYER', 'X_COORDINATE', 'Y_COORDI
+      pins             OLD {'fields': ['PIN_NO', 'PIN_NAME', 'PIN_X', 'PIN_Y', 'LAYER', 'PIN_TYPE', 'NET_NA  NEW {'fields': ['PIN_NO', 'PIN_NAME', 'PIN_X', 'PIN_Y', 'LAYER', 'PIN_TYPE', 'NET_NA
+
+============================================================================================================
+4) U5 / U9 焊盘-网络清单（由 PAD_NET.id 精确配对）
+============================================================================================================
+  【U5】OLD 焊盘 44 个, NEW 焊盘 44 个
+     焊盘 1    OLD=PB12           NEW=PB12          
+     焊盘 2    OLD=PB13           NEW=PB13          
+     焊盘 3    OLD=PB14           NEW=PB14          
+     焊盘 4    OLD=PB15           NEW=PB15          
+     焊盘 5    OLD=PA8            NEW=PA8           
+     焊盘 6    OLD=BT_TX          NEW=BT_TX         
+     焊盘 7    OLD=BT_RX          NEW=BT_RX         
+     焊盘 8    OLD=ESP_TX         NEW=ESP_TX        
+     焊盘 9    OLD=ESP_RX         NEW=ESP_RX        
+     焊盘 10   OLD=ESP_RST        NEW=ESP_RST       
+     焊盘 11   OLD=PB3            NEW=PB3           
+     焊盘 12   OLD=ENC_L_A        NEW=ENC_L_A       
+     焊盘 13   OLD=ENC_L_B        NEW=ENC_L_B       
+     焊盘 14   OLD=ENC_R_A        NEW=ENC_R_A       
+     焊盘 15   OLD=ENC_R_B        NEW=ENC_R_B       
+     焊盘 16   OLD=I2C1_SCL       NEW=I2C1_SCL      
+     焊盘 17   OLD=I2C1_SDA       NEW=I2C1_SDA      
+     焊盘 18   OLD=(无)            NEW=(无)           
+     焊盘 19   OLD=GND            NEW=GND           
+     焊盘 20   OLD=VCC_+3.3V      NEW=VCC_+3.3V     
+     焊盘 21   OLD=(无)            NEW=(无)           
+     焊盘 22   OLD=FREE_PC13      NEW=FREE_PC13     
+     焊盘 23   OLD=FREE_PC14      NEW=FREE_PC14     
+     焊盘 24   OLD=FREE_PC15      NEW=FREE_PC15     
+     焊盘 25   OLD=R              NEW=R             
+     焊盘 26   OLD=PA0            NEW=PA0           
+     焊盘 27   OLD=PA1            NEW=PA1           
+     焊盘 28   OLD=PA2            NEW=PA2           
+     焊盘 29   OLD=PA3            NEW=PA3           
+     焊盘 30   OLD=PA4            NEW=PA4           
+     焊盘 31   OLD=PA5            NEW=PA5           
+     焊盘 32   OLD=PA6            NEW=PA6           
+     焊盘 33   OLD=PA7            NEW=PA7           
+     焊盘 34   OLD=ADC_KEY        NEW=ADC_KEY       
+     焊盘 35   OLD=BAT_ADC        NEW=BAT_ADC       
+     焊盘 36   OLD=PB2            NEW=PB2           
+     焊盘 37   OLD=BUZZER         NEW=BUZZER        
+     焊盘 38   OLD=VCC_+3.3V      NEW=VCC_+3.3V     
+     焊盘 39   OLD=GND            NEW=GND           
+     焊盘 40   OLD=(无)            NEW=(无)           
+     焊盘 41   OLD=(无)            NEW=(无)           
+     焊盘 42   OLD=(无)            NEW=(无)           
+     焊盘 43   OLD=(无)            NEW=(无)           
+     焊盘 44   OLD=(无)            NEW=(无)           
+     → 网络完全一致
+  【U9】OLD 焊盘 6 个, NEW 焊盘 6 个
+     焊盘 1    OLD=(无)            NEW=(无)           
+     焊盘 2    OLD=ESP_RST        NEW=ESP_RST       
+     焊盘 3    OLD=ESP_TX         NEW=ESP_TX        
+     焊盘 4    OLD=ESP_RX         NEW=ESP_RX        
+     焊盘 5    OLD=GND            NEW=GND           
+     焊盘 6    OLD=VCC_+5V        NEW=VCC_+5V       
+     → 网络完全一致
+  【U10】OLD 焊盘 10 个, NEW 焊盘 10 个
+     → 网络完全一致
+  【H2】OLD 焊盘 4 个, NEW 焊盘 4 个
+     → 网络完全一致
+  【H3】OLD 焊盘 3 个, NEW 焊盘 3 个
+     → 网络完全一致
+  【SCREW5】OLD 焊盘 0 个, NEW 焊盘 1 个
+     焊盘 1    OLD=(无)            NEW=(无)              ★变化
+     → ★有变化
+  【SCREW6】OLD 焊盘 0 个, NEW 焊盘 1 个
+     焊盘 1    OLD=(无)            NEW=(无)              ★变化
+     → ★有变化
+  【LCD1】OLD 焊盘 10 个, NEW 焊盘 10 个
+     → 网络完全一致
+
+============================================================================================================
+5) 新增封装 M3螺丝(无丝印)（NEW 才有的 FOOTPRINT 文档）
+============================================================================================================
+  uuid=21ab4c988f46d747  name=M3螺丝(无丝印)  焊盘数=1
+     PAD num=1 layer=12 center=(0,0) 孔=None 尺寸=NORMAL
+  SCREW1~4 用的封装:
+     SCREW1 attrs.Footprint=None  (解析封装名=None)
+     SCREW2 attrs.Footprint=None  (解析封装名=None)
+     SCREW3 attrs.Footprint=None  (解析封装名=None)
+     SCREW4 attrs.Footprint=None  (解析封装名=None)
+  注：SCREW1~4 的 COMPONENT 里没有 Footprint 属性值（为空），只有 SCREW5/6 指向新封装文档。
+
+============================================================================================================
+6) 位号丝印文本(ATTR key=Designator)位置变化
+============================================================================================================
+  位号       OLD x mil  OLD y mil  NEW x mil  NEW y mil  Δx mm    Δy mm   
+
+============================================================================================================
+7) 变更过孔的地理分布（mm 分箱，步长 10mm）
+============================================================================================================
+  删除 53 个 / 新增 26 个
+  删除 过孔按 10mm×10mm 区域（数值为区域左下角 mm）:
+     X  10~ 20 mm, Y   0~ 10 mm : 2 个
+     X  20~ 30 mm, Y   0~ 10 mm : 4 个
+     X  40~ 50 mm, Y   0~ 10 mm : 4 个
+     X  10~ 20 mm, Y  10~ 20 mm : 4 个
+     X  20~ 30 mm, Y  10~ 20 mm : 10 个
+     X  30~ 40 mm, Y  10~ 20 mm : 8 个
+     X  40~ 50 mm, Y  10~ 20 mm : 10 个
+     X  50~ 60 mm, Y  10~ 20 mm : 4 个
+     X  50~ 60 mm, Y  20~ 30 mm : 1 个
+     X  50~ 60 mm, Y  40~ 50 mm : 4 个
+     X  70~ 80 mm, Y  40~ 50 mm : 2 个
+  新增 过孔按 10mm×10mm 区域（数值为区域左下角 mm）:
+     X  40~ 50 mm, Y   0~ 10 mm : 2 个
+     X  20~ 30 mm, Y  10~ 20 mm : 6 个
+     X  30~ 40 mm, Y  10~ 20 mm : 1 个
+     X  40~ 50 mm, Y  10~ 20 mm : 8 个
+     X  50~ 60 mm, Y  10~ 20 mm : 3 个
+     X  10~ 20 mm, Y  20~ 30 mm : 2 个
+     X  50~ 60 mm, Y  20~ 30 mm : 1 个
+     X  70~ 80 mm, Y  40~ 50 mm : 1 个
+     X  50~ 60 mm, Y  50~ 60 mm : 2 个

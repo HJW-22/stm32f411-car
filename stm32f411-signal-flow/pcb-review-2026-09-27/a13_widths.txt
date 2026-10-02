@@ -1,0 +1,73 @@
+====================================================================================================
+A) SHORT CHECK (strict bridging)
+====================================================================================================
+   *** NO SHORTS ***
+
+====================================================================================================
+B) NET CONTINUITY: 76 nets, 0 split
+====================================================================================================
+
+====================================================================================================
+C) PER-NET TRACE WIDTH / LENGTH
+====================================================================================================
+  traces with unassigned net: 0
+
+  --- VIN_12V   total 513.2 mm
+      width  0.0000 mm (  0.00 mil)  segs=258   len=   243.26 mm
+      width  0.2032 mm (  8.00 mil)  segs=115   len=   225.80 mm
+      width  0.3000 mm ( 11.81 mil)  segs=3     len=    35.77 mm
+      width  0.3023 mm ( 11.90 mil)  segs=2     len=     8.33 mm
+
+  --- VCC_+5V   total 300.8 mm
+      width  0.8000 mm ( 31.50 mil)  segs=43    len=   207.99 mm
+      width  0.0000 mm (  0.00 mil)  segs=32    len=    34.23 mm
+      width  0.2032 mm (  8.00 mil)  segs=23    len=    33.85 mm
+      width  0.2540 mm ( 10.00 mil)  segs=7     len=    24.71 mm
+
+  --- VCC_+3.3V   total 326.5 mm
+      width  0.6000 mm ( 23.62 mil)  segs=115   len=   319.05 mm
+      width  0.5994 mm ( 23.60 mil)  segs=3     len=     7.42 mm
+
+  --- PWM_OUT_L1   total 9.7 mm
+      width  0.8890 mm ( 35.00 mil)  segs=2     len=     9.72 mm
+
+  --- PWM_OUT_L2   total 10.6 mm
+      width  0.8890 mm ( 35.00 mil)  segs=2     len=    10.56 mm
+
+  --- PWM_OUT_R1   total 9.9 mm
+      width  0.8890 mm ( 35.00 mil)  segs=2     len=     9.87 mm
+
+  --- PWM_OUT_R2   total 10.6 mm
+      width  0.8890 mm ( 35.00 mil)  segs=2     len=    10.56 mm
+
+  --- GND   total 8080.1 mm
+      width  0.0000 mm (  0.00 mil)  segs=10474 len=  5326.31 mm
+      width  0.2032 mm (  8.00 mil)  segs=962   len=  2741.93 mm
+      width  0.8890 mm ( 35.00 mil)  segs=6     len=     5.97 mm
+      width  0.2540 mm ( 10.00 mil)  segs=6     len=     4.91 mm
+      width  0.5080 mm ( 20.00 mil)  segs=2     len=     1.01 mm
+
+  === GLOBAL WIDTH HISTOGRAM ===
+       0.0000 mm (  0.00 mil)  segs=10859 len=  5686.29 mm
+       0.2032 mm (  8.00 mil)  segs=1151  len=  3080.34 mm
+       0.2540 mm ( 10.00 mil)  segs=245   len=   844.64 mm
+       0.3000 mm ( 11.81 mil)  segs=55    len=   226.85 mm
+       0.3023 mm ( 11.90 mil)  segs=2     len=     8.33 mm
+       0.5080 mm ( 20.00 mil)  segs=2     len=     1.01 mm
+       0.5994 mm ( 23.60 mil)  segs=3     len=     7.42 mm
+       0.6000 mm ( 23.62 mil)  segs=115   len=   319.05 mm
+       0.6350 mm ( 25.00 mil)  segs=2     len=     7.31 mm
+       0.8000 mm ( 31.50 mil)  segs=43    len=   207.99 mm
+       0.8890 mm ( 35.00 mil)  segs=14    len=    46.67 mm
+
+====================================================================================================
+D) MINIMUM COPPER CLEARANCE BETWEEN DIFFERENT NETS
+====================================================================================================
+
+  TOP    : 0 nets present on this layer
+      0 net pairs separated by < 0.30 mm
+      >>> MINIMUM: >= 0.30 mm
+
+  BOTTOM : 0 nets present on this layer
+      0 net pairs separated by < 0.30 mm
+      >>> MINIMUM: >= 0.30 mm

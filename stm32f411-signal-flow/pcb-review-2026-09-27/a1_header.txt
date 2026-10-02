@@ -1,0 +1,180 @@
+==============================================================================
+GERBER 09-27 LAYER FINGERPRINTS
+==============================================================================
+
+[Drill] Drill_NPTH_Through.DRL  ts=2026-09-27 12:16:56
+   T01  dia=2.50000 mm ( 98.43 mil)  count=2
+   TOTAL holes = 2
+
+[Drill] Drill_PTH_Through.DRL  ts=2026-09-27 12:16:56
+   T01  dia=0.30000 mm ( 11.81 mil)  count=129
+   T02  dia=0.30480 mm ( 12.00 mil)  count=12
+   T03  dia=0.30500 mm ( 12.01 mil)  count=45
+   T04  dia=0.38100 mm ( 15.00 mil)  count=50
+   T05  dia=0.90000 mm ( 35.43 mil)  count=40
+   T06  dia=0.90002 mm ( 35.43 mil)  count=12
+   T07  dia=0.91440 mm ( 36.00 mil)  count=16
+   T08  dia=1.00000 mm ( 39.37 mil)  count=26
+   T09  dia=1.02001 mm ( 40.16 mil)  count=3
+   T10  dia=1.10002 mm ( 43.31 mil)  count=8
+   T11  dia=1.20000 mm ( 47.24 mil)  count=8
+   T12  dia=1.40000 mm ( 55.12 mil)  count=2
+   T13  dia=1.50002 mm ( 59.06 mil)  count=5
+   T14  dia=3.20040 mm (126.00 mil)  count=6
+   TOTAL holes = 362
+
+[Drill] Drill_PTH_Through_Via.DRL  ts=2026-09-27 12:16:56
+   T01  dia=0.30000 mm ( 11.81 mil)  count=129
+   T02  dia=0.30480 mm ( 12.00 mil)  count=12
+   T03  dia=0.30500 mm ( 12.01 mil)  count=45
+   T04  dia=0.38100 mm ( 15.00 mil)  count=50
+   TOTAL holes = 236
+
+[Gerber] Gerber_BoardOutlineLayer.GKO       layer=BoardOutlineLayer      ts=2026-09-27 12:16:56
+   apertures=2  flashes=0  draws=6  arcs=5  regions=0  copperAreas=0
+   bbox = (-6.6270, -0.1270) -> (85.1270, 58.1270)   [91.7540 x 58.2540]
+
+[Gerber] Gerber_BottomLayer.GBL             layer=BottomLayer            ts=2026-09-27 12:16:56
+   apertures=23  flashes=362  draws=5409  arcs=448  regions=2  copperAreas=2
+   bbox = (-6.2435, 0.2565) -> (84.7435, 57.7435)   [90.9869 x 57.4869]
+
+[Gerber] Gerber_BottomSilkscreenLayer.GBO   layer=BottomSilkscreenLayer  ts=2026-09-27 12:16:56
+   apertures=3  flashes=0  draws=319  arcs=0  regions=3  copperAreas=0
+   bbox = (-2.5425, 15.9890) -> (10.7424, 26.6830)   [13.2849 x 10.6940]
+
+[Gerber] Gerber_BottomSolderMaskLayer.GBS   layer=BottomSolderMaskLayer  ts=2026-09-27 12:16:56
+   apertures=10  flashes=126  draws=0  arcs=0  regions=0  copperAreas=0
+   bbox = (-5.5088, 1.7980) -> (84.1987, 57.5428)   [89.7075 x 55.7448]
+
+[Gerber] Gerber_DocumentLayer.GDL           layer=DocumentLayer          ts=2026-09-27 12:16:56
+   apertures=4  flashes=0  draws=1575  arcs=22  regions=34  copperAreas=0
+   bbox = (-16.1798, -56.0578) -> (193.3702, 96.4692)   [209.5500 x 152.5270]
+
+[Gerber] Gerber_DrillDrawingLayer.GDD       layer=DrillDrawingLayer      ts=2026-09-27 12:16:56
+   apertures=3  flashes=364  draws=8558  arcs=0  regions=10  copperAreas=0
+   bbox = (-3.7660, -23.4070) -> (273.7278, 58.1270)   [277.4939 x 81.5340]
+
+[Gerber] Gerber_TopLayer.GTL                layer=TopLayer               ts=2026-09-27 12:16:56
+   apertures=51  flashes=493  draws=7082  arcs=691  regions=20  copperAreas=20
+   bbox = (-6.2435, 0.2565) -> (84.7435, 57.7435)   [90.9869 x 57.4869]
+
+[Gerber] Gerber_TopPasteMaskLayer.GTP       layer=TopPasteMaskLayer      ts=2026-09-27 12:16:56
+   apertures=17  flashes=81  draws=576  arcs=0  regions=50  copperAreas=0
+   bbox = (5.3622, 10.9610) -> (84.5640, 54.8233)   [79.2018 x 43.8623]
+
+[Gerber] Gerber_TopSilkscreenLayer.GTO      layer=TopSilkscreenLayer     ts=2026-09-27 12:16:56
+   apertures=9  flashes=0  draws=20721  arcs=86  regions=201  copperAreas=0
+   bbox = (-5.8220, -14.3790) -> (85.8001, 58.3740)   [91.6221 x 72.7530]
+
+[Gerber] Gerber_TopSolderMaskLayer.GTS      layer=TopSolderMaskLayer     ts=2026-09-27 12:16:56
+   apertures=12  flashes=257  draws=0  arcs=0  regions=0  copperAreas=0
+   bbox = (-5.5088, 1.7980) -> (84.1987, 57.5428)   [89.7075 x 55.7448]
+
+==============================================================================
+APERTURE LISTS (copper layers)
+==============================================================================
+
+Gerber_TopLayer.GTL
+   D10    C   [0.2032]               flash=0     drawwidth_use=846
+   D11    R   [0.9, 0.8]             flash=10    drawwidth_use=0
+   D12    O   [0.58801, 1.8]         flash=8     drawwidth_use=0
+   D13    R   [0.80648, 0.86401]     flash=16    drawwidth_use=0
+   D14    C   [2.2]                  flash=7     drawwidth_use=0
+   D15    R   [0.5499, 0.79009]      flash=0     drawwidth_use=0
+   D16    R   [0.54, 0.79009]        flash=2     drawwidth_use=0
+   D17    R   [0.8, 0.9]             flash=8     drawwidth_use=0
+   D18    R   [1.41, 1.35001]        flash=2     drawwidth_use=0
+   D19    R   [1.35001, 1.41]        flash=8     drawwidth_use=0
+   D20    R   [0.8, 1.0]             flash=3     drawwidth_use=0
+   D21    R   [0.56566, 0.54]        flash=4     drawwidth_use=0
+   D22    R   [1.37701, 1.13254]     flash=2     drawwidth_use=0
+   D23    R   [2.0, 2.0]             flash=2     drawwidth_use=0
+   D24    R   [0.28001, 0.68001]     flash=8     drawwidth_use=0
+   D25    R   [0.6, 1.0]             flash=5     drawwidth_use=0
+   D26    R   [1.8, 2.49999]         flash=2     drawwidth_use=0
+   D27    R   [0.95999, 0.88001]     flash=2     drawwidth_use=0
+   D28    R   [2.0, 2.0]             flash=1     drawwidth_use=0
+   D29    C   [2.0]                  flash=7     drawwidth_use=0
+   D30    R   [1.5, 1.0]             flash=4     drawwidth_use=0
+   D31    R   [1.25001, 0.7]         flash=3     drawwidth_use=0
+   D32    R   [0.86401, 0.80648]     flash=16    drawwidth_use=0
+   D33    O   [0.60201, 1.94099]     flash=16    drawwidth_use=0
+   D34    R   [3.09801, 2.41]        flash=2     drawwidth_use=0
+   D35    C   [1.9]                  flash=4     drawwidth_use=0
+   D36    C   [1.524]                flash=16    drawwidth_use=0
+   D37    R   [1.5, 1.4]             flash=4     drawwidth_use=0
+   D38    C   [1.5]                  flash=20    drawwidth_use=0
+   D39    R   [1.7, 1.7]             flash=2     drawwidth_use=0
+   D40    C   [1.7]                  flash=42    drawwidth_use=0
+   D41    C   [1.5748]               flash=2     drawwidth_use=0
+   D42    R   [1.5748, 1.5748]       flash=1     drawwidth_use=0
+   D43    R   [0.85001, 2.0]         flash=2     drawwidth_use=0
+   D44    R   [1.7, 1.7]             flash=2     drawwidth_use=0
+   D45    C   [3.2004]               flash=6     drawwidth_use=0
+   D46    C   [1.4]                  flash=12    drawwidth_use=0
+   D47    R   [3.49999, 1.7]         flash=4     drawwidth_use=0
+   D48    R   [1.2, 1.0]             flash=2     drawwidth_use=0
+   D49    C   [0.6]                  flash=129   drawwidth_use=72
+   D50    C   [0.61]                 flash=45    drawwidth_use=0
+   D51    C   [0.762]                flash=50    drawwidth_use=0
+   D52    C   [0.6096]               flash=12    drawwidth_use=0
+   D53    C   [0.254]                flash=0     drawwidth_use=153
+   D54    C   [0.3]                  flash=0     drawwidth_use=32
+   D55    C   [0.889]                flash=0     drawwidth_use=14
+   D56    C   [0.8]                  flash=0     drawwidth_use=32
+   D57    C   [0.635]                flash=0     drawwidth_use=2
+   D58    C   [0.508]                flash=0     drawwidth_use=2
+   D59    C   [0.30226]              flash=0     drawwidth_use=2
+   D60    C   [0.59944]              flash=0     drawwidth_use=3
+
+Gerber_BottomLayer.GBL
+   D10    C   [0.2032]               flash=0     drawwidth_use=305
+   D11    C   [2.2]                  flash=7     drawwidth_use=0
+   D12    R   [2.0, 2.0]             flash=1     drawwidth_use=0
+   D13    C   [2.0]                  flash=7     drawwidth_use=0
+   D14    C   [1.9]                  flash=4     drawwidth_use=0
+   D15    C   [1.524]                flash=16    drawwidth_use=0
+   D16    R   [1.5, 1.4]             flash=4     drawwidth_use=0
+   D17    C   [1.5]                  flash=20    drawwidth_use=0
+   D18    R   [1.7, 1.7]             flash=2     drawwidth_use=0
+   D19    C   [1.7082]               flash=0     drawwidth_use=0
+   D20    C   [1.7]                  flash=42    drawwidth_use=0
+   D21    C   [1.5748]               flash=2     drawwidth_use=0
+   D22    R   [1.5748, 1.5748]       flash=1     drawwidth_use=0
+   D23    R   [1.7, 1.7]             flash=2     drawwidth_use=0
+   D24    C   [3.2004]               flash=6     drawwidth_use=0
+   D25    C   [1.4]                  flash=12    drawwidth_use=0
+   D26    C   [0.6]                  flash=129   drawwidth_use=43
+   D27    C   [0.61]                 flash=45    drawwidth_use=0
+   D28    C   [0.762]                flash=50    drawwidth_use=0
+   D29    C   [0.6096]               flash=12    drawwidth_use=0
+   D30    C   [0.254]                flash=0     drawwidth_use=92
+   D31    C   [0.3]                  flash=0     drawwidth_use=23
+   D32    C   [0.8]                  flash=0     drawwidth_use=11
+
+==============================================================================
+TRACE WIDTH HISTOGRAM
+==============================================================================
+
+Gerber_TopLayer.GTL
+     0.0000 mm (  0.00 mil)  segs=5924  len=  3068.28 mm
+     0.2032 mm (  8.00 mil)  segs=846   len=  1835.35 mm
+     0.2540 mm ( 10.00 mil)  segs=153   len=   421.90 mm
+     0.3000 mm ( 11.81 mil)  segs=32    len=    80.68 mm
+     0.3023 mm ( 11.90 mil)  segs=2     len=     8.33 mm
+     0.5080 mm ( 20.00 mil)  segs=2     len=     1.01 mm
+     0.5994 mm ( 23.60 mil)  segs=3     len=     7.42 mm
+     0.6000 mm ( 23.62 mil)  segs=72    len=   206.64 mm
+     0.6350 mm ( 25.00 mil)  segs=2     len=     7.31 mm
+     0.8000 mm ( 31.50 mil)  segs=32    len=    78.15 mm
+     0.8890 mm ( 35.00 mil)  segs=14    len=    46.67 mm
+   TOTAL len = 5761.75 mm
+
+Gerber_BottomLayer.GBL
+     0.0000 mm (  0.00 mil)  segs=4935  len=  2618.01 mm
+     0.2032 mm (  8.00 mil)  segs=305   len=  1244.98 mm
+     0.2540 mm ( 10.00 mil)  segs=92    len=   422.74 mm
+     0.3000 mm ( 11.81 mil)  segs=23    len=   146.17 mm
+     0.6000 mm ( 23.62 mil)  segs=43    len=   112.41 mm
+     0.8000 mm ( 31.50 mil)  segs=11    len=   129.84 mm
+   TOTAL len = 4674.16 mm

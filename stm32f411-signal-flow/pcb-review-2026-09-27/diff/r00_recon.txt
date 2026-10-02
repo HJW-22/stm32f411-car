@@ -1,0 +1,36 @@
+====================================================================================================
+OLD 09-26 : C:\Users\16117\Desktop\看这里\ProPrj_Altium_stm32f411校赛小车扩展板_2026-09-24_2026-09-26.epro2
+====================================================================================================
+  zip 条目 8 个:
+    IMAGE/                                         size=0         crc=00000000
+    IMAGE/30968987fbc1647d.webp                    size=68822     crc=2D8419B4
+    IMAGE/52caa9452ee66dee.webp                    size=178410    crc=90847028
+    IMAGE/73bb59bbe2108858.webp                    size=243540    crc=FD0C576F
+    IMAGE/8fa31840ba825b92.webp                    size=68020     crc=69D0AD78
+    IMAGE/9a0fcf3b49f2307e.webp                    size=75010     crc=621B1BB8
+    project2.json                                  size=178       crc=A1893BAA
+    Altium_stm32f411校赛小车扩展板_2026-09-24.epru        size=5106471   crc=15A68620
+  epru 条目名 = Altium_stm32f411校赛小车扩展板_2026-09-24.epru   bytes=5106471  sha1=1c35d6cec246770fecaa4a6f0061260f793cb7c2
+  epru 行数 = 13638
+  记录类型统计: {'ATTR': 3416, 'LAYER': 2394, 'LINE': 1398, 'POLY': 1221, 'ELE_PLACEHOLDER': 1184, 'PAD_NET': 389, 'PRIMITIVE': 385, 'FILL': 356, 'PAD': 323, 'PIN': 281, 'VIA': 259, 'COMPONENT': 242, 'WIRE': 225, 'DOCHEAD': 205, 'META': 203, 'RULE': 156, 'TEXT': 144, 'RULE_SELECTOR': 131, 'LAYER_PHYS': 130, 'CANVAS': 126, 'NET': 108, 'PART': 67, 'ACTIVE_LAYER': 59, 'RECT': 32, 'STRING': 29, 'POURED': 24, 'FONT': 24, 'SILK_OPTS': 20, 'POUR': 18, 'ELLIPSE': 17, 'PREFERENCE': 16, 'ARC': 14, 'RULE_TEMPLATE': 10, 'CIRCLE': 10, 'PANELIZE': 9, 'DIMENSION': 4, 'OBJ': 2, 'BEZIER': 2, 'BLOB': 2, 'TABLE': 1, 'BOARD': 1, 'GROUP': 1}
+  DOCHEAD 数 = 205
+  docType 分布: {'FOOTPRINT': 58, 'SYMBOL': 67, 'DEVICE': 70, 'BOARD': 1, 'SCH': 1, 'SCH_PAGE': 4, 'PCB': 1, 'CONFIG': 1, 'FONT': 1, 'BLOB': 1}
+
+====================================================================================================
+NEW 09-27 : C:\Users\16117\Desktop\看这里\ProPrj_Altium_stm32f411校赛小车扩展板_2026-09-24_2026-09-27.epro2
+====================================================================================================
+  zip 条目 8 个:
+    IMAGE/                                         size=0         crc=00000000
+    IMAGE/30968987fbc1647d.webp                    size=68822     crc=2D8419B4
+    IMAGE/52caa9452ee66dee.webp                    size=93030     crc=428F4671
+    IMAGE/73bb59bbe2108858.webp                    size=243540    crc=FD0C576F
+    IMAGE/8fa31840ba825b92.webp                    size=69702     crc=AB882056
+    IMAGE/9a0fcf3b49f2307e.webp                    size=75010     crc=621B1BB8
+    project2.json                                  size=178       crc=A1893BAA
+    Altium_stm32f411校赛小车扩展板_2026-09-24.epru        size=5186100   crc=E17D034B
+  epru 条目名 = Altium_stm32f411校赛小车扩展板_2026-09-24.epru   bytes=5186100  sha1=ae06fea986e07898aabfd2ece16217ddefb86803
+  epru 行数 = 13831
+  记录类型统计: {'ATTR': 3447, 'LAYER': 2454, 'LINE': 1401, 'POLY': 1211, 'ELE_PLACEHOLDER': 1204, 'PRIMITIVE': 422, 'PAD_NET': 401, 'FILL': 356, 'PAD': 324, 'PIN': 281, 'COMPONENT': 246, 'VIA': 232, 'WIRE': 225, 'DOCHEAD': 206, 'META': 204, 'RULE': 170, 'TEXT': 144, 'LAYER_PHYS': 139, 'RULE_SELECTOR': 138, 'CANVAS': 127, 'NET': 110, 'PART': 67, 'ACTIVE_LAYER': 60, 'STRING': 37, 'RECT': 32, 'FONT': 27, 'POURED': 25, 'SILK_OPTS': 22, 'POUR': 18, 'PREFERENCE': 17, 'ELLIPSE': 17, 'ARC': 14, 'DIMENSION': 13, 'RULE_TEMPLATE': 11, 'PANELIZE': 10, 'CIRCLE': 10, 'OBJ': 2, 'BEZIER': 2, 'BLOB': 2, 'TABLE': 1, 'BOARD': 1, 'GROUP': 1}
+  DOCHEAD 数 = 206
+  docType 分布: {'FOOTPRINT': 59, 'SYMBOL': 67, 'DEVICE': 70, 'BOARD': 1, 'SCH': 1, 'SCH_PAGE': 4, 'PCB': 1, 'CONFIG': 1, 'FONT': 1, 'BLOB': 1}
+

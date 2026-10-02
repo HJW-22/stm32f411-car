@@ -1,0 +1,90 @@
+====================================================================================================
+A) MINIMUM COPPER CLEARANCE BETWEEN DIFFERENT NETS
+====================================================================================================
+
+  --- layer T : 76 nets
+      128 net-pairs closer than 0.40 mm
+        GND            <-> PWM_OUT_L2      ~0.160 mm  at (  34.02,   16.06)
+        GND            <-> PWM_OUT_L1      ~0.160 mm  at (  32.24,   16.10)
+        GND            <-> PWM_OUT_R1      ~0.160 mm  at (  51.30,   16.32)
+        GND            <-> PWM_OUT_R2      ~0.160 mm  at (  53.84,   16.34)
+        $2N49          <-> $2N51           ~0.160 mm  at (  68.76,   17.88)
+        $3N232         <-> GND             ~0.160 mm  at (  80.30,   18.42)
+        GND            <-> VCC_+3.3V       ~0.160 mm  at (  30.28,   19.56)
+        GND            <-> PA3             ~0.160 mm  at (  31.50,   19.56)
+        GND            <-> PA2             ~0.160 mm  at (  32.80,   19.56)
+        $2N7           <-> GND             ~0.160 mm  at (  74.78,   19.74)
+        GND            <-> PA1             ~0.160 mm  at (  50.60,   19.82)
+        GND            <-> PA0             ~0.160 mm  at (  51.82,   19.82)
+        $3N171         <-> GND             ~0.160 mm  at (  19.18,   22.72)
+        $2N7           <-> VIN_12V         ~0.160 mm  at (  66.16,   24.92)
+        $3N235         <-> GND             ~0.160 mm  at (  79.98,   25.02)
+        $2N30          <-> GND             ~0.160 mm  at (  64.10,   27.46)
+        $2N27          <-> $2N30           ~0.160 mm  at (  67.16,   29.04)
+        GND            <-> VIN_12V         ~0.160 mm  at (  68.28,   29.80)
+        $2N27          <-> GND             ~0.160 mm  at (  65.90,   29.88)
+        $2N25          <-> GND             ~0.160 mm  at (  68.64,   30.06)
+        $2N24          <-> GND             ~0.160 mm  at (  66.90,   30.32)
+        $2N33          <-> GND             ~0.160 mm  at (  67.34,   30.32)
+        $2N28          <-> GND             ~0.160 mm  at (  67.86,   30.32)
+        $2N25          <-> $2N28           ~0.160 mm  at (  68.26,   31.22)
+      >>> MINIMUM CLEARANCE on T = 0.160 mm
+
+  --- layer B : 64 nets
+      88 net-pairs closer than 0.40 mm
+        $2N7           <-> GND             ~0.160 mm  at (  66.78,   21.76)
+        GND            <-> VCC_+5V         ~0.200 mm  at (   4.22,    0.46)
+        GND            <-> NET_5           ~0.200 mm  at (  79.28,    1.90)
+        GND            <-> NET_4           ~0.200 mm  at (  22.86,    2.00)
+        GND            <-> VCC_+3.3V       ~0.200 mm  at (  48.54,    4.60)
+        ENC_L_B        <-> GND             ~0.200 mm  at (  35.10,    6.28)
+        GND            <-> PWM_OUT_L1      ~0.200 mm  at (  28.72,    6.30)
+        ENC_R_A        <-> GND             ~0.200 mm  at (  52.56,    6.30)
+        GND            <-> PWM_OUT_L2      ~0.200 mm  at (  39.98,    6.32)
+        GND            <-> PWM_OUT_R2      ~0.200 mm  at (  60.14,    6.32)
+        ENC_L_A        <-> GND             ~0.200 mm  at (  33.34,    6.36)
+        ENC_R_B        <-> GND             ~0.200 mm  at (  54.24,    6.36)
+        GND            <-> TFT_BLK         ~0.200 mm  at (  -4.02,    8.14)
+        ENC_L_A        <-> ENC_L_B         ~0.200 mm  at (  35.28,   11.02)
+        ESP_TX         <-> GND             ~0.200 mm  at (   9.88,   11.72)
+        ESP_RST        <-> GND             ~0.200 mm  at (  13.10,   11.78)
+        GND            <-> NET_15          ~0.200 mm  at (  14.74,   11.84)
+        ESP_RX         <-> GND             ~0.200 mm  at (   8.20,   11.88)
+        $2N51          <-> GND             ~0.200 mm  at (  71.68,   12.04)
+        $2N49          <-> GND             ~0.200 mm  at (  64.80,   15.30)
+        GND            <-> NET_10          ~0.200 mm  at (  74.04,   15.34)
+        GND            <-> PB13            ~0.200 mm  at (  -3.98,   16.36)
+        $3N232         <-> GND             ~0.200 mm  at (  81.12,   17.90)
+        GND            <-> PB15            ~0.200 mm  at (  -4.94,   18.90)
+      >>> MINIMUM CLEARANCE on B = 0.160 mm
+
+====================================================================================================
+B) MINIMUM CONDUCTOR WIDTH ALONG THE CURRENT PATH (morphological erosion test)
+====================================================================================================
+  VIN_12V       min continuous width along U1_2 -> U6_5,U7_5 :  0.000 mm (  0.0 mil)
+  VCC_+5V       min continuous width along U2_5 -> U9_6,CN1_6,U3_1 :  0.000 mm (  0.0 mil)
+  VCC_+3.3V     min continuous width along U3_5 -> U5_20,U5_38,CN3_2,CN4_2,CN2_1 :  0.600 mm ( 23.6 mil)
+  PWM_OUT_L1    min continuous width along U6_6 -> CN3_1 :  0.880 mm ( 34.6 mil)
+  PWM_OUT_L2    min continuous width along U6_8 -> CN3_6 :  0.880 mm ( 34.6 mil)
+  PWM_OUT_R1    min continuous width along U7_6 -> CN4_1 :  0.880 mm ( 34.6 mil)
+  PWM_OUT_R2    min continuous width along U7_8 -> CN4_6 :  0.840 mm ( 33.1 mil)
+
+====================================================================================================
+C) IPC-2221 CURRENT CAPACITY (external layer, 1 oz = 35 um) FOR THE ACTUAL WIDTHS
+====================================================================================================
+    width  0.203 mm ( 8.00 mil) 1oz ext :  I@10C= 0.75 A   I@20C= 1.02 A   I@30C= 1.22 A
+    width  0.254 mm (10.00 mil) 1oz ext :  I@10C= 0.89 A   I@20C= 1.20 A   I@30C= 1.44 A
+    width  0.300 mm (11.81 mil) 1oz ext :  I@10C= 1.00 A   I@20C= 1.36 A   I@30C= 1.62 A
+    width  0.508 mm (20.00 mil) 1oz ext :  I@10C= 1.46 A   I@20C= 1.99 A   I@30C= 2.37 A
+    width  0.600 mm (23.62 mil) 1oz ext :  I@10C= 1.65 A   I@20C= 2.24 A   I@30C= 2.68 A
+    width  0.635 mm (25.00 mil) 1oz ext :  I@10C= 1.72 A   I@20C= 2.33 A   I@30C= 2.79 A
+    width  0.800 mm (31.50 mil) 1oz ext :  I@10C= 2.03 A   I@20C= 2.76 A   I@30C= 3.30 A
+    width  0.889 mm (35.00 mil) 1oz ext :  I@10C= 2.20 A   I@20C= 2.98 A   I@30C= 3.56 A
+
+    required for 3.2 A @10C rise : 1.494 mm    @20C : 0.981 mm    @30C : 0.767 mm
+    required for 6.65 A @10C rise: 4.098 mm    @20C : 2.691 mm    @30C : 2.104 mm
+
+    copper thickness options: 1oz=35um, 2oz=70um (JLC 2-layer 2oz is a paid option)
+    pour/track 0.889 mm 2oz ext: I@20C= 4.92 A  I@30C= 5.89 A
+    pour/track 3.000 mm 2oz ext: I@20C=11.89 A  I@30C=14.22 A
+    pour/track 5.000 mm 2oz ext: I@20C=17.22 A  I@30C=20.59 A

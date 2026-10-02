@@ -1,0 +1,104 @@
+====================================================================================================
+1. NETLIST DIFF  09-26  ->  09-27   (source: FlyingProbeTesting.json of each Gerber zip)
+====================================================================================================
+  pins 09-26 = 727   09-27 = 731
+  nets 09-26 = 74   09-27 = 76
+  nets only in 09-26 : []
+  nets only in 09-27 : ['NET_18', 'NET_19']
+  PINS WHOSE NET CHANGED: 10
+      SW1_3            NET_8            -> NET_10
+      U10_10           NET_17           -> NET_19
+      U10_7            NET_14           -> NET_16
+      U10_8            NET_15           -> NET_17
+      U10_9            NET_16           -> NET_18
+      U3_4             NET_9            -> NET_11
+      U5_18            NET_10           -> NET_12
+      U5_21            NET_11           -> NET_13
+      U5_40            NET_12           -> NET_14
+      U9_1             NET_13           -> NET_15
+  pins only in 09-27 (2): ['SCREW5_1', 'SCREW6_1']
+  pins only in 09-26 (0): []
+  components 09-26 = 309  09-27 = 311 ; added=['SCREW5', 'SCREW6'] removed=[]
+
+====================================================================================================
+2. PER-NET TRACE WIDTH / LENGTH  (traces assigned to nets via copper raster labels)
+====================================================================================================
+
+  --- VCC_+3.3V
+      T  width  0.6000 mm ( 23.62 mil)  segs=2     len=    2.27 mm
+
+  --- GND
+      T  width  0.0000 mm (  0.00 mil)  segs=5910  len= 3058.75 mm
+      T  width  0.2032 mm (  8.00 mil)  segs=842   len= 1827.60 mm
+      T  width  0.2540 mm ( 10.00 mil)  segs=147   len=  403.23 mm
+      T  width  0.6000 mm ( 23.62 mil)  segs=70    len=  204.37 mm
+      T  width  0.3000 mm ( 11.81 mil)  segs=32    len=   80.68 mm
+      T  width  0.8000 mm ( 31.50 mil)  segs=32    len=   78.15 mm
+      T  width  0.8890 mm ( 35.00 mil)  segs=14    len=   46.67 mm
+      T  width  0.3023 mm ( 11.90 mil)  segs=2     len=    8.33 mm
+      T  width  0.5994 mm ( 23.60 mil)  segs=3     len=    7.42 mm
+      T  width  0.6350 mm ( 25.00 mil)  segs=2     len=    7.31 mm
+      T  width  0.5080 mm ( 20.00 mil)  segs=2     len=    1.01 mm
+
+  --- I2C1_SCL
+      T  width  0.2540 mm ( 10.00 mil)  segs=6     len=   18.67 mm
+      T  width  0.0000 mm (  0.00 mil)  segs=14    len=    9.53 mm
+      T  width  0.2032 mm (  8.00 mil)  segs=4     len=    7.75 mm
+
+  === GLOBAL WIDTH HISTOGRAM (all nets) ===
+       0.0000 mm (  0.00 mil)  segs=10859 len=  5686.29 mm
+       0.2032 mm (  8.00 mil)  segs=1151  len=  3080.34 mm
+       0.2540 mm ( 10.00 mil)  segs=245   len=   844.64 mm
+       0.3000 mm ( 11.81 mil)  segs=55    len=   226.85 mm
+       0.3023 mm ( 11.90 mil)  segs=2     len=     8.33 mm
+       0.5080 mm ( 20.00 mil)  segs=2     len=     1.01 mm
+       0.5994 mm ( 23.60 mil)  segs=3     len=     7.42 mm
+       0.6000 mm ( 23.62 mil)  segs=115   len=   319.05 mm
+       0.6350 mm ( 25.00 mil)  segs=2     len=     7.31 mm
+       0.8000 mm ( 31.50 mil)  segs=43    len=   207.99 mm
+       0.8890 mm ( 35.00 mil)  segs=14    len=    46.67 mm
+
+  === NETS CARRIED BY THE WIDEST CLASSES ===
+      width 0.889 mm -> {'GND': 46.7}
+      width 0.800 mm -> {'?': 129.8, 'GND': 78.1}
+      width 0.635 mm -> {'GND': 7.3}
+
+====================================================================================================
+3. MINIMUM COPPER-CLEARANCE BETWEEN DIFFERENT NETS  (progressive dilation on the raster)
+====================================================================================================
+  (using exact nearest-label distance transform on each layer)
+
+  TOP    : 0 net-pairs closer than 0.48 mm
+
+  BOTTOM : 0 net-pairs closer than 0.48 mm
+
+====================================================================================================
+4. U9 ESP8266 ANTENNA KEEP-OUT
+====================================================================================================
+  module body (from PCB silk rect)  x[-1.331 .. 18.669]  y[-14.252 .. 15.748]  = 20.00 x 30.00 mm
+  antenna meander (silk)            x[ 7.203 .. 16.129]  y[-12.065 .. -4.445]
+  board bottom edge = y 0.000  ->  the antenna is ENTIRELY OFF-BOARD
+  TOP     copper bbox: x[-6.2800 .. 84.7200]  y[0.2400 .. 57.7200]
+  BOTTOM  copper bbox: x[-6.2800 .. 84.7200]  y[0.2400 .. 57.7200]
+  copper area  antenna meander + 15mm front  y[-27.1 .. -4.4]  TOP=   0.000 mm^2   BOTTOM=   0.000 mm^2
+  copper area  antenna meander itself         y[-12.1 .. -4.4]  TOP=   0.000 mm^2   BOTTOM=   0.000 mm^2
+  copper area  module body region             y[ -4.4 .. 15.7]  TOP= 202.845 mm^2   BOTTOM= 208.891 mm^2
+  copper area  board strip just above edge    y[  0.0 ..  6.0]  TOP=  81.792 mm^2   BOTTOM=  77.029 mm^2
+
+====================================================================================================
+5. TLV75733 (U3) LOCAL COPPER AREA  (datasheet asks >=250 mm^2 for low thetaJA)
+====================================================================================================
+  U3 centre = (73.533, 37.245)
+    10 x 10 mm window (= 400 mm^2 area)  TOP copper  353.53 mm^2   BOTTOM  368.40 mm^2
+    15 x 15 mm window (= 900 mm^2 area)  TOP copper  712.10 mm^2   BOTTOM  726.11 mm^2
+    20 x 20 mm window (=1600 mm^2 area)  TOP copper 1111.73 mm^2   BOTTOM 1151.69 mm^2
+    25 x 25 mm window (=2500 mm^2 area)  TOP copper 1476.16 mm^2   BOTTOM 1507.58 mm^2
+
+====================================================================================================
+6. SOLDER MASK + DRILL SUMMARY
+====================================================================================================
+  GTS apertures={'D11': [0.68961, 1.9016], 'D13': [2.3], 'D28': [2.1016], 'D32': [0.70361, 2.04259], 'D34': [2.00002], 'D35': [1.6256], 'D37': [1.6016], 'D39': [1.8016], 'D40': [1.6764], 'D45': [3.4036], 'D46': [2.3016], 'D47': [1.5016]}
+  GBS apertures={'D10': [2.3], 'D12': [2.1016], 'D13': [2.00002], 'D14': [1.6256], 'D16': [1.6016], 'D19': [1.8016], 'D20': [1.6764], 'D24': [3.4036], 'D25': [2.3016], 'D26': [1.5016]}
+  vias = 236 ; openings on GTS/GBS at via coords:
+     via openings found on top mask: 0 / 236    bottom mask: 0 / 236
+     -> VIAS ARE TENTED (mask covered) on both sides

@@ -1,0 +1,66 @@
+============================================================================================
+PICK & PLACE  09-26 (71 parts)  vs  09-27 (73 parts)
+============================================================================================
+
+-- designators only in OLD: []
+-- designators only in NEW: ['SCREW5', 'SCREW6']
+
+-- MOVED / CHANGED parts --
+REF      DEVICE                       OLD (x,y,rot,layer)    NEW (x,y,rot,layer)    DELTA     FLAG
+C12      CAP_0603                     77.151,43.242,270,T    80.137,44.069,0,T       +2.986, +0.827  MOVED 3.098mm; ROT 270->0
+H3       HDR-F_2.54_1x3P              51.181,53.086,0,T      51.181,52.705,0,T       +0.000, -0.381  MOVED 0.381mm
+R10      Res_0603                     75.230,43.261,270,T    77.643,43.007,270,T     +2.413, -0.254  MOVED 2.426mm
+R17      Res_0603                     61.739,54.754,180,T    61.739,54.373,180,T     +0.000, -0.381  MOVED 0.381mm
+R18      Res_0603                     66.031,52.061,0,T      66.031,53.331,0,T       +0.000, +1.270  MOVED 1.270mm
+SW6      TS-1101-C-W                  80.010,47.117,0,T      80.264,47.117,0,T       +0.254, +0.000  MOVED 0.254mm
+
+============================================================================================
+KEY PARTS in 09-27  (Mid X/Y = component centre, mm, origin = board bbox lower-left)
+============================================================================================
+REF      DEVICE                             FOOTPRINT                      X          Y          ROT    LAYER PINS  
+U5       STM32F411                          STM32F4x1CxU6 WeActStudio      26.924     38.164     0      T     40    
+U9       esp8266-正点原子模块                     esp8266_正点原子模块                 8.890      12.573     270    T     6     
+U8       HC-PM254-8.5H-1x4PW                HDR-TH_4P-P2.54-H-F-W10.2      8.636      21.336     90     B     4     
+U6       A4950ELJTR-T                       SOIC-8_L4.9-W3.9-P1.27-LS6.0-B 32.512     17.907     180    T     9     
+U7       A4950ELJTR-T                       SOIC-8_L4.9-W3.9-P1.27-LS6.0-B 51.562     18.161     180    T     9     
+LCD1     TFT 2.4" ST7789 240*320            TFT 2.4" ST7789 240*320        -4.458     21.209     90     T     8     
+U10      BMI270                             BMI270                         65.151     50.419     270    T     10    
+CN1      HX-XH2.54-6PWZ                     CONN-TH_6P-P2.50_HCZZ0139-6    9.652      50.927     180    T     6     
+CN2      HX-XH2.54-6PWZ                     CONN-TH_6P-P2.50_HCZZ0139-6    34.417     50.927     180    T     6     
+CN3      HX-XH2.54-6PWZ                     CONN-TH_6P-P2.50_HCZZ0139-6    34.163     7.112      0      T     6     
+CN4      HX-XH2.54-6PWZ                     CONN-TH_6P-P2.50_HCZZ0139-6    53.467     7.112      0      T     6     
+U1       KF301-5.0-2P                       CONN-TH_P5.00_KF301-5.0-2P     81.153     11.684     90     T     2     
+
+-- ALL parts sorted by X (to see what sits near the 2 new 3.2mm holes at (58.42,45.16) & (71.92,45.16)) --
+REF      DEVICE                         X         Y         ROT   LYR 
+H3       HDR-F_2.54_1x3P                51.181    52.705    0     T      <== NEAR NEW HOLES
+SCREW6   M3螺丝                           58.418    45.162    0     T      <== NEAR NEW HOLES
+U10      BMI270                         65.151    50.419    270   T      <== NEAR NEW HOLES
+R18      Res_0603                       66.031    53.331    0     T      <== NEAR NEW HOLES
+SCREW5   M3螺丝                           71.918    45.162    0     T      <== NEAR NEW HOLES
+R10      Res_0603                       77.643    43.007    270   T      <== NEAR NEW HOLES
+R9       Res_0603                       79.323    41.225    90    T      <== NEAR NEW HOLES
+SCREW4   M3螺丝                           80.000    52.500    0     T      <== NEAR NEW HOLES
+
+-- Bottom-layer parts --
+   U8       HC-PM254-8.5H-1x4PW                HDR-TH_4P-P2.54-H-F-W10.2      (8.636, 21.336) rot=90 pins=4
+
+-- Large/thru-hole parts with Y > 40 (top edge zone) --
+   H2       HDR-F_2.54_1x4P                    (49.911, 56.642) rot=180 lyr=T
+   R17      Res_0603                           (61.739, 54.373) rot=180 lyr=T
+   R18      Res_0603                           (66.031, 53.331) rot=0 lyr=T
+   H3       HDR-F_2.54_1x3P                    (51.181, 52.705) rot=0 lyr=T
+   SCREW3   M3螺丝                               (22.000, 52.500) rot=0 lyr=T
+   SCREW4   M3螺丝                               (80.000, 52.500) rot=0 lyr=T
+   CN1      HX-XH2.54-6PWZ                     (9.652, 50.927) rot=180 lyr=T
+   CN2      HX-XH2.54-6PWZ                     (34.417, 50.927) rot=180 lyr=T
+   U10      BMI270                             (65.151, 50.419) rot=270 lyr=T
+   SW6      TS-1101-C-W                        (80.264, 47.117) rot=0 lyr=T
+   SCREW5   M3螺丝                               (71.918, 45.162) rot=0 lyr=T
+   SCREW6   M3螺丝                               (58.418, 45.162) rot=0 lyr=T
+   C12      CAP_0603                           (80.137, 44.069) rot=0 lyr=T
+   C8       CAP_0603                           (19.812, 43.434) rot=180 lyr=T
+   R10      Res_0603                           (77.643, 43.007) rot=270 lyr=T
+   R7       Res_0603                           (28.067, 42.164) rot=270 lyr=T
+   R8       Res_0603                           (26.357, 42.105) rot=90 lyr=T
+   R9       Res_0603                           (79.323, 41.225) rot=90 lyr=T

@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""
+pc_web.py —— 小车网页控制台（电脑侧桥接服务）
+
+  ┌ 浏览器 ──HTTP/SSE──┐
+  │                    ├─ pc_web.py（本文件，纯标准库）──TCP──> 小车（ESP8266 透传）
+  └────────────────────┘
+
+  小车侧：上电后主动连到 本机IP:8080（见固件 src/wifi_config.h）
+  浏览器：打开 http://127.0.0.1:8000
+
+  端点：
+    GET  /            → 网页（tools/web/index.html）
+    GET  /events      → SSE 遥测/日志流
+    GET  /state       → 当前状态快照（JSON）
+    POST /cmd         → body 就是一行命令原文（如 "L 0.3"），转发给小车
+    POST /raw         → 同 /cmd（别名）
+
+  只用标准库，不需要 pip install 任何东西。
+⚠️ 本服务只是"转发"——电机转不转完全取决于你发什么命令。
+   网页默认是【锁定】状态，必须先点"解锁"才能驱动。
+"""
+import json
+import os
+import queue
+import re
+import socket
+import sys
+import threading
+import time
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WEB_DIR = os.path.join(HERE, 'web')
+LOG_FILE = os.path.join(HERE, 'web_debug.log')
+
+CAR_PORT = 8080          # 小车连过来的端口（与 pc_tcp.py 一致，两者不能同时开）
+WEB_PORT = 8000          # 浏览器访问端口
+
+TELEM_RE = re.compile(
+    r'\[\s*(?P<ms>\d+)\s*ms\]\s+VBAT=(?P<vbat>[\d.]+)\s*V\s+'
+    r'L=(?P<l>[+-][\d.]+)\s+R=(?P<r>[+-][\d.]+)\s*\|\s*'
+    r'encL=\s*(?P<encl>[+-]?\d+)\s+encR=\s*(?P<encr>[+-]?\d+)\s*\|\s*'
+    r'KEY=(?P<key>\d+)\s*\|\s*W=(?P<wifi>\w+)'
+)
+KEY_RE = re.compile(r'\[KEY\]\s*(?P<from>\d+)\s*->\s*(?P<to>\d+)\s*\(raw=(?P<raw>\d+),\s*(?P<v>[\d.]+)\s*V\)')
+
+_lock = threading.Lock()
+_subs = []                # SSE 订阅者队列
+_state = {
+    'car_connected': False,
+    'car_addr': None,
+    'last_telem': None,       # 最近一条解析好的遥测
+    'last_line': '',
+    'last_rx': 0.0,
+}
+_car_sock = None
+
+
+def now_str():
+    return datetime.now().strftime('%H:%M:%S.%f')[:-3]
+
+
+def log(msg):
+    line = f'[{now_str()}] {msg}'
+    print(line, flush=True)
+    try:
+        with open(LOG_FILE, 'a', encoding='utf-8') as f:
+            f.write(line + '\n')
+    except OSError:
+        pass
+
+
+def broadcast(obj):
+    """把一条 JSON 事件推给所有 SSE 订阅者"""
+    dead = []
+    for q in list(_subs):
+        try:
+            q.put_nowait(obj)
+        except queue.Full:
+            dead.append(q)
+    for q in dead:
+        try:
+            _subs.remove(q)
+        except ValueError:
+            pass
+
+
+def send_to_car(text):
+    """把一行命令发给小车；返回 (ok, 说明)"""
+    global _car_sock
+    with _lock:
+        s = _car_sock
+    if s is None:
+        return False, '小车未连接'
+    try:
+        s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
+    except OSError as e:
+        return False, f'发送失败: {e}'
+    log(f'TX  {text.strip()}')
+    broadcast({'t': 'tx', 'line': text.strip(), 'ts': now_str()})
+    return True, 'ok'
+
+
+def car_thread():
+    """监听 8080，等小车连进来；读到的每一行都解析+广播"""
+    global _car_sock
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(('0.0.0.0', CAR_PORT))
+    srv.listen(2)
+    log(f'等小车连进来：0.0.0.0:{CAR_PORT}')
+
+    while True:
+        try:
+            conn, addr = srv.accept()
+        except OSError:
+            time.sleep(1)
+            continue
+
+        with _lock:
+            old = _car_sock
+            _car_sock = conn
+            _state['car_connected'] = True
+            _state['car_addr'] = f'{addr[0]}:{addr[1]}'
+        if old is not None:
+            try:
+                old.close()
+            except OSError:
+                pass
+        log(f'*** 小车已连接 {addr[0]}:{addr[1]} ***')
+        broadcast({'t': 'car', 'connected': True, 'addr': _state['car_addr']})
+
+        buf = b''
+        try:
+            while True:
+                data = conn.recv(4096)
+                if not data:
+                    break
+                buf += data
+                while b'\n' in buf:
+                    raw, buf = buf.split(b'\n', 1)
+                    line = raw.decode('utf-8', 'replace').rstrip('\r')
+                    handle_car_line(line)
+        except OSError as e:
+            log(f'*** 接收异常: {e}')
+        finally:
+            with _lock:
+                if _car_sock is conn:
+                    _car_sock = None
+                _state['car_connected'] = False
+            try:
+                conn.close()
+            except OSError:
+                pass
+            log('*** 小车断开 ***')
+            broadcast({'t': 'car', 'connected': False})
+
+
+def handle_car_line(line):
+    if not line.strip():
+        return
+    _state['last_line'] = line
+    _state['last_rx'] = time.time()
+
+    m = TELEM_RE.search(line)
+    if m:
+        d = m.groupdict()
+        telem = {
+            'ms': int(d['ms']), 'vbat': float(d['vbat']),
+            'l': float(d['l']), 'r': float(d['r']),
+            'encl': int(d['encl']), 'encr': int(d['encr']),
+            'key': int(d['key']), 'wifi': d['wifi'],
+        }
+        _state['last_telem'] = telem
+        broadcast({'t': 'telem', **telem})
+        log('RX  ' + line)
+        return
+
+    m = KEY_RE.search(line)
+    if m:
+        broadcast({'t': 'key', **m.groupdict()})
+        log('RX  ' + line)
+        return
+
+    broadcast({'t': 'line', 'line': line})
+    log('RX  ' + line)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'CarWeb/1.0'
+
+    def log_message(self, fmt, *args):
+        pass                                  # 静音，避免刷屏（我们自己 log）
+
+    # ---------------------------------------------------------------- 工具
+    def _send(self, code, ctype, body: bytes):
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    # ---------------------------------------------------------------- GET
+    def do_GET(self):
+        path = self.path.split('?', 1)[0]
+
+        if path in ('/', '/index.html'):
+            fp = os.path.join(WEB_DIR, 'index.html')
+            try:
+                with open(fp, 'rb') as f:
+                    self._send(200, 'text/html; charset=utf-8', f.read())
+            except OSError:
+                self._send(500, 'text/plain; charset=utf-8',
+                           '找不到 web/index.html'.encode())
+            return
+
+        if path == '/state':
+            self._send(200, 'application/json; charset=utf-8',
+                       json.dumps(_state, ensure_ascii=False).encode())
+            return
+
+        if path == '/events':
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('Connection', 'keep-alive')
+            self.end_headers()
+
+            q = queue.Queue(maxsize=500)
+            _subs.append(q)
+            try:
+                # 先发一个状态快照
+                snap = {'t': 'state', **_state}
+                self.wfile.write(f'data: {json.dumps(snap, ensure_ascii=False)}\n\n'.encode())
+                self.wfile.flush()
+                while True:
+                    try:
+                        obj = q.get(timeout=15)
+                        self.wfile.write(f'data: {json.dumps(obj, ensure_ascii=False)}\n\n'.encode())
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b': ping\n\n')     # 心跳，防代理超时
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                try:
+                    _subs.remove(q)
+                except ValueError:
+                    pass
+            return
+
+        self._send(404, 'text/plain; charset=utf-8', b'not found')
+
+    # ---------------------------------------------------------------- POST
+    def do_POST(self):
+        path = self.path.split('?', 1)[0]
+        n = int(self.headers.get('Content-Length') or 0)
+        body = self.rfile.read(n).decode('utf-8', 'replace').strip() if n else ''
+
+        if path in ('/cmd', '/raw'):
+            if not body:
+                self._send(400, 'application/json', b'{"ok":false,"msg":"empty"}')
+                return
+            # 一次可以发多行（用 \n 分隔）
+            results = []
+            for one in [x for x in body.splitlines() if x.strip()]:
+                ok, msg = send_to_car(one)
+                results.append({'cmd': one, 'ok': ok, 'msg': msg})
+            self._send(200, 'application/json; charset=utf-8',
+                       json.dumps({'ok': all(r['ok'] for r in results), 'results': results},
+                                  ensure_ascii=False).encode())
+            return
+
+        self._send(404, 'text/plain; charset=utf-8', b'not found')
+
+
+def main():
+    log('=' * 52)
+    log(f'网页控制台启动：http://127.0.0.1:{WEB_PORT}')
+    log(f'（小车请连到本机 {CAR_PORT} 端口；日志写到 {os.path.basename(LOG_FILE)}）')
+    log('=' * 52)
+    threading.Thread(target=car_thread, daemon=True).start()
+    httpd = ThreadingHTTPServer(('0.0.0.0', WEB_PORT), Handler)
+    httpd.daemon_threads = True
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        log('退出')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,365 @@
+/**
+ * @file    esp8266.c
+ * @brief   ATK-MW8266D (ESP8266) AT 驱动 —— 移植自正点原子官方 atk_mw8266d.c
+ *
+ *  官方出处：
+ *    stm32f411-car-firmware资料\【正点原子】WIFI模块ATK-ESP8266资料（新资料）\
+ *    2，程序源码\ATK-ESP8266模块TCP透传实验\MiniSTM32F103开发板\
+ *    Drivers\BSP\ATK_MW8266D\atk_mw8266d.c        （AT 指令序列 / 复位时序照抄）
+ *
+ *  本板接线：PA11=USART6_TX / PA12=USART6_RX / PA15=模块 REST(低有效)
+ *
+ *  v2 修掉的三个坑（都是实测踩出来的，别再动）：
+ *    ① ESP 回 "busy p..." 表示「上一条还没处理完」，直接发下一条会被丢掉
+ *       → esp_cmd() 见到 busy 就等 300 ms 重发（最多 5 次）
+ *    ② AT+CIFSR 应答有好几行，不能一解析到 IP 就发下一条（会被吞）
+ *       → 统一用 esp_cmd() 等整条应答的 "OK"
+ *    ③ AT+RST 之后 1.2 s 不够模块启动 → 实测改成等 1.5 s 再 at_test，且
+ *       RESTORE / RST 只在本次上电第一次做，重试走轻量路径
+ *
+ *  ⚠️ 透传（CIPMODE=1 + CIPSEND）之后 USART6 上不能再发 AT 指令，要 "+++" 退出。
+ *     所以进透传前 printf 走 USART1，进透传后（esp_online()==1）printf 走 TCP。
+ */
+#include "esp8266.h"
+#include "bsp.h"
+#include "wifi_config.h"
+#include <string.h>
+#include <stdio.h>
+
+UART_HandleTypeDef huart6;
+
+/* ================================================================ 接收缓冲 */
+#define ESP_RX_SZ       1024
+
+static volatile uint8_t  s_rx[ESP_RX_SZ];
+static volatile uint16_t s_rx_len;
+static volatile uint32_t s_ovf_cnt;
+static uint16_t          s_rd;
+
+/* ================================================================ 状态 */
+static volatile uint8_t  s_state = ESP_ST_OFFLINE;
+static uint32_t          s_retry_at;
+static char              s_err[20]  = "none";
+static char              s_ip[20]   = "0.0.0.0";
+static char              s_line[96];
+static uint8_t           s_line_len;
+static uint8_t           s_boot_done;          /* RESTORE/RST 只做一次 */
+
+/* 诊断用快照（调试器可以直接读，帮你看 ESP 到底回了什么）*/
+static char              s_last_rsp[64];
+static volatile uint32_t s_busy_cnt;
+static volatile uint32_t s_cmd_cnt;
+
+static const char        s_closed[] = "CLOSED";
+static uint8_t           s_cmatch;
+static volatile uint8_t  s_lost;
+
+/* ================================================================ 中断 */
+void USART6_IRQHandler(void)
+{
+  uint32_t sr = ESP_UART->SR;
+
+  if (sr & USART_SR_RXNE) {
+    uint8_t b = (uint8_t)(ESP_UART->DR & 0xFF);
+    if (s_rx_len < (ESP_RX_SZ - 1U)) {
+      s_rx[s_rx_len++] = b;
+      s_rx[s_rx_len]   = 0;
+    } else {
+      s_ovf_cnt++;
+    }
+  }
+  if (sr & USART_SR_IDLE) {
+    volatile uint32_t t = ESP_UART->DR;
+    (void)t;
+  }
+}
+
+static void rx_flush(void)
+{
+  __disable_irq();
+  s_rx_len = 0U;
+  s_rd     = 0U;
+  s_rx[0]  = 0;
+  __enable_irq();
+  s_cmatch   = 0U;
+  s_line_len = 0U;
+}
+
+/* ================================================================ 发送 */
+static void esp_tx(const char *s)
+{
+  HAL_UART_Transmit(&huart6, (uint8_t *)s, (uint16_t)strlen(s), 200U);
+}
+
+void esp_uart_write(const uint8_t *buf, uint16_t len)
+{
+  if ((buf == NULL) || (len == 0U)) return;
+  HAL_UART_Transmit(&huart6, (uint8_t *)buf, len, 300U);
+}
+
+/* 把当前缓冲快照进 s_last_rsp（调试器可读）*/
+static void rsp_snapshot(void)
+{
+  uint16_t n = s_rx_len;
+  uint16_t i;
+  if (n > (sizeof(s_last_rsp) - 1U)) n = sizeof(s_last_rsp) - 1U;
+  for (i = 0U; i < n; i++) s_last_rsp[i] = (char)s_rx[i];
+  s_last_rsp[n] = '\0';
+}
+
+/* ================================================================ AT 收发
+ * 0 = 命中 ack；1 = ERROR/FAIL；2 = 超时；3 = 一直 busy
+ */
+static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
+{
+  uint8_t  busy_retry = 0U;
+  uint32_t t0;
+
+  s_cmd_cnt++;
+
+  if ((ack == NULL) || (to_ms == 0U)) {
+    rx_flush();
+    bsp_delay_ms(50);
+    esp_tx(cmd);
+    esp_tx("\r\n");
+    return 0U;
+  }
+
+  for (;;) {
+    rx_flush();
+    bsp_delay_ms(50);                 /* 指令之间留缝，别把模块逼忙 */
+    esp_tx(cmd);
+    esp_tx("\r\n");
+
+    t0 = bsp_millis();
+    for (;;) {
+      if ((bsp_millis() - t0) >= to_ms) { rsp_snapshot(); return 2U; }
+
+      if (s_rx_len > 0U) {
+        const char *p = (const char *)s_rx;
+
+        if (strstr(p, ack) != NULL) { rsp_snapshot(); return 0U; }
+
+        if (strstr(p, "busy") != NULL) {          /* 模块还在处理上一条 */
+          s_busy_cnt++;
+          rsp_snapshot();
+          if (busy_retry < 5U) { busy_retry++; bsp_delay_ms(300); break; }
+          return 3U;
+        }
+        if ((strstr(p, "ERROR") != NULL) || (strstr(p, "FAIL") != NULL)) {
+          rsp_snapshot();
+          return 1U;
+        }
+      }
+    }
+  }
+}
+
+static uint8_t esp_at_test(void)
+{
+  uint8_t i;
+  for (i = 0U; i < 8U; i++) {
+    if (esp_cmd("AT", "OK", 600U) == 0U) return 0U;
+    bsp_delay_ms(250);
+  }
+  return 1U;
+}
+
+static void esp_hw_reset(void)
+{
+  HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_RESET);
+  bsp_delay_ms(100);
+  HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_SET);
+  bsp_delay_ms(1500);                 /* 官方给 500 ms，实测 1.5 s 更稳 */
+}
+
+/* ================================================================ 连接流程 */
+static uint8_t esp_do_connect(void)
+{
+  char cmd[96];
+
+  if (s_boot_done == 0U) {
+    /* ---------- 首次：完整初始化（会清掉模块里的旧配置）---------- */
+    esp_hw_reset();
+    if (esp_at_test() != 0U) { strcpy(s_err, "no AT"); return 1U; }
+
+    (void)esp_cmd("AT+RESTORE", "ready", 4000U);
+    bsp_delay_ms(1000);
+    if (esp_at_test() != 0U) { strcpy(s_err, "no AT2"); return 1U; }
+
+    if (esp_cmd("AT+CWMODE=1", "OK", 1500U) != 0U) { strcpy(s_err, "cwm_mode"); return 3U; }
+    (void)esp_cmd("ATE0", "OK", 1000U);
+    (void)esp_cmd("AT+CIPMUX=0", "OK", 1000U);
+    s_boot_done = 1U;
+  } else {
+    /* ---------- 重试：轻量路径，只确认模块在不在 ---------- */
+    if (esp_at_test() != 0U) {
+      esp_hw_reset();
+      if (esp_at_test() != 0U) { strcpy(s_err, "no AT"); return 1U; }
+    }
+    (void)esp_cmd("ATE0", "OK", 1000U);
+  }
+
+  /* ---------- 连 WiFi ---------- */
+  sprintf(cmd, "AT+CWJAP=\"%s\",\"%s\"", WIFI_SSID, WIFI_PWD);
+  if (esp_cmd(cmd, "WIFI GOT IP", 20000U) != 0U) { strcpy(s_err, "join ap"); return 4U; }
+  bsp_delay_ms(300);
+
+  /* ---------- 取本机 IP（等整条应答收完再往下走）---------- */
+  if (esp_cmd("AT+CIFSR", "OK", 2500U) != 0U) { strcpy(s_err, "cifsr"); return 4U; }
+  {
+    char *a = strchr((char *)s_rx, '\"');
+    if (a != NULL) {
+      char *b = strchr(a + 1, '\"');
+      if ((b != NULL) && ((b - a - 1) > 0) && ((b - a - 1) < (int)sizeof(s_ip))) {
+        memcpy(s_ip, a + 1, (size_t)(b - a - 1));
+        s_ip[b - a - 1] = '\0';
+      }
+    }
+  }
+
+  /* ---------- 清掉残留连接（没有连接时 ESP 回 ERROR，忽略）---------- */
+  (void)esp_cmd("AT+CIPCLOSE", "OK", 1500U);
+
+  /* ---------- 连电脑上的 TCP 服务器 ---------- */
+  sprintf(cmd, "AT+CIPSTART=\"TCP\",\"%s\",%s", WIFI_SRV_IP, WIFI_SRV_PORT);
+  if (esp_cmd(cmd, "CONNECT", 10000U) != 0U) { strcpy(s_err, "tcp conn"); return 5U; }
+  bsp_delay_ms(200);
+
+  /* ---------- 进透传 ---------- */
+  if (esp_cmd("AT+CIPMODE=1", "OK", 1500U) != 0U) { strcpy(s_err, "cipmode"); return 6U; }
+  bsp_delay_ms(200);
+  if (esp_cmd("AT+CIPSEND", ">", 3000U) != 0U)    { strcpy(s_err, "cipsend"); return 7U; }
+
+  rx_flush();
+  s_lost = 0U;
+  strcpy(s_err, "none");
+  return 0U;
+}
+
+/* ================================================================ 初始化 */
+uint8_t esp_hw_init(uint32_t baud)
+{
+  GPIO_InitTypeDef g = {0};
+
+  __HAL_RCC_USART6_CLK_ENABLE();
+
+  g.Pin       = ESP_TX_PIN | ESP_RX_PIN;
+  g.Mode      = GPIO_MODE_AF_PP;
+  g.Pull      = GPIO_PULLUP;
+  g.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+  g.Alternate = GPIO_AF8_USART6;
+  HAL_GPIO_Init(ESP_GPIO_PORT, &g);
+
+  huart6.Instance          = ESP_UART;
+  huart6.Init.BaudRate     = baud;
+  huart6.Init.WordLength   = UART_WORDLENGTH_8B;
+  huart6.Init.StopBits     = UART_STOPBITS_1;
+  huart6.Init.Parity       = UART_PARITY_NONE;
+  huart6.Init.Mode         = UART_MODE_TX_RX;
+  huart6.Init.HwFlowCtl    = UART_HWCONTROL_NONE;
+  huart6.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart6) != HAL_OK) return 1U;
+
+  __HAL_UART_ENABLE_IT(&huart6, UART_IT_RXNE);
+  __HAL_UART_ENABLE_IT(&huart6, UART_IT_IDLE);
+
+  HAL_NVIC_SetPriority(USART6_IRQn, 6, 0);
+  HAL_NVIC_EnableIRQ(USART6_IRQn);
+
+  rx_flush();
+  s_state    = ESP_ST_OFFLINE;
+  s_retry_at = bsp_millis() + 1500U;
+  return 0U;
+}
+
+/* ================================================================ 主循环任务 */
+void esp_task(void)
+{
+  if (s_state == ESP_ST_ONLINE) {
+    if (s_lost) {
+      s_state    = ESP_ST_OFFLINE;
+      s_retry_at = bsp_millis() + 2000U;
+      s_lost     = 0U;
+      rx_flush();
+      printf("\r\n[WIFI] TCP 断开，2 s 后重连…\r\n");
+    }
+    return;
+  }
+
+  if ((int32_t)(bsp_millis() - s_retry_at) < 0) return;
+
+  if (esp_do_connect() == 0U) {
+    s_state = ESP_ST_ONLINE;
+    printf("\r\n================= WiFi OK =================\r\n");
+    printf(" 本机 IP : %s\r\n", s_ip);
+    printf(" 服务器  : %s:%s\r\n", WIFI_SRV_IP, WIFI_SRV_PORT);
+    printf(" 命令    : L<v> R<v> X(急停) T(遥测) ?(帮助)\r\n");
+    printf("===========================================\r\n");
+  } else {
+    s_retry_at = bsp_millis() + WIFI_RETRY_MS;
+    printf("[WIFI] 连接失败(%s) %u s 后重试\r\n", s_err, (unsigned)(WIFI_RETRY_MS / 1000U));
+  }
+}
+
+uint8_t esp_online(void)
+{
+  return ((s_state == ESP_ST_ONLINE) && (s_lost == 0U)) ? 1U : 0U;
+}
+
+/* ================================================================ 取一行命令 */
+int esp_get_line(char *out, int maxlen)
+{
+  uint16_t n = s_rx_len;
+  int      got = 0;
+
+  if ((out == NULL) || (maxlen < 2)) return 0;
+
+  while (s_rd < n) {
+    char c = (char)s_rx[s_rd++];
+
+    if (c == s_closed[s_cmatch]) {
+      s_cmatch++;
+      if (s_cmatch >= (uint8_t)(sizeof(s_closed) - 1U)) { s_cmatch = 0U; s_lost = 1U; }
+    } else {
+      s_cmatch = (c == s_closed[0]) ? 1U : 0U;
+    }
+
+    if ((c == '\n') || (c == '\r')) {
+      if (s_line_len > 0U) {
+        int i;
+        for (i = 0; (i < (int)s_line_len) && (i < (maxlen - 1)); i++) out[i] = s_line[i];
+        out[i]     = '\0';
+        s_line_len = 0U;
+        got        = 1;
+        break;
+      }
+    } else if (s_line_len < (sizeof(s_line) - 1U)) {
+      s_line[s_line_len++] = c;
+    }
+  }
+
+  __disable_irq();
+  if (s_rd >= s_rx_len) { s_rx_len = 0U; s_rd = 0U; s_rx[0] = 0; }
+  __enable_irq();
+
+  return got;
+}
+
+void esp_exit_passthrough(void)
+{
+  bsp_delay_ms(30);
+  esp_tx("+++");
+  bsp_delay_ms(1000);
+  s_state    = ESP_ST_OFFLINE;
+  s_retry_at = bsp_millis() + 1000U;
+  rx_flush();
+}
+
+/* ================================================================ 诊断 */
+const char *esp_last_error(void) { return s_err; }
+const char *esp_local_ip(void)   { return s_ip; }
+const char *esp_last_rsp(void)   { return s_last_rsp; }
+uint32_t    esp_stat_rx_ovf(void){ return s_ovf_cnt; }
+uint32_t    esp_stat_busy(void)  { return s_busy_cnt; }
+uint32_t    esp_stat_cmds(void)  { return s_cmd_cnt; }

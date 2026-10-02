@@ -1,0 +1,96 @@
+﻿== 元件 71 个 ==
+== 网络 57 个 ==
+== 引脚数不一致（元件, 焊盘, PAD_NET条数）: [('U6', 9, 13, 13), ('U7', 9, 13, 13)]
+
+== U5 对齐自检（以 WeAct 官方脚号为准）==
+   脚 1   期望 PB12         实际 PB12         OK
+   脚 2   期望 PB13         实际 PB13         OK
+   脚 3   期望 PB14         实际 PB14         OK
+   脚 4   期望 PB15         实际 PB15         OK
+   脚 5   期望 PA8          实际 PA8          OK
+   脚 6   期望 BT_TX        实际 BT_TX        OK
+   脚 7   期望 BT_RX        实际 BT_RX        OK
+   脚 8   期望 ESP_TX       实际 ESP_TX       OK
+   脚 9   期望 ESP_RX       实际 ESP_RX       OK
+   脚 10  期望 ESP_RST      实际 ESP_RST      OK
+   脚 11  期望 PB3          实际 PB3          OK
+   脚 12  期望 ENC_L_A      实际 ENC_L_A      OK
+   脚 13  期望 ENC_L_B      实际 ENC_L_B      OK
+   脚 14  期望 ENC_R_A      实际 ENC_R_A      OK
+   脚 15  期望 ENC_R_B      实际 ENC_R_B      OK
+   脚 16  期望 I2C1_SCL     实际 I2C1_SCL     OK
+   脚 17  期望 I2C1_SDA     实际 I2C1_SDA     OK
+   脚 18  期望 VCC_+3.3V    实际 VCC_+3.3V    OK
+   脚 19  期望 GND          实际 GND          OK
+   脚 20  期望 None         实际 None         OK
+   脚 21  期望 None         实际 None         OK
+   脚 22  期望 FREE_PC13    实际 FREE_PC13    OK
+   脚 23  期望 FREE_PC14    实际 FREE_PC14    OK
+   脚 24  期望 FREE_PC15    实际 FREE_PC15    OK
+   脚 25  期望 R            实际 R            OK
+   脚 26  期望 PA0          实际 PA0          OK
+   脚 27  期望 PA1          实际 PA1          OK
+   脚 28  期望 PA2          实际 PA2          OK
+   脚 29  期望 PA3          实际 PA3          OK
+   脚 30  期望 PA4          实际 PA4          OK
+   脚 31  期望 PA5          实际 PA5          OK
+   脚 32  期望 PA6          实际 PA6          OK
+   脚 33  期望 PA7          实际 PA7          OK
+   脚 34  期望 ADC_KEY      实际 ADC_KEY      OK
+   脚 35  期望 BAT_ADC      实际 BAT_ADC      OK
+   脚 36  期望 PB2          实际 PB2          OK
+   脚 37  期望 BUZZER       实际 BUZZER       OK
+   脚 38  期望 VCC_+3.3V    实际 VCC_+3.3V    OK
+   脚 39  期望 GND          实际 GND          OK
+   脚 40  期望 None         实际 None         OK
+   --> 全部通过 ✅
+
+== U5 引脚 -> 网络（WeAct 脚号）==
+   脚 1   -> PB12
+   脚 2   -> PB13
+   脚 3   -> PB14
+   脚 4   -> PB15
+   脚 5   -> PA8
+   脚 6   -> BT_TX
+   脚 7   -> BT_RX
+   脚 8   -> ESP_TX
+   脚 9   -> ESP_RX
+   脚 10  -> ESP_RST
+   脚 11  -> PB3
+   脚 12  -> ENC_L_A
+   脚 13  -> ENC_L_B
+   脚 14  -> ENC_R_A
+   脚 15  -> ENC_R_B
+   脚 16  -> I2C1_SCL
+   脚 17  -> I2C1_SDA
+   脚 18  -> VCC_+3.3V
+   脚 19  -> GND
+   脚 22  -> FREE_PC13
+   脚 23  -> FREE_PC14
+   脚 24  -> FREE_PC15
+   脚 25  -> R
+   脚 26  -> PA0
+   脚 27  -> PA1
+   脚 28  -> PA2
+   脚 29  -> PA3
+   脚 30  -> PA4
+   脚 31  -> PA5
+   脚 32  -> PA6
+   脚 33  -> PA7
+   脚 34  -> ADC_KEY
+   脚 35  -> BAT_ADC
+   脚 36  -> PB2
+   脚 37  -> BUZZER
+   脚 38  -> VCC_+3.3V
+   脚 39  -> GND
+
+== 电源网络 ==
+   GND            (57): C1.1, R4.2, U1.1, C3.2, C4.1, C5.1, C6.1, C7.1, C9.1, C10.1, R1.2, R3.2, R5.1, U4.2, U2.4, U3.2
+   VCC_+3.3V      (18): C10.2, U3.5, LCD1.2, R9.2, U6.4, U7.4, U10.1, U10.6, CN3.2, CN4.2, CN2.1, H2.1, H1.1, R10.2, R17.2, R18.2
+   VCC_+5V        (14): C6.2, C7.2, C9.2, R6.2, U3.1, U3.3, BUZZER1.1, C15.1, D2.2, LED1.1, U8.1, U9.6, CN1.6, L1.2
+   VIN_12V        (18): C1.2, Q1.3, Q1.2, Q1.1, C4.2, C5.2, D1.3, R2.1, R_JUMP1.2, U4.1, U2.3, C16.2, C13.2, R7.2, U6.5, U7.5
+
+输出目录: C:\Users\16117\Desktop\stm32f411-signal-flow\pcb-review-2026-09-27\diff\netlist_old
+   netlist.csv      9643 bytes
+   netlist.json     36193 bytes
+   bom.csv          3215 bytes

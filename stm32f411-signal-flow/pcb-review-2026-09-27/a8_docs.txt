@@ -1,0 +1,659 @@
+total lines 13831
+documents: 206
+Counter({'DEVICE': 70, 'SYMBOL': 67, 'FOOTPRINT': 59, 'SCH_PAGE': 4, 'BOARD': 1, 'SCH': 1, 'PCB': 1, 'CONFIG': 1, 'FONT': 1, 'BLOB': 1})
+
+--- FOOTPRINT documents ---
+  #0    lines      0-46      uuid=9fbf5a7f0090d08d   title=SW-SMD_HX-TS-1101-C-W
+  #1    lines     46-116     uuid=4d077d3e5f3873dd   title=CONN-TH_6P-P2.50_HCTL_HC-XHB-6AW
+  #2    lines    116-274     uuid=0f39bb7e5f7e3d0c   title=M2螺丝
+  #3    lines    274-470     uuid=929b576b4090576b   title=STM32F4x1CxU6 WeActStudio
+  #4    lines    470-647     uuid=8176db65e9cc9304   title=TFT 2.4" ST7789 240*320
+  #5    lines    647-1001    uuid=52caa9452ee66dee_f46149819316f3f0 title=TFT 2.4" ST7789 240*320
+  #6    lines   1001-1050    uuid=e31e534c2c26540e   title=SW-SMD_L6.0-W3.3-LS8.0_TS-1101-C-W
+  #7    lines   1050-1102    uuid=079539c3983fe4c3   title=CAP-SMD_BD6.3-L6.6-W6.6-LS7.6-FD-1
+  #8    lines   1102-1158    uuid=0507ad3102bdc16b   title=CONN-SMD_WAFER-XH2.54-6PWT-W1-P_C22448424
+  #9    lines   1158-1207    uuid=9131a2877857e3a0   title=SW-TH_3P-L4.5-W3.8-P3.10-LS1.9_TS-1009B-05026
+  #10   lines   1207-1335    uuid=0d29eb90641eb11f   title=SW-TH_CAX-MTS102C3-YB-10.8JL
+  #11   lines   1335-1541    uuid=1d510abc4dfdd438   title=STM32F411
+  #12   lines   1541-1748    uuid=f61c59b34a630a21   title=STM32F411
+  #13   lines   1748-1800    uuid=fb6bdb5681aa0f28   title=CAP-SMD_BD8.0-L8.3-W8.3-LS9.0-FD
+  #14   lines   1800-1864    uuid=283bc6900431517c   title=CONN-TH_6P-P2.50_HCZZ0139-6
+  #15   lines   1864-1903    uuid=fd1c103e8a092ad3   title=IND-SMD_L2.5-W2.0-VLS252012CX-150M
+  #16   lines   1903-1951    uuid=b38238a51091d40a   title=HDR-TH_6P-P2.54-V-F
+  #17   lines   1951-1991    uuid=ea2b9a2ef05d7d7b   title=HDR-TH_2P-P2.54-V-F
+  #18   lines   1991-2033    uuid=7f5f8b0e7ce85981   title=HDR-TH_3P-P2.54-V-F
+  #19   lines   2033-2080    uuid=af8e337daf30bdda   title=HDR-TH_5P-P2.54-V-F
+  #20   lines   2080-2133    uuid=5cdfd331d99ec1f0   title=HDR-TH_4P-P2.54-H-F-W10.2
+  #21   lines   2133-2279    uuid=01790781a99f04d6   title=BMI270
+  #22   lines   2279-2455    uuid=cd86503182c53eec   title=esp8266_正点原子模块
+  #23   lines   2455-2499    uuid=1088e5ec0760af93   title=HDR-TH_4P-P2.54-V-F
+  #24   lines   2499-2541    uuid=752b9a95998033fd   title=HDR-TH_5P-P2.54_220R-1-5P
+  #25   lines   2541-2597    uuid=5356cdc9a9dbd180   title=CONN-TH_6P-P2.50_BX-XH2.54-6PZZ
+  #26   lines   2597-2667    uuid=899a1f337906dbd5   title=SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL-EP
+  #27   lines   2667-2830    uuid=4695fd38665d4218   title=Test-Point-0.5mm
+  #28   lines   2830-2881    uuid=d8f2afe1e003d1d7   title=SW-SMD_4P-L4.2-W3.4-P2.15-LS5.2
+  #29   lines   2881-2931    uuid=c70faf63bbb161f3   title=SOD-123_L2.7-W1.6-LS3.7-FD
+  #30   lines   2931-2989    uuid=838785e62df36a16   title=LED-SMD_4P-L5.0-W5.0-BL_XL-5050RGBC
+  #31   lines   2989-3042    uuid=a76c8c95a75e591b   title=SW-SMD_4P-L6.0-W6.0-P4.50-LS9.0_H5.0
+  #32   lines   3042-3089    uuid=70141251df0bd3a5   title=SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR
+  #33   lines   3089-3141    uuid=199d8c77a7bb2cbc   title=BUZ-SMD_L9.6-W9.6-LS10.0-R
+  #34   lines   3141-3192    uuid=fc7d1605d7e7de3d   title=SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BL
+  #35   lines   3192-3242    uuid=7d889e8ed6d982d3   title=C0402
+  #36   lines   3242-3287    uuid=2d2d44dfedb38e17   title=R0603
+  #37   lines   3287-3335    uuid=65e81812c4aeec65   title=C0805
+  #38   lines   3335-3381    uuid=9a19168f289f5714   title=R0402
+  #39   lines   3381-3423    uuid=093c7ac9ab1b4fbb   title=IND-SMD_L4.4-W4.2
+  #40   lines   3423-3478    uuid=5d207601db53e941   title=SOT-583-8_L2.1-W1.2-P0.50-LS1.6-BR
+  #41   lines   3478-3598    uuid=68e79848e54ab72a   title=R0805
+  #42   lines   3598-3646    uuid=77cf6953e9d8f4fd   title=SMA_L4.3-W2.6-LS5.2-RD
+  #43   lines   3646-3693    uuid=2389df131d223b0a   title=SOT-23_L2.9-W1.3-P1.90-LS2.4-BR
+  #44   lines   3693-3742    uuid=43d7daf5310edea6   title=SOT-23-3_L2.9-W1.3-P1.90-LS2.4-TL
+  #45   lines   3742-3898    uuid=9230fc316e5330f4   title=SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL
+  #46   lines   3898-3945    uuid=d14d97872dc6075e   title=F1812
+  #47   lines   3945-3993    uuid=9211720fe8dbcf4e   title=SMA_L4.2-W2.6-LS5.1-RD
+  #48   lines   3993-4041    uuid=0b39a72586d19c83   title=CAP-TH_BD6.3-P2.50-D0.5-FD
+  #49   lines   4041-4089    uuid=be83425140177268   title=CAP-TH_BD6.3-P2.50-D0.5-FD
+  #50   lines   4089-4135    uuid=d1a577710b75613f   title=C0603
+  #51   lines   4135-4180    uuid=04b98f1eae0194af   title=R0603
+  #52   lines   4180-4237    uuid=ad850b125426d048   title=SW-TH_RS601HL-1010011BB
+  #53   lines   4237-4289    uuid=31fec1b9b62d5268   title=CONN-TH_P5.00_KF301-5.0-2P
+  #54   lines   4289-4455    uuid=499da51960d9984c   title=M3螺丝
+  #55   lines   4455-4580    uuid=5b01a64d863a94b8   title=SW-TH_RS601A-1020013BB
+  #56   lines   4580-4612    uuid=bbe4dd66bac70f2a   title=SW-TH_RS601HL-1020011BB-1
+  #57   lines   4612-4736    uuid=48e8b5c74b4eafc6   title=SW-TH_KCD11-BL
+  #58   lines   4736-4868    uuid=21ab4c988f46d747   title=M3螺丝(无丝印)
+
+--- non-footprint docs (first 40) ---
+  #59   lines   4868-4888    SYMBOL         title=HX TS-1101-C-W
+  #60   lines   4888-4928    SYMBOL         title=HC-XHB-6AW
+  #61   lines   4928-4935    SYMBOL         title=Schematic1
+  #62   lines   4935-4976    SYMBOL         title=液晶2.4寸-TFT-ST7789
+  #63   lines   4976-4995    SYMBOL         title=TS-1101-C-W
+  #64   lines   4995-5021    SYMBOL         title=RVE100UF35V67RV0072
+  #65   lines   5021-5071    SYMBOL         title=WAFER-XH2.54-6PWT-W1-P_C22448424
+  #66   lines   5071-5101    SYMBOL         title=TS-1009B-05026
+  #67   lines   5101-5136    SYMBOL         title=CAX-MTS102C3-YB-10.8JL
+  #68   lines   5136-5344    SYMBOL         title=STM32F411
+  #69   lines   5344-5552    SYMBOL         title=STM32F411
+  #70   lines   5552-5578    SYMBOL         title=RYRVE25V220UF8*10
+  #71   lines   5578-5618    SYMBOL         title=HX-XH2.54-6PWZ
+  #72   lines   5618-5639    SYMBOL         title=FXLB252012-2R2-M
+  #73   lines   5639-5679    SYMBOL         title=Header-Female-2.54_1x6
+  #74   lines   5679-5697    SYMBOL         title=Header-Female-2.54_1x2
+  #75   lines   5697-5722    SYMBOL         title=PM254V-11-03-H85
+  #76   lines   5722-5755    SYMBOL         title=Header-Female-2.54_1x5
+  #77   lines   5755-5771    SYMBOL         title=Netport-IN
+  #78   lines   5771-5840    SYMBOL         title=BMI270
+  #79   lines   5840-5870    SYMBOL         title=HC-PM254-8.5H-1X4PW
+  #80   lines   5870-5911    SYMBOL         title=esp8266-正点原子模块
+  #81   lines   5911-5941    SYMBOL         title=2.54-1*4P母
+  #82   lines   5941-5976    SYMBOL         title=220R-1*5P H=8.5MM Ytype Gold-plated black
+  #83   lines   5976-6016    SYMBOL         title=HX-XH2.54-6PZZ
+  #84   lines   6016-6073    SYMBOL         title=A4950ELJTR-T
+  #85   lines   6073-6089    SYMBOL         title=Test-Point
+  #86   lines   6089-6125    SYMBOL         title=TSA017A2540A03
+  #87   lines   6125-6146    SYMBOL         title=1N4148W_C7420318
+  #88   lines   6146-6176    SYMBOL         title=XL-5050RGBC-WS2812B
+  #89   lines   6176-6209    SYMBOL         title=AO3400A
+  #90   lines   6209-6230    SYMBOL         title=HND-9650B
+  #91   lines   6230-6266    SYMBOL         title=KH-6X6X5H-STM
+  #92   lines   6266-6284    SYMBOL         title=Short-Symbol
+  #93   lines   6284-6307    SYMBOL         title=Drawing-Symbol_A4
+  #94   lines   6307-6342    SYMBOL         title=TLV75733PDBVR
+  #95   lines   6342-6362    SYMBOL         title=Ground-GND
+  #96   lines   6362-6381    SYMBOL         title=CapAcitance
+  #97   lines   6381-6397    SYMBOL         title=电阻
+  #98   lines   6397-6418    SYMBOL         title=FXL0420-2R2-M
+  #99   lines   6418-6439    SYMBOL         title=FXL0530-6R8-M
+  #100  lines   6439-6454    SYMBOL         title=Power-VCC
+  #101  lines   6454-6469    SYMBOL         title=Power-5V
+  #102  lines   6469-6519    SYMBOL         title=TPS62933DRLR
+  #103  lines   6519-6538    SYMBOL         title=SMAJ15A-C148216
+  #104  lines   6538-6562    SYMBOL         title=BZX84C15LT1G
+  #105  lines   6562-6592    SYMBOL         title=BZX84C15_C19077472
+  #106  lines   6592-6660    SYMBOL         title=AO4407A
+  #107  lines   6660-6677    SYMBOL         title=Power-5V
+  #108  lines   6677-6694    SYMBOL         title=Power-VCC
+  #109  lines   6694-6714    SYMBOL         title=Ground-GND
+  #110  lines   6714-6734    SYMBOL         title=BSMD1812-260-16V
+  #111  lines   6734-6757    SYMBOL         title=BSMD1812-260-13.2V
+  #112  lines   6757-6778    SYMBOL         title=SMAJ13A_C19077533
+  #113  lines   6778-6804    SYMBOL         title=ERG25V220M6X11
+  #114  lines   6804-6830    SYMBOL         title=ERG25V220M6X11
+  #115  lines   6830-6849    SYMBOL         title=Capacitance
+  #116  lines   6849-6865    SYMBOL         title=电阻
+  #117  lines   6865-6887    SYMBOL         title=RS601HL-1010011BB
+  #118  lines   6887-6909    SYMBOL         title=RS601HL-1010011BB
+  #119  lines   6909-6929    SYMBOL         title=KF301-5.0-2P
+  #120  lines   6929-7059    SYMBOL         title=Sheet-Symbol
+  #121  lines   7059-7189    SYMBOL         title=Sheet-Symbol
+  #122  lines   7189-7206    SYMBOL         title=螺丝孔
+  #123  lines   7206-7244    SYMBOL         title=RS601A-1020013BB
+  #124  lines   7244-7280    SYMBOL         title=RS601HL-1020011BB
+  #125  lines   7280-7304    SYMBOL         title=HX KCD11-BL
+  #126  lines   7304-7306    DEVICE         title=HX 3x6x2.5A-2.5N
+  #127  lines   7306-7308    DEVICE         title=HC-XHB-6AW
+  #128  lines   7308-7310    DEVICE         title=M2螺丝
+  #129  lines   7310-7312    DEVICE         title=TFT 2.4" ST7789 240*320
+  #130  lines   7312-7314    DEVICE         title=STM32F411
+  #131  lines   7314-7316    DEVICE         title=STM32F411
+  #132  lines   7316-7318    DEVICE         title=RYRVE25V220UF8*10
+  #133  lines   7318-7320    DEVICE         title=AO3400A_C20917
+  #134  lines   7320-7322    DEVICE         title=HX-XH2.54-6PWZ
+  #135  lines   7322-7324    DEVICE         title=FXLB252012-2R2-M
+  #136  lines   7324-7326    DEVICE         title=HDR-F_2.54_1x6P
+  #137  lines   7326-7328    DEVICE         title=HDR-F_2.54_1x2P
+  #138  lines   7328-7330    DEVICE         title=HDR-F_2.54_1x4P
+  #139  lines   7330-7332    DEVICE         title=HDR-F_2.54_1x3P
+  #140  lines   7332-7334    DEVICE         title=HDR-F_2.54_1x5P
+  #141  lines   7334-7336    DEVICE         title=Netport-IN
+  #142  lines   7336-7338    DEVICE         title=Drawing-Symbol_A4
+  #143  lines   7338-7340    DEVICE         title=BMI270
+  #144  lines   7340-7342    DEVICE         title=Ground-GND
+  #145  lines   7342-7344    DEVICE         title=CAP_0402
+  #146  lines   7344-7346    DEVICE         title=Res_0603
+  #147  lines   7346-7348    DEVICE         title=CAP_0805
+  #148  lines   7348-7350    DEVICE         title=Res_0402
+  #149  lines   7350-7352    DEVICE         title=FXL0420-2R2-M
+  #150  lines   7352-7354    DEVICE         title=Power-VCC
+  #151  lines   7354-7356    DEVICE         title=Power-5V
+  #152  lines   7356-7358    DEVICE         title=CAP_0603
+  #153  lines   7358-7360    DEVICE         title=HC-PM254-8.5H-1x4PW
+  #154  lines   7360-7362    DEVICE         title=esp8266-正点原子模块
+  #155  lines   7362-7364    DEVICE         title=2.54-1*4P母
+  #156  lines   7364-7366    DEVICE         title=B-2200R05P-A120
+  #157  lines   7366-7368    DEVICE         title=HX-XH2.54-6PZZ
+  #158  lines   7368-7370    DEVICE         title=A4950ELJTR-T
+  #159  lines   7370-7372    DEVICE         title=Test-Point
+  #160  lines   7372-7374    DEVICE         title=TSA017A2540A03
+  #161  lines   7374-7376    DEVICE         title=1N4148W_C7420318
+  #162  lines   7376-7378    DEVICE         title=XL-5050RGBC-WS2812B
+  #163  lines   7378-7380    DEVICE         title=MLT-9650
+  #164  lines   7380-7382    DEVICE         title=KH-6X6X5H-STM
+  #165  lines   7382-7384    DEVICE         title=Short-Symbol
+  #166  lines   7384-7386    DEVICE         title=TLV75733PDBVR
+  #167  lines   7386-7388    DEVICE         title=TPS62933DRLR
+  #168  lines   7388-7390    DEVICE         title=Res_0805
+  #169  lines   7390-7392    DEVICE         title=SMAJ15A_C148216
+  #170  lines   7392-7394    DEVICE         title=BZX84C15LT1G
+  #171  lines   7394-7396    DEVICE         title=BZX84C15_C19077472
+  #172  lines   7396-7398    DEVICE         title=Power-5V
+  #173  lines   7398-7400    DEVICE         title=AO4407A_C16072
+  #174  lines   7400-7402    DEVICE         title=Power-VCC
+  #175  lines   7402-7404    DEVICE         title=Ground-GND
+  #176  lines   7404-7406    DEVICE         title=BSMD1812-260-16V
+  #177  lines   7406-7408    DEVICE         title=SMAJ13A_C19077533
+  #178  lines   7408-7410    DEVICE         title=ERG25V220M6X11
+  #179  lines   7410-7412    DEVICE         title=Sheet-Symbol
+  #180  lines   7412-7414    DEVICE         title=Sheet-Symbol_1
+  #181  lines   7414-7416    DEVICE         title=ERG25V220M6X11
+  #182  lines   7416-7418    DEVICE         title=CAP_0603
+  #183  lines   7418-7420    DEVICE         title=Res_0603
+  #184  lines   7420-7422    DEVICE         title=RS601HL-1010011BB
+  #185  lines   7422-7424    DEVICE         title=RS601HL-1010011BB
+  #186  lines   7424-7426    DEVICE         title=KF301-5.0-2P
+  #187  lines   7426-7428    DEVICE         title=M3螺丝
+  #188  lines   7428-7430    DEVICE         title=RS601A-1020013BB
+  #189  lines   7430-7432    DEVICE         title=RS601HL-1020011BB
+  #190  lines   7432-7434    DEVICE         title=TS-1101-C-W
+  #191  lines   7434-7436    DEVICE         title=RVE100UF35V67RV0072
+  #192  lines   7436-7438    DEVICE         title=WAFER-XH2.54-6PWT-W1-P_C22448424
+  #193  lines   7438-7440    DEVICE         title=TS-1009B-05026
+  #194  lines   7440-7442    DEVICE         title=CAX-MTS102C3-YB-10.8JL
+  #195  lines   7442-7444    DEVICE         title=HX KCD11-BL
+  #196  lines   7444-7446    BOARD          title=P2
+  #197  lines   7446-7450    SCH            title=Schematic1
+  #198  lines   7450-8534    SCH_PAGE       title=供电
+  #199  lines   8534-10242   SCH_PAGE       title=主控及其外设
+  #200  lines  10242-11157   SCH_PAGE       title=外设
+  #201  lines  11157-11655   SCH_PAGE       title=系统框架
+  #202  lines  11655-13798   PCB            title=PCB1
+  #203  lines  13798-13800   CONFIG         title=
+  #204  lines  13800-13828   FONT           title=
+  #205  lines  13828-13831   BLOB           title=
+
+#### DOC #3 STM32F4x1CxU6 WeActStudio uuid=929b576b4090576b  (196 lines)
+  unit=mil
+  layer map: {None: 'Custom30', 3: 'Top Silkscreen Layer', 1: 'Top Layer', 7: 'Top Paste Mask Layer', 5: 'Top Solder Mask Layer', 9: 'Top Assembly Layer', 4: 'Bottom Silkscreen Layer'}
+  counts: Counter({'PAD': 40, 'POLY': 28, 'FILL': 1, 'ATTR': 1})
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 35.4331, 'height': 35.4331} shape=None   layer=12
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, -151, "L", 1136, 249]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1086, 249, "L", 1136, 249]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1086, -151, "L", 1136, -151]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, -117.666, "L", 1269.333, -117.666]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, -117.666, "L", 1286, -101]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, -84.333, "L", 1286, -101]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, -84.333, "L", 1269.333, -84.333]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, -17.666, "L", 1269.333, -17.666]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, -17.666, "L", 1286, -1]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, 15.667, "L", 1286, -1]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, 15.667, "L", 1269.333, 15.667]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, 82.333, "L", 1269.333, 82.333]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, 82.333, "L", 1286, 99]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, 115.666, "L", 1286, 99]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, 115.666, "L", 1269.333, 115.666]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, 182.333, "L", 1269.333, 182.333]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, 182.333, "L", 1286, 199]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1269.333, 215.666, "L", 1286, 199]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1136, 215.666, "L", 1269.333, 215.666]
+   POLY   layer=Top Silkscreen Layer w=7.874 path=[1086, -151, "L", 1086, 249]
+   POLY   layer=Top Silkscreen Layer w=12    path=[-770, -345, "L", -753, -362]
+   POLY   layer=Top Silkscreen Layer w=12    path=[-770, 439, "L", -752.9449, 456.0551]
+   POLY   layer=Top Silkscreen Layer w=12    path=[1292, -362, "L", 1309, -345]
+   POLY   layer=Top Silkscreen Layer w=12    path=[1291.9449, 456.0551, "L", 1309, 439]
+   POLY   layer=Top Silkscreen Layer w=12    path=[-770, -345, "L", -770, 439]
+   POLY   layer=Top Silkscreen Layer w=12    path=[1309, -345, "L", 1309, 439]
+   POLY   layer=Top Silkscreen Layer w=12    path=[-753, -362, "L", 1292, -362]
+   POLY   layer=Top Silkscreen Layer w=12    path=[-752.9449, 456.0551, "L", 1291.9449, 456.0551]
+   FILL   layer=Top Silkscreen Layer w=0.2   path=[["R", -710, 179, 75, 261, 0, 0]]
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+
+#### DOC #8 CONN-SMD_WAFER-XH2.54-6PWT-W1-P_C22448424 uuid=0507ad3102bdc16b  (56 lines)
+  unit=mm
+  layer map: {None: 'Pin Soldering Layer'}
+  counts: Counter({'FILL': 11, 'PAD': 8, 'POLY': 6, 'ATTR': 2})
+   FILL   layer=49                   w=0.2   path=[["CIRCLE", -393.699, 192.636, 2.361]]
+   FILL   layer=13                   w=0.2   path=[[-289.998, 143.858, "L", -319.998, 113.858, -319.998, 168.858, -289.998, 143.858]]
+   FILL   layer=50                   w=0.2   path=[[368, -201, "L", 352.252, -201, 352.252, -82.89, 368, -82.89, 368, -201]]
+   FILL   layer=50                   w=0.2   path=[[-353, -201, "L", -368.748, -201, -368.748, -82.89, -353, -82.89, -353, -201]]
+   FILL   layer=50                   w=0.2   path=[[-237.392, 92.243, "L", -262.588, 92.243, -262.588, 192.637, -237.392, 192.637, -237.392, 92.243]]
+   FILL   layer=50                   w=0.2   path=[[-137.392, 92.243, "L", -162.588, 92.243, -162.588, 192.637, -137.392, 192.637, -137.392, 92.243]]
+   FILL   layer=50                   w=0.2   path=[[-37.392, 92.243, "L", -62.588, 92.243, -62.588, 192.637, -37.392, 192.637, -37.392, 92.243]]
+   FILL   layer=50                   w=0.2   path=[[62.598, 92.243, "L", 37.402, 92.243, 37.402, 192.637, 62.598, 192.637, 62.598, 92.243]]
+   FILL   layer=50                   w=0.2   path=[[162.598, 92.243, "L", 137.402, 92.243, 137.402, 192.637, 162.598, 192.637, 162.598, 92.243]]
+   FILL   layer=50                   w=0.2   path=[[262.598, 92.243, "L", 237.402, 92.243, 237.402, 192.637, 262.598, 192.637, 262.598, 92.243]]
+   FILL   layer=3                    w=0.2   path=[[-289.998, 143.858, "L", -319.998, 113.858, -319.998, 168.858, -289.998, 143.858]]
+   POLY   layer=48                   w=2     path=[-393.7, -208.937, "L", -393.7, 98.149, 393.7, 98.149, 393.7, -208.937, -393.7, -208.937]
+   POLY   layer=3                    w=10    path=[-331.445, -208.938, "L", 331.455, -208.938]
+   POLY   layer=3                    w=10    path=[284.688, 96.062, "L", 410, 96.062]
+   POLY   layer=3                    w=10    path=[410, 96.062, "L", 410, -47.986]
+   POLY   layer=3                    w=10    path=[-284.685, 96.062, "L", -410, 96.062]
+   POLY   layer=3                    w=10    path=[-410, 96.062, "L", -410, -47.986]
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   PAD  num=None  x=None       y=None       w=None      h=None      hole=None     shape=None   layer=1
+   ATTR   layer=3                    w=None  path=null
+   ATTR   layer=3                    w=None  path=null
+
+#### DOC #20 HDR-TH_4P-P2.54-H-F-W10.2 uuid=5cdfd331d99ec1f0  (53 lines)
+  unit=mm
+  layer map: {None: 'Pin Soldering Layer'}
+  counts: Counter({'FILL': 10, 'POLY': 9, 'PAD': 4, 'ATTR': 2})
+   FILL   layer=49                   w=0.2   path=[["CIRCLE", -200, -393.7, 2.361]]
+   FILL   layer=50                   w=0.2   path=[[137.402, 7.874, "L", 162.598, 7.874, 162.598, -7.874, 137.402, -7.874, 137.402, 7.874]]
+   FILL   layer=50                   w=0.2   path=[[37.402, 7.874, "L", 62.598, 7.874, 62.598, -7.874, 37.402, -7.874, 37.402, 7.874]]
+   FILL   layer=50                   w=0.2   path=[[-62.598, 7.874, "L", -37.402, 7.874, -37.402, -7.874, -62.598, -7.874, -62.598, 7.874]]
+   FILL   layer=50                   w=0.2   path=[[-162.598, 7.874, "L", -137.402, 7.874, -137.402, -7.874, -162.598, -7.874, -162.598, 7.874]]
+   FILL   layer=51                   w=0.2   path=[[-162.598, -62.991, "L", -162.598, 7.875, -137.401, 7.875, -137.401, -62.991, -162.598, -62.991]]
+   FILL   layer=51                   w=0.2   path=[[-62.596, -62.991, "L", -62.596, 7.875, -37.399, 7.875, -37.399, -62.991, -62.596, -62.991]]
+   FILL   layer=51                   w=0.2   path=[[37.402, -62.991, "L", 37.402, 7.875, 62.599, 7.875, 62.599, -62.991, 37.402, -62.991]]
+   FILL   layer=51                   w=0.2   path=[[137.403, -62.991, "L", 137.403, 7.875, 162.6, 7.875, 162.6, -62.991, 137.403, -62.991]]
+   FILL   layer=13                   w=0.2   path=[[-200.788, -350.394, "L", 200.788, -350.394, 200.788, -389.764, -200.788, -389.764, -200.788, -370.079, -200.788, -350.394]]
+   POLY   layer=48                   w=2     path=[-200.001, -393.701, "L", -200.001, -59.055, 199.999, -59.055, 199.999, -393.701, -200.001, -393.701]
+   POLY   layer=3                    w=10    path=[-205.512, -393.701, "L", 205.511, -393.701]
+   POLY   layer=3                    w=10    path=[205.511, -393.701, "L", 205.511, -59.055]
+   POLY   layer=3                    w=10    path=[-205.512, -59.055, "L", 205.511, -59.055]
+   POLY   layer=3                    w=10    path=[150, -46.502, "L", 150, -59.055]
+   POLY   layer=3                    w=10    path=[50, -46.502, "L", 50, -59.055]
+   POLY   layer=3                    w=10    path=[-50, -46.502, "L", -50, -59.055]
+   POLY   layer=3                    w=10    path=[-205.512, -59.055, "L", -205.512, -393.701]
+   POLY   layer=3                    w=10    path=[-150, -59.055, "L", -150, -46.502]
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   ATTR   layer=3                    w=None  path=null
+   ATTR   layer=3                    w=None  path=null
+
+#### DOC #21 BMI270 uuid=01790781a99f04d6  (146 lines)
+  unit=mm
+  layer map: {1: 'Top Layer', 2: 'Bottom Layer', 3: 'Top Silkscreen Layer', 4: 'Bottom Silkscreen Layer', 5: 'Top Solder Mask Layer', 6: 'Bottom Solder Mask Layer', 7: 'Top Paste Mask Layer', 8: 'Bottom Paste Mask Layer', 9: 'Top Assembly Layer', 10: 'Bottom Assembly Layer', 11: 'Board Outline Layer', 12: 'Multi-Layer', 13: 'Document Layer', 14: 'Mechanical Layer', 15: 'Inner1', 16: 'Inner2', 17: 'Inner3', 18: 'Inner4', 19: 'Inner5', 20: 'Inner6', 21: 'Inner7', 22: 'Inner8', 23: 'Inner9', 24: 'Inner10', 25: 'Inner11', 26: 'Inner12', 27: 'Inner13', 28: 'Inner14', 29: 'Inner15', 30: 'Inner16', 31: 'Inner17', 32: 'Inner18', 33: 'Inner19', 34: 'Inner20', 35: 'Inner21', 36: 'Inner22', 37: 'Inner23', 38: 'Inner24', 39: 'Inner25', 40: 'Inner26', 41: 'Inner27', 42: 'Inner28', 43: 'Inner29', 44: 'Inner30', 45: 'Inner31', 46: 'Inner32', 47: 'Hole Layer', 48: 'Component Shape Layer', 49: 'Component Marking Layer', 50: 'Pin Soldering Layer', 51: 'Pin Floating Layer', 52: 'Component Model Layer', 53: '3D Shell Outline Layer', 54: '3D Shell Top Layer', 55: '3D Shell Bottom Layer', 56: 'Drill Drawing Layer', 57: 'Ratline Layer', 58: 'Top Stiffener Layer', 59: 'Bottom Stiffener Layer', 361: 'Dielectric1'}
+  counts: Counter({'PAD': 10, 'POLY': 1, 'ATTR': 1})
+   POLY   layer=Top Silkscreen Layer w=10    path=["R", -1620, 710, 590.5512, 708.6614, 0, 0]
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=Multi-Layer
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+
+#### DOC #22 esp8266_正点原子模块 uuid=cd86503182c53eec  (176 lines)
+  unit=mm
+  layer map: {None: 'Dielectric1'}
+  counts: Counter({'PAD': 6, 'POLY': 4, 'ATTR': 1})
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   POLY   layer=3                    w=10    path=["R", -560, 355, 1181.1024, 787.4016, 0, 0]
+   POLY   layer=3                    w=10    path=[235, 255, "L", 535, 255, 535, 155, 245, 155, 240, 150, 240, 65, 245, 60, 530, 60, 535, 55, 535, -20, 530, -25, 245, -25, 245, -96.3987]
+   POLY   layer=3                    w=10    path=[245, -96.3987, "L", 526.3987, -96.3987, 535, -105, 535, -310, 530, -315, 75, -315]
+   POLY   layer=3                    w=10    path=[535, -207.5, "L", 75, -207.5]
+   ATTR   layer=3                    w=None  path=null
+
+#### DOC #23 HDR-TH_4P-P2.54-V-F uuid=1088e5ec0760af93  (44 lines)
+  unit=mm
+  layer map: {None: 'Pin Soldering Layer'}
+  counts: Counter({'POLY': 6, 'FILL': 5, 'PAD': 4, 'ATTR': 2})
+   FILL   layer=49                   w=0.2   path=[["CIRCLE", -206.69, -49.21, 2.361]]
+   FILL   layer=50                   w=0.2   path=[[137.402, 5.906, "L", 162.598, 5.906, 162.598, -5.906, 137.402, -5.906, 137.402, 5.906]]
+   FILL   layer=50                   w=0.2   path=[[37.402, 5.906, "L", 62.598, 5.906, 62.598, -5.906, 37.402, -5.906, 37.402, 5.906]]
+   FILL   layer=50                   w=0.2   path=[[-62.598, 5.906, "L", -37.402, 5.906, -37.402, -5.906, -62.598, -5.906, -62.598, 5.906]]
+   FILL   layer=50                   w=0.2   path=[[-162.598, 5.906, "L", -137.402, 5.906, -137.402, -5.906, -162.598, -5.906, -162.598, 5.906]]
+   POLY   layer=48                   w=2     path=[-206.693, 49.213, "L", 206.693, 49.213, 206.693, -49.213, -206.693, -49.213, -206.693, 49.213]
+   POLY   layer=3                    w=10    path=[208.268, 50, "L", 208.268, -50]
+   POLY   layer=3                    w=10    path=[-208.268, 50, "L", 208.268, 50]
+   POLY   layer=3                    w=10    path=[-99.074, 50, "L", -99.074, -50]
+   POLY   layer=3                    w=10    path=[-208.268, -50, "L", 208.268, -50]
+   POLY   layer=3                    w=10    path=[-208.268, 50, "L", -208.268, -50]
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 43.308, 'height': 43.308} shape=None   layer=12
+   ATTR   layer=3                    w=None  path=null
+   ATTR   layer=3                    w=None  path=null
+
+#### DOC #25 CONN-TH_6P-P2.50_BX-XH2.54-6PZZ uuid=5356cdc9a9dbd180  (56 lines)
+  unit=mm
+  layer map: {None: 'Pin Soldering Layer'}
+  counts: Counter({'FILL': 12, 'POLY': 6, 'PAD': 6, 'ATTR': 2})
+   POLY   layer=48                   w=2     path=[-344.496, -94.487, "L", -344.496, 137.796, 344.4875, 137.796, 344.4875, -94.487, -344.496, -94.487]
+   POLY   layer=3                    w=10    path=[344.483, -98.425, "L", -344.495, -98.425]
+   POLY   layer=3                    w=10    path=[344.485, -98.425, "L", 344.485, 137.795]
+   POLY   layer=3                    w=10    path=[-344.495, 137.795, "L", -344.495, -98.425]
+   POLY   layer=3                    w=10    path=[344.483, 137.795, "L", -344.495, 137.795]
+   POLY   layer=3                    w=10    path=["R", -305.005, 110, 610, 175, 0, 0]
+   FILL   layer=3                    w=0.2   path=[-282.369, -60, "L", -212.369, -60, -212.369, -100, -282.369, -100, -282.369, -60]
+   FILL   layer=3                    w=0.2   path=[209.761, -60, "L", 279.761, -60, 279.761, -100, 209.761, -100, 209.761, -60]
+   FILL   layer=49                   w=0.2   path=[["CIRCLE", -344.496, -94.487, 2.362]]
+   FILL   layer=13                   w=0.2   path=[-309.223, -25, "L", -309.062, -64.961, -269.22, -65, -269.22, -97.953, -269.692, -98.425, -344.495, -98.425, -344.495, -25.003, -344.498, -25, -309.223, -25]
+   FILL   layer=13                   w=0.2   path=[309.217, -24.999, "L", 309.057, -64.963, 269.212, -64.999, 269.212, -97.953, 269.684, -98.423, 344.489, -98.423, 344.489, -25.008, 344.489, -24.999, 309.217, -24.999]
+   FILL   layer=13                   w=0.2   path=[174.995, -65, "L", 174.995, -98.425, -175.005, -98.425, -175.005, -65, 174.995, -65]
+   FILL   layer=50                   w=0.2   path=[-258.663, 12.598, "L", -233.467, 12.598, -233.467, -12.598, -258.663, -12.598, -258.663, 12.598]
+   FILL   layer=50                   w=0.2   path=[-160.233, 12.598, "L", -135.037, 12.598, -135.037, -12.598, -160.233, -12.598, -160.233, 12.598]
+   FILL   layer=50                   w=0.2   path=[-61.813, 12.598, "L", -36.617, 12.598, -36.617, -12.598, -61.813, -12.598, -61.813, 12.598]
+   FILL   layer=50                   w=0.2   path=[36.617, 12.598, "L", 61.813, 12.598, 61.813, -12.598, 36.617, -12.598, 36.617, 12.598]
+   FILL   layer=50                   w=0.2   path=[135.037, 12.598, "L", 160.233, 12.598, 160.233, -12.598, 135.037, -12.598, 135.037, 12.598]
+   FILL   layer=50                   w=0.2   path=[233.467, 12.598, "L", 258.663, 12.598, 258.663, -12.598, 233.467, -12.598, 233.467, 12.598]
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   PAD  num=None  x=None       y=None       w=None      h=None      hole={'holeType': 'ROUND', 'width': 36, 'height': 36} shape=None   layer=12
+   ATTR   layer=3                    w=None  path=null
+   ATTR   layer=3                    w=None  path=null
+
+#### DOC #202 PCB1 uuid=52caa9452ee66dee  (2143 lines)
+  unit=mm
+  layer map: {1: 'Top Layer', None: 'Bottom Stiffener Layer', 2: 'Bottom Layer', 3: 'Top Silkscreen Layer', 4: 'Bottom Silkscreen Layer', 7: 'Top Paste Mask Layer', 8: 'Bottom Paste Mask Layer', 5: 'Top Solder Mask Layer', 6: 'Bottom Solder Mask Layer', 56: 'Drill Drawing Layer', 11: 'Board Outline Layer', 14: 'Mechanical Layer', 12: 'Multi-Layer', 9: 'Top Assembly Layer', 10: 'Bottom Assembly Layer', 13: 'Document Layer', 48: 'Component Shape Layer', 49: 'Component Marking Layer', 50: 'Pin Soldering Layer', 51: 'Pin Floating Layer', 57: 'Ratline Layer'}
+  counts: Counter({'ATTR': 218})
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Bottom Silkscreen Layer w=None  path=null
+   ATTR   layer=Bottom Silkscreen Layer w=None  path=null
+   ATTR   layer=Bottom Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null
+   ATTR   layer=Top Silkscreen Layer w=None  path=null

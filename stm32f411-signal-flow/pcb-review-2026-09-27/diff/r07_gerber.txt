@@ -1,0 +1,364 @@
+============================================================================================================
+一、zip 条目对比（名称 / 大小 / CRC32）
+============================================================================================================
+  条目                                             OLD size     NEW size Δsize      CRC 相同?
+  Gerber_TopLayer.GTL                              210147       213360         3213 ★不同
+  Gerber_BottomLayer.GBL                           154291       158419         4128 ★不同
+  Gerber_TopSilkscreenLayer.GTO                    432909       517471        84562 ★不同
+  Gerber_BottomSilkscreenLayer.GBO                   2020         8698         6678 ★不同
+  Gerber_TopSolderMaskLayer.GTS                      8972         9030           58 ★不同
+  Gerber_BottomSolderMaskLayer.GBS                   4452         4537           85 ★不同
+  Gerber_TopPasteMaskLayer.GTP                      18636        18636            0 ★不同
+  Gerber_BoardOutlineLayer.GKO                       1202          960         -242 ★不同
+  Gerber_DocumentLayer.GDL                          20008        47532        27524 ★不同
+  Gerber_DrillDrawingLayer.GDD                     263644       264868         1224 ★不同
+  Drill_PTH_Through.DRL                              6888         6488         -400 ★不同
+  Drill_NPTH_Through.DRL                              224          224            0 ★不同
+  Drill_PTH_Through_Via.DRL                          4461         4028         -433 ★不同
+  FlyingProbeTesting.json                           87889        88346          457 ★不同
+  PCB下单必读.txt                                          94           94            0 相同
+
+============================================================================================================
+二、每层文件头部 G04 注释（EasyEDA Pro 版本 + 时间戳）、Copper Areas 计数、格式声明
+============================================================================================================
+  图层                                 版本       EasyEDA Pro 时间戳(原始)        Copper   FS/MO                  G04 头行
+  Gerber_TopLayer.GTL OLD            ?        ?                          20       %FSLAX45Y45*% | %MOMM*% Layer: TopLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percent, Rotated
+  Gerber_TopLayer.GTL NEW            ?        ?                          20       %FSLAX45Y45*% | %MOMM*% Layer: TopLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percent, Rotated
+
+  Gerber_BottomLayer.GBL OLD         ?        ?                          2        %FSLAX45Y45*% | %MOMM*% Layer: BottomLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percent, Rota
+  Gerber_BottomLayer.GBL NEW         ?        ?                          2        %FSLAX45Y45*% | %MOMM*% Layer: BottomLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percent, Rota
+
+  Gerber_TopSilkscreenLayer.GTO OLD  ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: TopSilkscreenLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percen
+  Gerber_TopSilkscreenLayer.GTO NEW  ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: TopSilkscreenLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percen
+
+  Gerber_BottomSilkscreenLayer.GBO OLD ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: BottomSilkscreenLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 per
+  Gerber_BottomSilkscreenLayer.GBO NEW ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: BottomSilkscreenLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 per
+
+  Gerber_TopSolderMaskLayer.GTS OLD  ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: TopSolderMaskLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percen
+  Gerber_TopSolderMaskLayer.GTS NEW  ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: TopSolderMaskLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percen
+
+  Gerber_BottomSolderMaskLayer.GBS OLD ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: BottomSolderMaskLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 per
+  Gerber_BottomSolderMaskLayer.GBS NEW ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: BottomSolderMaskLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 per
+
+  Gerber_TopPasteMaskLayer.GTP OLD   ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: TopPasteMaskLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percent
+  Gerber_TopPasteMaskLayer.GTP NEW   ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: TopPasteMaskLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percent
+
+  Gerber_BoardOutlineLayer.GKO OLD   ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: BoardOutlineLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percent
+  Gerber_BoardOutlineLayer.GKO NEW   ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: BoardOutlineLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percent
+
+  Gerber_DocumentLayer.GDL OLD       ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: DocumentLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percent, Ro
+  Gerber_DocumentLayer.GDL NEW       ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: DocumentLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percent, Ro
+
+  Gerber_DrillDrawingLayer.GDD OLD   ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: DrillDrawingLayer*; EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*; Gerber Generator version 0.3*; Scale: 100 percent
+  Gerber_DrillDrawingLayer.GDD NEW   ?        ?                          0        %FSLAX45Y45*% | %MOMM*% Layer: DrillDrawingLayer*; EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*; Gerber Generator version 0.3*; Scale: 100 percent
+
+  ---- 各层「原始 EasyEDA 时间戳」明细（含版本行所在行号） ----
+  [OLD]
+     Gerber_TopLayer.GTL                line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_BottomLayer.GBL             line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_TopSilkscreenLayer.GTO      line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_BottomSilkscreenLayer.GBO   line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_TopSolderMaskLayer.GTS      line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_BottomSolderMaskLayer.GBS   line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_TopPasteMaskLayer.GTP       line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_BoardOutlineLayer.GKO       line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_DocumentLayer.GDL           line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+     Gerber_DrillDrawingLayer.GDD       line2    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+  [NEW]
+     Gerber_TopLayer.GTL                line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_BottomLayer.GBL             line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_TopSilkscreenLayer.GTO      line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_BottomSilkscreenLayer.GBO   line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_TopSolderMaskLayer.GTS      line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_BottomSolderMaskLayer.GBS   line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_TopPasteMaskLayer.GTP       line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_BoardOutlineLayer.GKO       line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_DocumentLayer.GDL           line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+     Gerber_DrillDrawingLayer.GDD       line2    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+
+============================================================================================================
+三、Copper Areas 计数（各铜层）与新增/删除
+============================================================================================================
+  图层                                      OLD      NEW        Δ
+  Gerber_TopLayer.GTL                      20       20        0
+  Gerber_BottomLayer.GBL                    2        2        0
+  Gerber_TopSilkscreenLayer.GTO             0        0        0
+  Gerber_BottomSilkscreenLayer.GBO          0        0        0
+  Gerber_TopSolderMaskLayer.GTS             0        0        0
+  Gerber_BottomSolderMaskLayer.GBS          0        0        0
+  Gerber_TopPasteMaskLayer.GTP              0        0        0
+  Gerber_BoardOutlineLayer.GKO              0        0        0
+  Gerber_DocumentLayer.GDL                  0        0        0
+  Gerber_DrillDrawingLayer.GDD              0        0        0
+
+============================================================================================================
+四、钻孔文件 (Excellon) 对比
+============================================================================================================
+
+  【Drill_PTH_Through.DRL】
+     单位/格式: OLD METRIC,LZ,0000.00000 %   NEW METRIC,LZ,0000.00000 %
+     总孔数: OLD 387   NEW 362   Δ-25
+     刀具表:
+       T号     直径(mm)       OLD孔数    NEW孔数    Δ        备注
+       T1     0.3          141      129      -12      
+       T2     0.3048       16       12       -4       
+       T3     0.305        61       45       -16      
+       T4     0.381        45       50       +5       
+       T5     0.9          40       40       +0       
+       T6     0.90002      12       12       +0       
+       T7     0.9144       16       16       +0       
+       T8     1.0          26       26       +0       
+       T9     1.02001      3        3        +0       
+       T10    1.10002      8        8        +0       
+       T11    1.2          8        8        +0       
+       T12    1.4          2        2        +0       
+       T13    1.50002      5        5        +0       
+       T14    3.2004       4        6        +2       
+     孔径汇总表:
+       孔径(mm)              OLD      NEW        Δ
+       0.3                 141      129      -12
+       0.3048               16       12       -4
+       0.305                61       45      -16
+       0.381                45       50       +5
+       0.9                  40       40       +0
+       0.90002              12       12       +0
+       0.9144               16       16       +0
+       1.0                  26       26       +0
+       1.02001               3        3       +0
+       1.10002               8        8       +0
+       1.2                   8        8       +0
+       1.4                   2        2       +0
+       1.50002               5        5       +0
+       3.2004                4        6       +2
+
+  【Drill_PTH_Through_Via.DRL】
+     单位/格式: OLD METRIC,LZ,0000.00000 %   NEW METRIC,LZ,0000.00000 %
+     总孔数: OLD 263   NEW 236   Δ-27
+     刀具表:
+       T号     直径(mm)       OLD孔数    NEW孔数    Δ        备注
+       T1     0.3          141      129      -12      
+       T2     0.3048       16       12       -4       
+       T3     0.305        61       45       -16      
+       T4     0.381        45       50       +5       
+     孔径汇总表:
+       孔径(mm)              OLD      NEW        Δ
+       0.3                 141      129      -12
+       0.3048               16       12       -4
+       0.305                61       45      -16
+       0.381                45       50       +5
+
+  【Drill_NPTH_Through.DRL】
+     单位/格式: OLD METRIC,LZ,0000.00000 %   NEW METRIC,LZ,0000.00000 %
+     总孔数: OLD 2   NEW 2   Δ+0
+     刀具表:
+       T号     直径(mm)       OLD孔数    NEW孔数    Δ        备注
+       T1     2.5          2        2        +0       
+     孔径汇总表:
+       孔径(mm)              OLD      NEW        Δ
+       2.5                   2        2       +0
+
+  ▶ 三个 DRL 合计:
+     OLD 总孔数 652    NEW 总孔数 600    Δ-52
+
+============================================================================================================
+五、GTL / GBL 光圈 (%ADD) 列表对比
+============================================================================================================
+
+  【Gerber_TopLayer.GTL】光圈数: OLD 51   NEW 51
+    D码     OLD 定义                             NEW 定义                             差异
+    D15    R,0.54X0.79009                     R,0.5499X0.79009                   ★不同
+    D16    R,0.8X0.9                          R,0.54X0.79009                     ★不同
+    D17    R,1.4125X1.35001                   R,0.8X0.9                          ★不同
+    D58    C,0.59944                          C,0.508                            ★不同
+    D59    C,0.508                            C,0.30226                          ★不同
+    D60    C,0.30226                          C,0.59944                          ★不同
+    完整 ADD 列表 OLD: D10=C,0.2032; D11=R,0.9X0.8; D12=O,0.58801X1.8; D13=R,0.80648X0.86401; D14=C,2.2; D15=R,0.54X0.79009; D16=R,0.8X0.9; D17=R,1.4125X1.35001; D18=R,1.41X1.35001; D19=R,1.35001X1.41; D20=R,0.8X1.0; D21=R,0.56566X0.54; D22=R,1.37701X1.13254; D23=R,2.0X2.0; D24=R,0.28001X0.68001; D25=R,0.6X1.0; D26=R,1.8X2.49999; D27=R,0.95999X0.88001; D28=R,2.0X2.0; D29=C,2.0; D30=R,1.5X1.0; D31=R,1.25001X0.7; D32=R,0.86401X0.80648; D33=O,0.60201X1.94099; D34=R,3.09801X2.41; D35=C,1.9; D36=C,1.524; D37=R,1.5X1.4; D38=C,1.5; D39=R,1.7X1.7; D40=C,1.7; D41=C,1.5748; D42=R,1.5748X1.5748; D43=R,0.85001X2.0; D44=R,1.7X1.7; D45=C,3.2004; D46=C,1.4; D47=R,3.49999X1.7; D48=R,1.2X1.0; D49=C,0.6; D50=C,0.61; D51=C,0.762; D52=C,0.6096; D53=C,0.254; D54=C,0.3; D55=C,0.889; D56=C,0.8; D57=C,0.635; D58=C,0.59944; D59=C,0.508; D60=C,0.30226
+    完整 ADD 列表 NEW: D10=C,0.2032; D11=R,0.9X0.8; D12=O,0.58801X1.8; D13=R,0.80648X0.86401; D14=C,2.2; D15=R,0.5499X0.79009; D16=R,0.54X0.79009; D17=R,0.8X0.9; D18=R,1.41X1.35001; D19=R,1.35001X1.41; D20=R,0.8X1.0; D21=R,0.56566X0.54; D22=R,1.37701X1.13254; D23=R,2.0X2.0; D24=R,0.28001X0.68001; D25=R,0.6X1.0; D26=R,1.8X2.49999; D27=R,0.95999X0.88001; D28=R,2.0X2.0; D29=C,2.0; D30=R,1.5X1.0; D31=R,1.25001X0.7; D32=R,0.86401X0.80648; D33=O,0.60201X1.94099; D34=R,3.09801X2.41; D35=C,1.9; D36=C,1.524; D37=R,1.5X1.4; D38=C,1.5; D39=R,1.7X1.7; D40=C,1.7; D41=C,1.5748; D42=R,1.5748X1.5748; D43=R,0.85001X2.0; D44=R,1.7X1.7; D45=C,3.2004; D46=C,1.4; D47=R,3.49999X1.7; D48=R,1.2X1.0; D49=C,0.6; D50=C,0.61; D51=C,0.762; D52=C,0.6096; D53=C,0.254; D54=C,0.3; D55=C,0.889; D56=C,0.8; D57=C,0.635; D58=C,0.508; D59=C,0.30226; D60=C,0.59944
+    D 码调用次数（含 D01/D02/D03 与光圈选择）:
+      D码     定义                                    OLD      NEW        Δ
+      D10    C,0.2032                                1        1       +0
+      D11    R,0.9X0.8                               3        2       -1  ★
+      D12    O,0.58801X1.8                           1        1       +0
+      D13    R,0.80648X0.86401                       3        3       +0
+      D14    C,2.2                                   2        2       +0
+      D15    R,0.54X0.79009                          1        0       -1  ★
+      D16    R,0.8X0.9                               3        1       -2  ★
+      D17    R,1.4125X1.35001                        0        4       +4  ★
+      D18    R,1.41X1.35001                          1        1       +0
+      D19    R,1.35001X1.41                          1        1       +0
+      D20    R,0.8X1.0                               1        1       +0
+      D21    R,0.56566X0.54                          1        1       +0
+      D22    R,1.37701X1.13254                       1        1       +0
+      D23    R,2.0X2.0                               1        1       +0
+      D24    R,0.28001X0.68001                       1        1       +0
+      D25    R,0.6X1.0                               1        1       +0
+      D26    R,1.8X2.49999                           1        1       +0
+      D27    R,0.95999X0.88001                       1        1       +0
+      D28    R,2.0X2.0                               1        1       +0
+      D29    C,2.0                                   1        1       +0
+      D30    R,1.5X1.0                               1        1       +0
+      D31    R,1.25001X0.7                           1        1       +0
+      D32    R,0.86401X0.80648                       2        2       +0
+      D33    O,0.60201X1.94099                       2        2       +0
+      D34    R,3.09801X2.41                          2        2       +0
+      D35    C,1.9                                   1        1       +0
+      D36    C,1.524                                 1        1       +0
+      D37    R,1.5X1.4                               4        4       +0
+      D38    C,1.5                                   4        4       +0
+      D39    R,1.7X1.7                               2        2       +0
+      D40    C,1.7                                   4        4       +0
+      D41    C,1.5748                                1        1       +0
+      D42    R,1.5748X1.5748                         1        1       +0
+      D43    R,0.85001X2.0                           1        1       +0
+      D44    R,1.7X1.7                               2        2       +0
+      D45    C,3.2004                                1        2       +1  ★
+      D46    C,1.4                                   1        1       +0
+      D47    R,3.49999X1.7                           1        1       +0
+      D48    R,1.2X1.0                               1        1       +0
+      D49    C,0.6                                  15       16       +1  ★
+      D50    C,0.61                                  4        5       +1  ★
+      D51    C,0.762                                 4        5       +1  ★
+      D52    C,0.6096                                3        2       -1  ★
+      D53    C,0.254                                21       21       +0
+      D54    C,0.3                                   8        9       +1  ★
+      D55    C,0.889                                 2        2       +0
+      D56    C,0.8                                   8        8       +0
+      D57    C,0.635                                 1        1       +0
+      D58    C,0.59944                               1        1       +0
+      D59    C,0.508                                 1        1       +0
+      D60    C,0.30226                               1        1       +0
+
+  【Gerber_BottomLayer.GBL】光圈数: OLD 23   NEW 23
+    D码     OLD 定义                             NEW 定义                             差异
+    D18    R,1.7010X1.7                       R,1.7X1.7                          ★不同
+    D19    R,1.7X1.7                          C,1.7082                           ★不同
+    完整 ADD 列表 OLD: D10=C,0.2032; D11=C,2.2; D12=R,2.0X2.0; D13=C,2.0; D14=C,1.9; D15=C,1.524; D16=R,1.5X1.4; D17=C,1.5; D18=R,1.7010X1.7; D19=R,1.7X1.7; D20=C,1.7; D21=C,1.5748; D22=R,1.5748X1.5748; D23=R,1.7X1.7; D24=C,3.2004; D25=C,1.4; D26=C,0.6; D27=C,0.61; D28=C,0.762; D29=C,0.6096; D30=C,0.254; D31=C,0.3; D32=C,0.8
+    完整 ADD 列表 NEW: D10=C,0.2032; D11=C,2.2; D12=R,2.0X2.0; D13=C,2.0; D14=C,1.9; D15=C,1.524; D16=R,1.5X1.4; D17=C,1.5; D18=R,1.7X1.7; D19=C,1.7082; D20=C,1.7; D21=C,1.5748; D22=R,1.5748X1.5748; D23=R,1.7X1.7; D24=C,3.2004; D25=C,1.4; D26=C,0.6; D27=C,0.61; D28=C,0.762; D29=C,0.6096; D30=C,0.254; D31=C,0.3; D32=C,0.8
+    D 码调用次数（含 D01/D02/D03 与光圈选择）:
+      D码     定义                                    OLD      NEW        Δ
+      D10    C,0.2032                                1        1       +0
+      D11    C,2.2                                   2        2       +0
+      D12    R,2.0X2.0                               1        1       +0
+      D13    C,2.0                                   1        1       +0
+      D14    C,1.9                                   1        1       +0
+      D15    C,1.524                                 1        1       +0
+      D16    R,1.5X1.4                               4        4       +0
+      D17    C,1.5                                   4        4       +0
+      D18    R,1.7010X1.7                            0        2       +2  ★
+      D19    R,1.7X1.7                               2        0       -2  ★
+      D20    C,1.7                                   3        3       +0
+      D21    C,1.5748                                1        1       +0
+      D22    R,1.5748X1.5748                         1        1       +0
+      D23    R,1.7X1.7                               2        2       +0
+      D24    C,3.2004                                1        2       +1  ★
+      D25    C,1.4                                   1        1       +0
+      D26    C,0.6                                  11       12       +1  ★
+      D27    C,0.61                                  4        5       +1  ★
+      D28    C,0.762                                 4        5       +1  ★
+      D29    C,0.6096                                3        2       -1  ★
+      D30    C,0.254                                11       12       +1  ★
+      D31    C,0.3                                   7        5       -2  ★
+      D32    C,0.8                                   5        4       -1  ★
+
+============================================================================================================
+六、板框 Gerber_BoardOutlineLayer.GKO
+============================================================================================================
+  文件字节数: OLD 1202   NEW 960
+  逐字节相同: ★否
+  SHA1: OLD 51f8e576feeda3f3c124eae680e9dbcbeed3bfb1
+        NEW 72c3aa2611565afb610fafd74b5d88ac64225dda
+  格式/单位: OLD %FSLAX45Y45*% %MOMM*%   NEW %FSLAX45Y45*% %MOMM*%
+  G04 头: OLD G04 Layer: BoardOutlineLayer* | G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36* | G04 Gerber Generator version 0.3* | G04 Scale: 100 percent, Rotated: No, Reflected: No* | G04 Dimensions in millimeters* | G04 Leading zeros omitted, absolute positions, 4 integers and 5 decimals* | G04 Generated by one-click* | G04 Object Configs: Pad,Via,Track,Text,Image,Dimension,BoardOutline,BoardCutout,CopperFilled,SolidRegion,FPCStiffener,Line,PlaneZone,ComponentProperty,ComponentSilkscreen,TearDrop* | G04 Layer Configs: 1,2,3,4,5,6,7,8,9,10,11,13,14,56* | G04 Copper Areas: 0* | G04 PolygonModel Start*
+          NEW G04 Layer: BoardOutlineLayer* | G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56* | G04 Gerber Generator version 0.3* | G04 Scale: 100 percent, Rotated: No, Reflected: No* | G04 Dimensions in millimeters* | G04 Leading zeros omitted, absolute positions, 4 integers and 5 decimals* | G04 Generated by one-click* | G04 Object Configs: Pad,Via,Track,Text,Image,Dimension,BoardOutline,BoardCutout,CopperFilled,SolidRegion,FPCStiffener,Line,PlaneZone,ComponentProperty,ComponentSilkscreen,TearDrop* | G04 Layer Configs: 1,2,3,4,5,6,7,8,9,10,11,13,14,56* | G04 Copper Areas: 0* | G04 PolygonModel Start*
+  坐标点数: OLD 17   NEW 7
+  对象统计: OLD {'D02': 11, 'D01': 6}   NEW {'D02': 1, 'D01': 6}
+  OLD 包围盒 (mm): X -63.3900 ~ 850.0000  (宽 913.3900)   Y -1.2700 ~ 578.7300  (高 580.0000)   面积 529766.2000 mm²
+  NEW 包围盒 (mm): X -65.0000 ~ 850.0000  (宽 915.0000)   Y 0.0000 ~ 580.0000  (高 580.0000)   面积 530700.0000 mm²
+  Δ包围盒 (NEW-OLD) mm: Xmin -1.6100  Ymin +1.2700  Xmax +0.0000  Ymax +1.2700   宽 +1.6100  高 +0.0000
+
+  OLD 原始坐标序列 (前 60): [(-37.1245, 330.3749), (0.0, 330.2478), (0.0, 330.2478), (0.0, 553.73), (0.0, 553.73), (25.0, 578.73), (825.0, 578.73), (825.0, 578.73), (850.0, 553.73), (850.0, 23.73), (850.0, 23.73), (825.0, -1.27), (-35.8679, -1.0551), (-35.8679, -1.0551), (-63.39, 31.5648), (-63.39, 305.3748), (-63.39, 306.6448)]
+  NEW 原始坐标序列 (前 60): [(-40.0, 330.0), (0.0, 330.0), (0.0, 555.0), (825.0, 580.0), (850.0, 25.0), (-40.0, 0.0), (-65.0, 305.0)]
+
+  ---- GKO 原始文本 ----
+  [OLD]
+    G04 Layer: BoardOutlineLayer*
+    G04 EasyEDA Pro v3.2.186, 2026-09-26 18:55:36*
+    G04 Gerber Generator version 0.3*
+    G04 Scale: 100 percent, Rotated: No, Reflected: No*
+    G04 Dimensions in millimeters*
+    G04 Leading zeros omitted, absolute positions, 4 integers and 5 decimals*
+    G04 Generated by one-click*
+    G04 Object Configs: Pad,Via,Track,Text,Image,Dimension,BoardOutline,BoardCutout,CopperFilled,SolidRegion,FPCStiffener,Line,PlaneZone,ComponentProperty,ComponentSilkscreen,TearDrop*
+    G04 Layer Configs: 1,2,3,4,5,6,7,8,9,10,11,13,14,56*
+    G04 Copper Areas: 0*
+    %FSLAX45Y45*%
+    %MOMM*%
+    %ADD10C,0.254*%
+    %ADD11C,0.3109*%
+    G75*
+    
+    
+    G04 PolygonModel Start*
+    G54D10*
+    G01X-371245Y3303749D02*
+    G01X0Y3302478D01*
+    G01X0Y3302478D02*
+    G01X0Y5537300D01*
+    G01X0Y5537300D02*
+    G02X250000Y5787300I250000J0D01*
+    G01X250000Y5787300D02*
+    G01X8250000Y5787300D01*
+    G01X8250000Y5787300D02*
+    G02X8500000Y5537300I0J-250000D01*
+    G01X8500000Y5537300D02*
+    G01X8500000Y237300D01*
+    G01X8500000Y237300D02*
+    G02X8250000Y-12700I-250000J0D01*
+    G01X8250000Y-12700D02*
+    G01X-358679Y-10551D01*
+    G01X-358679Y-10551D02*
+    G02X-633900Y290248I44736J317240D01*
+    G01X-633900Y315648D02*
+    G01X-633900Y3053748D01*
+    G01X-633900Y3066448D02*
+    G02X-358545Y3303749I261029J-24483D01*
+    
+    M02*
+    
+    
+  [NEW]
+    G04 Layer: BoardOutlineLayer*
+    G04 EasyEDA Pro v3.2.186, 2026-09-27 12:16:56*
+    G04 Gerber Generator version 0.3*
+    G04 Scale: 100 percent, Rotated: No, Reflected: No*
+    G04 Dimensions in millimeters*
+    G04 Leading zeros omitted, absolute positions, 4 integers and 5 decimals*
+    G04 Generated by one-click*
+    G04 Object Configs: Pad,Via,Track,Text,Image,Dimension,BoardOutline,BoardCutout,CopperFilled,SolidRegion,FPCStiffener,Line,PlaneZone,ComponentProperty,ComponentSilkscreen,TearDrop*
+    G04 Layer Configs: 1,2,3,4,5,6,7,8,9,10,11,13,14,56*
+    G04 Copper Areas: 0*
+    %FSLAX45Y45*%
+    %MOMM*%
+    %ADD10C,0.254*%
+    %ADD11C,0.8954*%
+    G75*
+    
+    
+    G04 PolygonModel Start*
+    G54D10*
+    G01X-400000Y3300000D02*
+    G01X0Y3300000D01*
+    G01X0Y5550000D01*
+    G02X250000Y5800000I250000J0D01*
+    G01X8250000Y5800000D01*
+    G02X8500000Y5550000I0J-250000D01*
+    G01X8500000Y250000D01*
+    G02X8250000Y0I-250000J0D01*
+    G01X-400000Y0D01*
+    G02X-650000Y250000I0J250000D01*
+    G01X-650000Y3050000D01*
+    G02X-400000Y3300000I250000J0D01*
+    
+    M02*
+    
+    

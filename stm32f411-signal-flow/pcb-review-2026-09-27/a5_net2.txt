@@ -1,0 +1,348 @@
+rasterizing ...
+closing healed top: 2787962 -> 2860892 px ; bottom: 2847569 -> 2917213 px
+bridging plated holes ...
+components: top=11 bottom=8
+
+================================================================================================
+1) SHORT CHECK
+================================================================================================
+   !! island ('T', 10) touches 72 nets: ['$2N24', '$2N25', '$2N27', '$2N28', '$2N30', '$2N33', '$2N49', '$2N51', '$2N7', '$3N135', '$3N138', '$3N171', '$3N232', '$3N235', '$3N238', 'ADC_KEY', 'BAT_ADC', 'BT_RX', 'BT_TX', 'BUZZER', 'ENC_L_A', 'ENC_L_B', 'ENC_R_A', 'ENC_R_B', 'ESP_RST', 'ESP_RX', 'ESP_TX', 'FREE_PC13', 'FREE_PC14', 'FREE_PC15', 'GND', 'I2C1_SCL', 'I2C1_SDA', 'NET_1', 'NET_10', 'NET_12', 'NET_13', 'NET_15', 'NET_16', 'NET_17', 'NET_18', 'NET_19', 'NET_4', 'NET_5', 'NET_6', 'NET_7', 'NET_8', 'NET_9', 'PA0', 'PA1', 'PA2', 'PA3', 'PA4', 'PA5', 'PA6', 'PA7', 'PA8', 'PB12', 'PB13', 'PB14', 'PB15', 'PB2', 'PB3', 'PWM_OUT_L1', 'PWM_OUT_L2', 'PWM_OUT_R1', 'PWM_OUT_R2', 'R', 'TFT_BLK', 'VCC_+3.3V', 'VCC_+5V', 'VIN_12V']
+        BUZZER1_1      net=VCC_+5V        (  12.065,  33.473) T
+        BUZZER1_2      net=$3N138         (  12.065,  42.473) T
+        C1_1           net=GND            (  59.309,  21.652) T
+        C1_2           net=VIN_12V        (  59.309,  23.052) T
+        C2_1           net=$2N25          (  69.661,  34.671) T
+        C2_2           net=$2N28          (  68.261,  34.671) T
+        C3_1           net=$2N33          (  67.432,  32.112) T
+        C3_2           net=GND            (  67.432,  33.202) T
+        C4_1           net=GND            (  70.426,  26.048) T
+        C4_2           net=VIN_12V        (  68.426,  26.048) T
+        C5_1           net=GND            (  69.661,  27.940) T
+        C5_2           net=VIN_12V        (  68.261,  27.940) T
+        C6_1           net=GND            (  74.854,  30.308) T
+        C6_2           net=VCC_+5V        (  74.854,  32.308) T
+        C7_1           net=GND            (  72.695,  30.308) T
+        C7_2           net=VCC_+5V        (  72.695,  32.308) T
+
+================================================================================================
+2) DEAD COPPER ISLANDS (no pad attached) -- 0 islands, 0.00 mm^2
+================================================================================================
+
+================================================================================================
+3) NET CONTINUITY: 76 nets, 0 split across >1 island
+================================================================================================
+
+================================================================================================
+4) NET -> PAD TABLE (key parts)
+================================================================================================
+
+  --- CN1_
+     CN1_1        GND            (   15.902 ,   50.927 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN1_1        GND            (   15.902 ,   50.927 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN1_2        PA4            (   13.402 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_2        PA4            (   13.402 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_3        PA5            (   10.902 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_3        PA5            (   10.902 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_4        PA6            (    8.402 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_4        PA6            (    8.402 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_5        PA7            (    5.902 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_5        PA7            (    5.902 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_6        VCC_+5V        (    3.402 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN1_6        VCC_+5V        (    3.402 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+
+  --- CN2_
+     CN2_1        VCC_+3.3V      (   40.667 ,   50.927 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN2_1        VCC_+3.3V      (   40.667 ,   50.927 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN2_2        GND            (   38.167 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_2        GND            (   38.167 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_3        I2C1_SCL       (   35.667 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_3        I2C1_SCL       (   35.667 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_4        I2C1_SDA       (   33.167 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_4        I2C1_SDA       (   33.167 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_5        NET_1          (   30.667 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_5        NET_1          (   30.667 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_6        PB3            (   28.167 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN2_6        PB3            (   28.167 ,   50.927 ) T pad=1.500x1.500 hole=1.00 DIP
+
+  --- CN3_
+     CN3_1        PWM_OUT_L1     (   27.913 ,    7.112 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN3_1        PWM_OUT_L1     (   27.913 ,    7.112 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN3_2        VCC_+3.3V      (   30.413 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_2        VCC_+3.3V      (   30.413 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_3        ENC_L_A        (   32.913 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_3        ENC_L_A        (   32.913 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_4        ENC_L_B        (   35.413 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_4        ENC_L_B        (   35.413 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_5        GND            (   37.913 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_5        GND            (   37.913 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_6        PWM_OUT_L2     (   40.413 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN3_6        PWM_OUT_L2     (   40.413 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+
+  --- CN4_
+     CN4_1        PWM_OUT_R1     (   47.217 ,    7.112 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN4_1        PWM_OUT_R1     (   47.217 ,    7.112 ) T pad=1.500x1.400 hole=1.00 DIP
+     CN4_2        VCC_+3.3V      (   49.717 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_2        VCC_+3.3V      (   49.717 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_3        ENC_R_A        (   52.217 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_3        ENC_R_A        (   52.217 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_4        ENC_R_B        (   54.717 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_4        ENC_R_B        (   54.717 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_5        GND            (   57.217 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_5        GND            (   57.217 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_6        PWM_OUT_R2     (   59.717 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+     CN4_6        PWM_OUT_R2     (   59.717 ,    7.112 ) T pad=1.500x1.500 hole=1.00 DIP
+
+  --- U6_
+     U6_1         GND            (   34.417 ,   20.628 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_2         PA2            (   33.147 ,   20.628 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_3         PA3            (   31.877 ,   20.628 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_4         VCC_+3.3V      (   30.607 ,   20.628 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_5         VIN_12V        (   30.607 ,   15.186 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_6         PWM_OUT_L1     (   31.877 ,   15.186 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_7         GND            (   33.147 ,   15.186 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_8         PWM_OUT_L2     (   34.417 ,   15.186 ) T pad=0.602x1.941 hole=0.00 SMD
+     U6_9         GND            (   32.512 ,   17.907 ) T pad=3.098x2.410 hole=0.00 SMD
+
+  --- U7_
+     U7_1         GND            (   53.467 ,   20.882 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_2         PA0            (   52.197 ,   20.882 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_3         PA1            (   50.927 ,   20.882 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_4         VCC_+3.3V      (   49.657 ,   20.882 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_5         VIN_12V        (   49.657 ,   15.440 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_6         PWM_OUT_R1     (   50.927 ,   15.440 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_7         GND            (   52.197 ,   15.440 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_8         PWM_OUT_R2     (   53.467 ,   15.440 ) T pad=0.602x1.941 hole=0.00 SMD
+     U7_9         GND            (   51.562 ,   18.161 ) T pad=3.098x2.410 hole=0.00 SMD
+
+  --- U5_
+     U5_1         PB12           (    2.794 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_1         PB12           (    2.794 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_2         PB13           (    5.334 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_2         PB13           (    5.334 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_3         PB14           (    7.874 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_3         PB14           (    7.874 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_4         PB15           (   10.414 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_4         PB15           (   10.414 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_5         PA8            (   12.954 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_5         PA8            (   12.954 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_6         BT_TX          (   15.494 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_6         BT_TX          (   15.494 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_7         BT_RX          (   18.034 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_7         BT_RX          (   18.034 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_8         ESP_TX         (   20.574 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_8         ESP_TX         (   20.574 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_9         ESP_RX         (   23.114 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_9         ESP_RX         (   23.114 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_10        ESP_RST        (   25.654 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_10        ESP_RST        (   25.654 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_11        PB3            (   28.194 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_11        PB3            (   28.194 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_12        ENC_L_A        (   30.734 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_12        ENC_L_A        (   30.734 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_13        ENC_L_B        (   33.274 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_13        ENC_L_B        (   33.274 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_14        ENC_R_A        (   35.814 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_14        ENC_R_A        (   35.814 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_15        ENC_R_B        (   38.354 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_15        ENC_R_B        (   38.354 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_16        I2C1_SCL       (   40.894 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_16        I2C1_SCL       (   40.894 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_17        I2C1_SDA       (   43.434 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_17        I2C1_SDA       (   43.434 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_18        NET_12         (   45.974 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_18        NET_12         (   45.974 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_19        GND            (   48.514 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_19        GND            (   48.514 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_20        VCC_+3.3V      (   51.054 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_20        VCC_+3.3V      (   51.054 ,   30.556 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_21        NET_13         (   51.054 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_21        NET_13         (   51.054 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_22        FREE_PC13      (   48.514 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_22        FREE_PC13      (   48.514 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_23        FREE_PC14      (   45.974 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_23        FREE_PC14      (   45.974 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_24        FREE_PC15      (   43.434 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_24        FREE_PC15      (   43.434 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_25        R              (   40.894 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_25        R              (   40.894 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_26        PA0            (   38.354 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_26        PA0            (   38.354 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_27        PA1            (   35.814 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_27        PA1            (   35.814 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_28        PA2            (   33.274 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_28        PA2            (   33.274 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_29        PA3            (   30.734 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_29        PA3            (   30.734 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_30        PA4            (   28.194 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_30        PA4            (   28.194 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_31        PA5            (   25.654 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_31        PA5            (   25.654 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_32        PA6            (   23.114 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_32        PA6            (   23.114 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_33        PA7            (   20.574 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_33        PA7            (   20.574 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_34        ADC_KEY        (   18.034 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_34        ADC_KEY        (   18.034 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_35        BAT_ADC        (   15.494 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_35        BAT_ADC        (   15.494 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_36        PB2            (   12.954 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_36        PB2            (   12.954 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_37        BUZZER         (   10.414 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_37        BUZZER         (   10.414 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_38        VCC_+3.3V      (    7.874 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_38        VCC_+3.3V      (    7.874 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_39        GND            (    5.334 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_39        GND            (    5.334 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_40        NET_14         (    2.794 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+     U5_40        NET_14         (    2.794 ,   45.771 ) T pad=1.700x1.700 hole=0.90 DIP
+
+  --- U8_
+     U8_1         VCC_+5V        (    8.636 ,   17.526 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_1         VCC_+5V        (    8.636 ,   17.526 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_2         GND            (    8.636 ,   20.066 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_2         GND            (    8.636 ,   20.066 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_3         BT_RX          (    8.636 ,   22.606 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_3         BT_RX          (    8.636 ,   22.606 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_4         BT_TX          (    8.636 ,   25.146 ) T pad=1.900x1.900 hole=1.10 DIP
+     U8_4         BT_TX          (    8.636 ,   25.146 ) T pad=1.900x1.900 hole=1.10 DIP
+
+  --- U9_
+     U9_1         NET_15         (   15.240 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_1         NET_15         (   15.240 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_2         ESP_RST        (   12.700 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_2         ESP_RST        (   12.700 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_3         ESP_TX         (   10.160 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_3         ESP_TX         (   10.160 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_4         ESP_RX         (    7.620 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_4         ESP_RX         (    7.620 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_5         GND            (    5.080 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_5         GND            (    5.080 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_6         VCC_+5V        (    2.540 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+     U9_6         VCC_+5V        (    2.540 ,   12.573 ) T pad=1.524x1.524 hole=0.91 DIP
+
+  --- U10_
+     U10_1        VCC_+3.3V      (   72.771 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_1        VCC_+3.3V      (   72.771 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_2        GND            (   70.231 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_2        GND            (   70.231 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_3        GND            (   67.691 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_3        GND            (   67.691 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_4        I2C1_SDA       (   65.151 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_4        I2C1_SDA       (   65.151 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_5        I2C1_SCL       (   62.611 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_5        I2C1_SCL       (   62.611 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_6        VCC_+3.3V      (   60.071 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_6        VCC_+3.3V      (   60.071 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_7        NET_16         (   57.531 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_7        NET_16         (   57.531 ,   56.642 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_8        NET_17         (   67.691 ,   44.196 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_8        NET_17         (   67.691 ,   44.196 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_9        NET_18         (   65.151 ,   44.196 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_9        NET_18         (   65.151 ,   44.196 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_10       NET_19         (   62.611 ,   44.196 ) T pad=1.524x1.524 hole=0.91 DIP
+     U10_10       NET_19         (   62.611 ,   44.196 ) T pad=1.524x1.524 hole=0.91 DIP
+
+  --- LCD1_
+     LCD1_1       GND            (   -4.458 ,   12.319 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_1       GND            (   -4.458 ,   12.319 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_2       VCC_+3.3V      (   -4.458 ,   14.859 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_2       VCC_+3.3V      (   -4.458 ,   14.859 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_3       PB13           (   -4.458 ,   17.399 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_3       PB13           (   -4.458 ,   17.399 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_4       PB15           (   -4.458 ,   19.939 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_4       PB15           (   -4.458 ,   19.939 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_5       PA8            (   -4.458 ,   22.479 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_5       PA8            (   -4.458 ,   22.479 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_6       PB14           (   -4.458 ,   25.019 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_6       PB14           (   -4.458 ,   25.019 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_7       PB12           (   -4.458 ,   27.559 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_7       PB12           (   -4.458 ,   27.559 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_8       TFT_BLK        (   -4.458 ,   30.099 ) T pad=2.000x2.000 hole=1.20 DIP
+     LCD1_8       TFT_BLK        (   -4.458 ,   30.099 ) T pad=2.000x2.000 hole=1.20 DIP
+
+  --- U1_
+     U1_1         GND            (   81.153 ,    9.184 ) T pad=2.200x2.200 hole=1.40 DIP
+     U1_1         GND            (   81.153 ,    9.184 ) T pad=2.200x2.200 hole=1.40 DIP
+     U1_2         $2N51          (   81.153 ,   14.184 ) T pad=2.200x2.200 hole=1.40 DIP
+     U1_2         $2N51          (   81.153 ,   14.184 ) T pad=2.200x2.200 hole=1.40 DIP
+
+  --- U2_
+     U2_1         $2N27          (   67.063 ,   29.477 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_2         $2N30          (   67.563 ,   29.477 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_3         VIN_12V        (   68.063 ,   29.477 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_4         GND            (   68.563 ,   29.477 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_5         $2N25          (   68.563 ,   30.758 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_6         $2N28          (   68.063 ,   30.758 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_7         $2N33          (   67.563 ,   30.758 ) T pad=0.280x0.680 hole=0.00 SMD
+     U2_8         $2N24          (   67.063 ,   30.758 ) T pad=0.280x0.680 hole=0.00 SMD
+
+  --- U3_
+     U3_1         VCC_+5V        (   72.583 ,   36.365 ) T pad=0.600x1.000 hole=0.00 SMD
+     U3_2         GND            (   73.533 ,   36.365 ) T pad=0.600x1.000 hole=0.00 SMD
+     U3_3         VCC_+5V        (   74.483 ,   36.365 ) T pad=0.600x1.000 hole=0.00 SMD
+     U3_4         NET_11         (   74.483 ,   38.565 ) T pad=0.600x1.000 hole=0.00 SMD
+     U3_5         VCC_+3.3V      (   72.583 ,   38.565 ) T pad=0.600x1.000 hole=0.00 SMD
+
+  --- U4_
+     U4_1         VIN_12V        (   61.849 ,   23.536 ) T pad=2.000x2.000 hole=0.00 SMD
+     U4_2         GND            (   61.849 ,   19.136 ) T pad=2.000x2.000 hole=0.00 SMD
+
+  --- Q1_
+     Q1_1         VIN_12V        (   70.358 ,   24.063 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_2         VIN_12V        (   69.088 ,   24.063 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_3         VIN_12V        (   67.818 ,   24.063 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_4         $2N7           (   66.548 ,   24.063 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_5         $2N49          (   66.548 ,   18.863 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_6         $2N49          (   67.818 ,   18.863 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_7         $2N49          (   69.088 ,   18.863 ) T pad=0.588x1.800 hole=0.00 SMD
+     Q1_8         $2N49          (   70.358 ,   18.863 ) T pad=0.588x1.800 hole=0.00 SMD
+
+  --- Q2_
+     Q2_1         $3N135         (   20.431 ,   33.594 ) T pad=1.250x0.700 hole=0.00 SMD
+     Q2_2         GND            (   20.431 ,   35.494 ) T pad=1.250x0.700 hole=0.00 SMD
+     Q2_3         $3N138         (   18.431 ,   34.544 ) T pad=1.250x0.700 hole=0.00 SMD
+
+  --- D1_
+     D1_1         $2N7           (   74.996 ,   20.821 ) T pad=1.000x0.800 hole=0.00 SMD
+     D1_2         NET_2          (   76.896 ,   20.821 ) T pad=1.000x0.800 hole=0.00 SMD
+     D1_3         VIN_12V        (   75.946 ,   23.121 ) T pad=1.000x0.800 hole=0.00 SMD
+
+  --- D2_
+     D2_1         $3N138         (    5.842 ,   39.964 ) T pad=0.880x0.960 hole=0.00 SMD
+     D2_2         VCC_+5V        (    5.842 ,   36.744 ) T pad=0.880x0.960 hole=0.00 SMD
+
+  --- SW1_
+     SW1_1        $2N49          (   65.150 ,   16.483 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_1        $2N49          (   65.150 ,   16.483 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_2        $2N51          (   69.850 ,   16.483 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_2        $2N51          (   69.850 ,   16.483 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_3        NET_10         (   74.550 ,   16.483 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_3        NET_10         (   74.550 ,   16.483 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_4        GND            (   72.390 ,    3.583 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_4        GND            (   72.390 ,    3.583 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_5        GND            (   67.310 ,    3.583 ) T pad=2.200x2.200 hole=1.50 DIP
+     SW1_5        GND            (   67.310 ,    3.583 ) T pad=2.200x2.200 hole=1.50 DIP
+
+  --- H1_
+     H1_1         VCC_+3.3V      (   -4.445 ,    6.477 ) T pad=1.700x1.700 hole=1.00 DIP
+     H1_1         VCC_+3.3V      (   -4.445 ,    6.477 ) T pad=1.700x1.700 hole=1.00 DIP
+     H1_2         TFT_BLK        (   -4.445 ,    9.017 ) T pad=1.700x1.700 hole=1.00 DIP
+     H1_2         TFT_BLK        (   -4.445 ,    9.017 ) T pad=1.700x1.700 hole=1.00 DIP
+
+  --- H2_
+     H2_1         VCC_+3.3V      (   53.721 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_1         VCC_+3.3V      (   53.721 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_2         GND            (   51.181 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_2         GND            (   51.181 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_3         I2C1_SCL       (   48.641 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_3         I2C1_SCL       (   48.641 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_4         I2C1_SDA       (   46.101 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+     H2_4         I2C1_SDA       (   46.101 ,   56.642 ) T pad=1.700x1.700 hole=1.10 DIP
+
+  --- H3_
+     H3_1         FREE_PC15      (   48.641 ,   52.705 ) T pad=1.575x1.575 hole=1.02 DIP
+     H3_1         FREE_PC15      (   48.641 ,   52.705 ) T pad=1.575x1.575 hole=1.02 DIP
+     H3_2         FREE_PC14      (   51.181 ,   52.705 ) T pad=1.575x1.575 hole=1.02 DIP
+     H3_2         FREE_PC14      (   51.181 ,   52.705 ) T pad=1.575x1.575 hole=1.02 DIP
+     H3_3         FREE_PC13      (   53.721 ,   52.705 ) T pad=1.575x1.575 hole=1.02 DIP
+     H3_3         FREE_PC13      (   53.721 ,   52.705 ) T pad=1.575x1.575 hole=1.02 DIP

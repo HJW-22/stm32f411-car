@@ -1,0 +1,119 @@
+grid 4651 x 3001 = 14.0 M cells @ 0.020 mm/px
+rasterizing @0.020 mm ...
+top 4411.79 mm^2, bottom 4513.78 mm^2
+raw components: top=119 bottom=127
+
+====================================================================================================
+A) SHORT CHECK
+====================================================================================================
+   !! island ('T', 112) touches 7 nets: ['GND', 'NET_4', 'NET_5', 'NET_6', 'NET_7', 'NET_8', 'NET_9']
+        C1_1           GND            (  59.309,  21.652) T
+        C3_2           GND            (  67.432,  33.202) T
+        C4_1           GND            (  70.426,  26.048) T
+        C5_1           GND            (  69.661,  27.940) T
+        C6_1           GND            (  74.854,  30.308) T
+        C7_1           GND            (  72.695,  30.308) T
+        C8_1           GND            (  20.512,  43.434) T
+        C9_1           GND            (  76.200,  38.592) T
+        C10_1          GND            (  70.739,  36.592) T
+        C11_1          GND            (  79.323,  37.223) T
+        C12_2          GND            (  80.837,  44.069) T
+        C13_1          GND            (  28.702,  16.067) T
+
+====================================================================================================
+B) DEAD COPPER ISLANDS (no pad): 0 islands, 0.00 mm^2 total
+====================================================================================================
+
+====================================================================================================
+C) NET CONTINUITY: 76 nets, 0 split across >1 island
+====================================================================================================
+
+====================================================================================================
+D) DANGLING / SINGLE-PIN NETS  (net with only ONE pin = electrically floating node)
+====================================================================================================
+   total nets=76 ; single-pin nets=3
+      NET_11         -> U3_4
+      NET_2          -> D1_2
+      NET_3          -> LED1_2
+
+   --- U5 (WeAct) pin -> net ---
+      U5.1   net=PB12          
+      U5.1   net=PB12          
+      U5.2   net=PB13          
+      U5.2   net=PB13          
+      U5.3   net=PB14          
+      U5.3   net=PB14          
+      U5.4   net=PB15          
+      U5.4   net=PB15          
+      U5.5   net=PA8           
+      U5.5   net=PA8           
+      U5.6   net=BT_TX         
+      U5.6   net=BT_TX         
+      U5.7   net=BT_RX         
+      U5.7   net=BT_RX         
+      U5.8   net=ESP_TX        
+      U5.8   net=ESP_TX        
+      U5.9   net=ESP_RX        
+      U5.9   net=ESP_RX        
+      U5.10  net=ESP_RST       
+      U5.10  net=ESP_RST       
+      U5.11  net=PB3           
+      U5.11  net=PB3           
+      U5.12  net=ENC_L_A       
+      U5.12  net=ENC_L_A       
+      U5.13  net=ENC_L_B       
+      U5.13  net=ENC_L_B       
+      U5.14  net=ENC_R_A       
+      U5.14  net=ENC_R_A       
+      U5.15  net=ENC_R_B       
+      U5.15  net=ENC_R_B       
+      U5.16  net=I2C1_SCL      
+      U5.16  net=I2C1_SCL      
+      U5.17  net=I2C1_SDA      
+      U5.17  net=I2C1_SDA      
+      U5.18  net=NET_12        
+      U5.18  net=NET_12        
+      U5.19  net=GND           
+      U5.19  net=GND           
+      U5.20  net=VCC_+3.3V     
+      U5.20  net=VCC_+3.3V     
+      U5.21  net=NET_13        
+      U5.21  net=NET_13        
+      U5.22  net=FREE_PC13     
+      U5.22  net=FREE_PC13     
+      U5.23  net=FREE_PC14     
+      U5.23  net=FREE_PC14     
+      U5.24  net=FREE_PC15     
+      U5.24  net=FREE_PC15     
+      U5.25  net=R             
+      U5.25  net=R             
+      U5.26  net=PA0           
+      U5.26  net=PA0           
+      U5.27  net=PA1           
+      U5.27  net=PA1           
+      U5.28  net=PA2           
+      U5.28  net=PA2           
+      U5.29  net=PA3           
+      U5.29  net=PA3           
+      U5.30  net=PA4           
+      U5.30  net=PA4           
+      U5.31  net=PA5           
+      U5.31  net=PA5           
+      U5.32  net=PA6           
+      U5.32  net=PA6           
+      U5.33  net=PA7           
+      U5.33  net=PA7           
+      U5.34  net=ADC_KEY       
+      U5.34  net=ADC_KEY       
+      U5.35  net=BAT_ADC       
+      U5.35  net=BAT_ADC       
+      U5.36  net=PB2           
+      U5.36  net=PB2           
+      U5.37  net=BUZZER        
+      U5.37  net=BUZZER        
+      U5.38  net=VCC_+3.3V     
+      U5.38  net=VCC_+3.3V     
+      U5.39  net=GND           
+      U5.39  net=GND           
+      U5.40  net=NET_14        
+      U5.40  net=NET_14        

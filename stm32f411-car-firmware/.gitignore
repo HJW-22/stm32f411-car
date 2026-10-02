@@ -1,0 +1,10 @@
+build/
+out/
+.eide/eide.json.bak
+*.o
+*.d
+*.elf
+*.hex
+*.bin
+*.map
+.vscode/.cortex-debug.*.json

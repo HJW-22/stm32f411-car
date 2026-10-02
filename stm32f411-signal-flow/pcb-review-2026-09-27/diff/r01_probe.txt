@@ -1,0 +1,59 @@
+====================================================================================================
+OLD —— PCB 区段记录样例
+====================================================================================================
+  [line 11670] {"type":"COMPONENT","ticket":1057413,"id":"e41bb96cb5077f37","firstTicket":5119}||{"partitionId":"","groupId":0,"layerId":1,"x":2335,"y":880,"angle":90,"attrs":{"Unique ID":"gge242","Reuse Block":"","Group ID":"","Channel ID":"$2I7"},"locked":false,"zIndex":-1}|
+  [line 11680] {"type":"COMPONENT","ticket":60857,"id":"2d9045b818acd664","firstTicket":5131}||{"partitionId":"","groupId":0,"layerId":1,"x":2695,"y":845,"angle":180,"attrs":{"Unique ID":"gge243","Reuse Block":"","Group ID":"","Channel ID":"$2I15"},"locked":false,"zIndex":-1}|
+  [line 11694] {"type":"COMPONENT","ticket":62441,"id":"3240599b7da68c26","firstTicket":5144}||{"partitionId":"","groupId":0,"layerId":1,"x":2985,"y":750,"angle":0,"attrs":{"Value":"100K","Unique ID":"gge241","Reuse Block":"","Group ID":"","Channel ID":"$2I6"},"locked":false,"zIndex":-1}|
+  [line 11703] {"type":"COMPONENT","ticket":1062279,"id":"908bf6c6af6b00db","firstTicket":5156}||{"partitionId":"","groupId":0,"layerId":1,"x":3195,"y":460,"angle":90,"attrs":{"Unique ID":"gge238","Reuse Block":"","Group ID":"","Channel ID":"$2I3"},"locked":false,"zIndex":-1}|
+
+  [line 11667] PAD_NET  {"type":"PAD_NET","ticket":41419,"id":"[\"PAD_NET\",\"937f1ef26dd9ca19\",\"2\",\"e14\"]","firstTicket":5114}|||
+  [line 11668] PAD_NET  {"type":"PAD_NET","ticket":41420,"id":"[\"PAD_NET\",\"937f1ef26dd9ca19\",\"1\",\"e15\"]","firstTicket":5115}|||
+  [line 11671] PAD_NET  {"type":"PAD_NET","ticket":1057414,"id":"[\"PAD_NET\",\"e41bb96cb5077f37\",\"2\",\"e14\"]","firstTicket":5120}||{"partitionId":"","padNet":"VIN_12V","padLen":null,"attrsMap":{}}|
+
+  [line 2544] VIA      {"type":"VIA","ticket":63,"id":"e36"}||{"groupId":0,"netName":"","ruleName":"","centerX":-19.68,"centerY":19.68,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":36}|
+  [line 2545] VIA      {"type":"VIA","ticket":64,"id":"e37"}||{"groupId":0,"netName":"","ruleName":"","centerX":19.69,"centerY":19.68,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":37}|
+  [line 2546] VIA      {"type":"VIA","ticket":65,"id":"e38"}||{"groupId":0,"netName":"","ruleName":"","centerX":-19.68,"centerY":-19.69,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":38}|
+  [line 2547] VIA      {"type":"VIA","ticket":66,"id":"e39"}||{"groupId":0,"netName":"","ruleName":"","centerX":19.69,"centerY":-19.69,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":39}|
+
+  [line 12532] POUR {"type":"POUR","ticket":62195,"id":"d042709ed65ad875"}||{"partitionId":"","groupId":0,"netName":"$2N51","layerId":1,"width":0.2,"name":"POUR1","order":0,"path":[[3240,630,"L",3270,600,3270,470,3250,450,2755,450,2665,540,2665,676.4292,2695,706.4292,2813.5708,706.4292,2825,695,2825,585,2845,565,3072.0647,565,3137.0647,630,3240,630]],"pourType":{"pourType":"SOLID","fineness":8},"keepIsland":false,"locked":false,"zIndex"
+  [line 12533] POURED {"type":"POURED","ticket":1062661,"id":"[\"POURED\",\"d042709ed65ad875\"]","firstTicket":62196}||{"pourFill":[{"strokeWidth":0,"fill":true,"path":[[266.9,67.47723457505073,"L",269.66568542494923,70.24292,270.02062748033626,70.24292,"ARC",100.87563414050237,273.97937251966374,70.24292,"L",275.02062748033626,70.24292,"ARC",100.87563414050237,278.97937251966374,70.24292,"L",281.19139457505077,70.24292,282.1,69.334314575
+  [line 12535] POUR {"type":"POUR","ticket":62418,"id":"6de55dc3bfd56458"}||{"partitionId":"","groupId":0,"netName":"$2N49","layerId":1,"width":0.2,"name":"POUR2","order":1,"path":[[2519.7675,596.064,"L",2505,610.8315,2505,785,2555,835,2810,835,2831.26,856.26,2906.4091,856.26,2920,842.6691,2920,790,2905,775,2840,775,2820,755,2820,725,2790,695,2635,695,2630,690,2630,625,2601.064,596.064,2519.7675,596.064]],"pourType":{"pourType":"SOLID",
+  [line 12536] POURED {"type":"POURED","ticket":1062662,"id":"[\"POURED\",\"6de55dc3bfd56458\"]","firstTicket":62420}||{"pourFill":[{"strokeWidth":0,"fill":true,"path":[[281.6,75.5,"L",281.6,72.66568542494927,280.98723457505076,72.05292,269.5,72.05292,"ARC",44.9999999999996,268.50297943852695,71.63994056147304,"L",266.76303887705393,69.9,263.5,69.9,"ARC",45.00000000000145,263.21715728752537,69.78284271247462,"L",262.71715728752537,69.2828
+
+  [line 93] NET      {"type":"NET","ticket":92,"id":"[\"NET\",\"\"]"}||{"netType":null,"specialColor":null,"retLine":true,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+
+====================================================================================================
+NEW —— PCB 区段记录样例
+====================================================================================================
+  [line 11830] {"type":"COMPONENT","ticket":1057413,"id":"e41bb96cb5077f37","firstTicket":5119}||{"partitionId":"","groupId":0,"layerId":1,"x":2335,"y":880,"angle":90,"attrs":{"Unique ID":"gge242","Reuse Block":"","Group ID":"","Channel ID":"$2I7"},"locked":false,"zIndex":-1}|
+  [line 11840] {"type":"COMPONENT","ticket":60857,"id":"2d9045b818acd664","firstTicket":5131}||{"partitionId":"","groupId":0,"layerId":1,"x":2695,"y":845,"angle":180,"attrs":{"Unique ID":"gge243","Reuse Block":"","Group ID":"","Channel ID":"$2I15"},"locked":false,"zIndex":-1}|
+  [line 11854] {"type":"COMPONENT","ticket":62441,"id":"3240599b7da68c26","firstTicket":5144}||{"partitionId":"","groupId":0,"layerId":1,"x":2985,"y":750,"angle":0,"attrs":{"Value":"100K","Unique ID":"gge241","Reuse Block":"","Group ID":"","Channel ID":"$2I6"},"locked":false,"zIndex":-1}|
+  [line 11863] {"type":"COMPONENT","ticket":1062279,"id":"908bf6c6af6b00db","firstTicket":5156}||{"partitionId":"","groupId":0,"layerId":1,"x":3195,"y":460,"angle":90,"attrs":{"Unique ID":"gge238","Reuse Block":"","Group ID":"","Channel ID":"$2I3"},"locked":false,"zIndex":-1}|
+
+  [line 11827] PAD_NET  {"type":"PAD_NET","ticket":41419,"id":"[\"PAD_NET\",\"937f1ef26dd9ca19\",\"2\",\"e14\"]","firstTicket":5114}|||
+  [line 11828] PAD_NET  {"type":"PAD_NET","ticket":41420,"id":"[\"PAD_NET\",\"937f1ef26dd9ca19\",\"1\",\"e15\"]","firstTicket":5115}|||
+  [line 11831] PAD_NET  {"type":"PAD_NET","ticket":1057414,"id":"[\"PAD_NET\",\"e41bb96cb5077f37\",\"2\",\"e14\"]","firstTicket":5120}||{"partitionId":"","padNet":"VIN_12V","padLen":null,"attrsMap":{}}|
+
+  [line 2660] VIA      {"type":"VIA","ticket":63,"id":"e36"}||{"groupId":0,"netName":"","ruleName":"","centerX":-19.68,"centerY":19.68,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":36}|
+  [line 2661] VIA      {"type":"VIA","ticket":64,"id":"e37"}||{"groupId":0,"netName":"","ruleName":"","centerX":19.69,"centerY":19.68,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":37}|
+  [line 2662] VIA      {"type":"VIA","ticket":65,"id":"e38"}||{"groupId":0,"netName":"","ruleName":"","centerX":-19.68,"centerY":-19.69,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":38}|
+  [line 2663] VIA      {"type":"VIA","ticket":66,"id":"e39"}||{"groupId":0,"netName":"","ruleName":"","centerX":19.69,"centerY":-19.69,"holeDiameter":12,"viaDiameter":24,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"zIndex":39}|
+
+  [line 12692] POUR {"type":"POUR","ticket":62195,"id":"d042709ed65ad875"}||{"partitionId":"","groupId":0,"netName":"$2N51","layerId":1,"width":0.2,"name":"POUR1","order":0,"path":[[3240,630,"L",3270,600,3270,470,3250,450,2755,450,2665,540,2665,676.4292,2695,706.4292,2813.5708,706.4292,2825,695,2825,585,2845,565,3072.0647,565,3137.0647,630,3240,630]],"pourType":{"pourType":"SOLID","fineness":8},"keepIsland":false,"locked":false,"zIndex"
+  [line 12693] POURED {"type":"POURED","ticket":1065905,"id":"[\"POURED\",\"d042709ed65ad875\"]","firstTicket":62196}||{"pourFill":[{"strokeWidth":0,"fill":true,"path":[[266.9,67.47723457505073,"L",269.66568542494923,70.24292,270.02062748033626,70.24292,"ARC",100.87563414050237,273.97937251966374,70.24292,"L",275.02062748033626,70.24292,"ARC",100.87563414050237,278.97937251966374,70.24292,"L",281.19139457505077,70.24292,282.1,69.334314575
+  [line 12695] POUR {"type":"POUR","ticket":62418,"id":"6de55dc3bfd56458"}||{"partitionId":"","groupId":0,"netName":"$2N49","layerId":1,"width":0.2,"name":"POUR2","order":1,"path":[[2519.7675,596.064,"L",2505,610.8315,2505,785,2555,835,2810,835,2831.26,856.26,2906.4091,856.26,2920,842.6691,2920,790,2905,775,2840,775,2820,755,2820,725,2790,695,2635,695,2630,690,2630,625,2601.064,596.064,2519.7675,596.064]],"pourType":{"pourType":"SOLID",
+  [line 12696] POURED {"type":"POURED","ticket":1065906,"id":"[\"POURED\",\"6de55dc3bfd56458\"]","firstTicket":62420}||{"pourFill":[{"strokeWidth":0,"fill":true,"path":[[281.6,75.5,"L",281.6,72.66568542494927,280.98723457505076,72.05292,269.5,72.05292,"ARC",44.9999999999996,268.50297943852695,71.63994056147304,"L",266.76303887705393,69.9,263.5,69.9,"ARC",45.00000000000145,263.21715728752537,69.78284271247462,"L",262.71715728752537,69.2828
+
+  [line 209] NET      {"type":"NET","ticket":92,"id":"[\"NET\",\"\"]"}||{"netType":null,"specialColor":null,"retLine":true,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+
+====================================================================================================
+PickAndPlace xlsx 表头与首行
+====================================================================================================
+OLD  sheet=PickAndPlace_PCB1_2026_09_26 rows=72 cols=15
+   表头: Designator | Device | Footprint | Mid X | Mid Y | Ref X | Ref Y | Pad X | Pad Y | Pins | Layer | Rotation | SMD | Comment | Name
+   行: C1 | CAP_0603 | C0603 | 59.309mm | 22.352mm | 59.309mm | 22.352mm | 59.309mm | 21.652mm | 2 | T | 90 | Yes | 100nF | 100nF
+   行: Q1 | AO4407A_C16072 | SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL | 68.453mm | 21.463mm | 68.453mm | 21.463mm | 70.358mm | 24.063mm | 8 | T | 180 | Yes | AO4407A | AO4407A
+NEW  sheet=PickAndPlace_PCB1_2026_09_27 rows=74 cols=15
+   表头: Designator | Device | Footprint | Mid X | Mid Y | Ref X | Ref Y | Pad X | Pad Y | Pins | Layer | Rotation | SMD | Comment | Name
+   行: C1 | CAP_0603 | C0603 | 59.309mm | 22.352mm | 59.309mm | 22.352mm | 59.309mm | 21.652mm | 2 | T | 90 | Yes | 100nF | 100nF
+   行: Q1 | AO4407A_C16072 | SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL | 68.453mm | 21.463mm | 68.453mm | 21.463mm | 70.358mm | 24.063mm | 8 | T | 180 | Yes | AO4407A | AO4407A

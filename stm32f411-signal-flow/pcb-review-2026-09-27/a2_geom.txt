@@ -1,0 +1,86 @@
+==========================================================================================
+A. DRILL TABLE  09-26  vs  09-27
+==========================================================================================
+
+Drill_NPTH_Through.DRL             OLD=2 holes   NEW=2 holes   delta=+0
+    dia  2.50000 mm ( 98.43 mil)   old=2     new=2      +0
+
+Drill_PTH_Through.DRL              OLD=387 holes   NEW=362 holes   delta=-25
+    dia  0.30000 mm ( 11.81 mil)   old=141   new=129    -12   <<< CHANGED
+    dia  0.30480 mm ( 12.00 mil)   old=16    new=12     -4   <<< CHANGED
+    dia  0.30500 mm ( 12.01 mil)   old=61    new=45     -16   <<< CHANGED
+    dia  0.38100 mm ( 15.00 mil)   old=45    new=50     +5   <<< CHANGED
+    dia  0.90000 mm ( 35.43 mil)   old=52    new=52     +0
+    dia  0.91440 mm ( 36.00 mil)   old=16    new=16     +0
+    dia  1.00000 mm ( 39.37 mil)   old=26    new=26     +0
+    dia  1.02000 mm ( 40.16 mil)   old=3     new=3      +0
+    dia  1.10000 mm ( 43.31 mil)   old=8     new=8      +0
+    dia  1.20000 mm ( 47.24 mil)   old=8     new=8      +0
+    dia  1.40000 mm ( 55.12 mil)   old=2     new=2      +0
+    dia  1.50000 mm ( 59.06 mil)   old=5     new=5      +0
+    dia  3.20040 mm (126.00 mil)   old=4     new=6      +2   <<< CHANGED
+
+Drill_PTH_Through_Via.DRL          OLD=263 holes   NEW=236 holes   delta=-27
+    dia  0.30000 mm ( 11.81 mil)   old=141   new=129    -12   <<< CHANGED
+    dia  0.30480 mm ( 12.00 mil)   old=16    new=12     -4   <<< CHANGED
+    dia  0.30500 mm ( 12.01 mil)   old=61    new=45     -16   <<< CHANGED
+    dia  0.38100 mm ( 15.00 mil)   old=45    new=50     +5   <<< CHANGED
+
+==========================================================================================
+B. ALL >=1.4mm PLATED HOLES (mounting / connectors) in 09-27
+==========================================================================================
+    T14  dia=3.2004  at (  22.0002 ,   3.4998 )
+    T14  dia=3.2004  at (  22.0002 ,  52.4998 )
+    T14  dia=3.2004  at (  58.4184 ,  45.1616 )
+    T14  dia=3.2004  at (  71.9180 ,  45.1616 )
+    T14  dia=3.2004  at (  80.0002 ,   3.4998 )
+    T14  dia=3.2004  at (  80.0002 ,  52.4998 )
+    T13  dia=1.5000  at (  65.1500 ,  16.4830 )
+    T13  dia=1.5000  at (  67.3100 ,   3.5830 )
+    T13  dia=1.5000  at (  69.8500 ,  16.4830 )
+    T13  dia=1.5000  at (  72.3900 ,   3.5830 )
+    T13  dia=1.5000  at (  74.5500 ,  16.4830 )
+    T12  dia=1.4000  at (  81.1530 ,   9.1840 )
+    T12  dia=1.4000  at (  81.1530 ,  14.1840 )
+
+==========================================================================================
+C. BOARD OUTLINE ENDPOINT BBOX
+==========================================================================================
+    OLD 09-26  endpoints x[-6.3390 .. 85.0000]  y[-0.1270 .. 57.8730]  =>  91.3390 x 58.0000 mm
+           outline aperture(s): {'D10': [0.254], 'D11': [0.3109]}
+    NEW 09-27  endpoints x[-6.5000 .. 85.0000]  y[0.0000 .. 58.0000]  =>  91.5000 x 58.0000 mm
+           outline aperture(s): {'D10': [0.254], 'D11': [0.8954]}
+
+==========================================================================================
+D. ANNULAR RING  (drill dia vs copper pad dia at same coord, both layers)
+==========================================================================================
+    drill      pad        count  min_ring   JLC 2L min ring 0.13mm
+    0.3000     0.6000     129    0.1500     OK
+    0.3048     0.6096     12     0.1524     OK
+    0.3050     0.6100     45     0.1525     OK
+    0.3810     0.7620     50     0.1905     OK
+
+==========================================================================================
+E. COMPONENT (>=0.9mm) HOLE ANNULAR RING
+==========================================================================================
+    drill 0.900    pad 1.400    count=12   min_ring=0.2500  OK
+    drill 0.900    pad 1.700    count=40   min_ring=0.4000  OK
+    drill 0.914    pad 1.524    count=16   min_ring=0.3048  OK
+    drill 1.000    pad 1.500    count=24   min_ring=0.2500  OK
+    drill 1.000    pad 1.700    count=2    min_ring=0.3500  OK
+    drill 1.020    pad 1.575    count=3    min_ring=0.2774  OK
+    drill 1.100    pad 1.700    count=4    min_ring=0.3000  OK
+    drill 1.100    pad 1.900    count=4    min_ring=0.4000  OK
+    drill 1.200    pad 2.000    count=8    min_ring=0.4000  OK
+    drill 1.400    pad 2.200    count=2    min_ring=0.4000  OK
+    drill 1.500    pad 2.200    count=5    min_ring=0.3500  OK
+    drill 3.200    pad 3.200    count=6    min_ring=0.0000  NEGATIVE
+    (0 holes with no copper flash at the drill coordinate)
+
+==========================================================================================
+F. COPPER POUR (G36 regions) + FLASH PAD COUNTS
+==========================================================================================
+    OLD 09-26 Gerber_TopLayer.GTL       regions(polygons)=20    regionVertices=5801    flashes=518    headerCopperAreas=20
+    OLD 09-26 Gerber_BottomLayer.GBL    regions(polygons)=2     regionVertices=4780    flashes=387    headerCopperAreas=2
+    NEW 09-27 Gerber_TopLayer.GTL       regions(polygons)=20    regionVertices=5944    flashes=493    headerCopperAreas=20
+    NEW 09-27 Gerber_BottomLayer.GBL    regions(polygons)=2     regionVertices=4937    flashes=362    headerCopperAreas=2

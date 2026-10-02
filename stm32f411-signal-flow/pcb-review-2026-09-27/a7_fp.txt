@@ -1,0 +1,10 @@
+title idx 623239
+doc span 584355 623351
+doc length 50375
+object types: Counter()
+
+===== PADS =====
+
+===== POLY / lines by layer =====
+
+===== other object dumps (first 40) =====

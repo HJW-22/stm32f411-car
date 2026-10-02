@@ -1,0 +1,95 @@
+COMPONENT records in PCB doc: 73
+
+U9 candidates: 1
+  line=12339
+  attrs={"Footprint": "cd86503182c53eec", "Designator": "U9", "Device": "ed6f0bac62a0838d"}
+  rec={"partitionId": "", "groupId": 0, "layerId": 1, "x": 380, "y": 60, "angle": -90, "attrs": {"Unique ID": "gge312", "Reuse Block": "", "Group ID": "", "Channel ID": "$4I42"}, "locked": false, "zIndex": -1}
+
+--- raw lines around U9 ---
+  L12333  {"type":"PAD_NET","ticket":1064389,"id":"[\"PAD_NET\",\"8abcc8defb582708\",\"10\",\"cdcd68b73e88cd8e\"]","firstTicket":27483}||{"partitionId":"","padNet":"","padLen":null,"attrsMap":{}}
+  L12334  {"type":"PAD_NET","ticket":1064390,"id":"[\"PAD_NET\",\"8abcc8defb582708\",\"8\",\"10c6eb8efa959209\"]","firstTicket":27484}||{"partitionId":"","padNet":"","padLen":null,"attrsMap":{}}
+  L12335  {"type":"PAD_NET","ticket":1064391,"id":"[\"PAD_NET\",\"8abcc8defb582708\",\"9\",\"4fdb2b18e14ed642\"]","firstTicket":27485}||{"partitionId":"","padNet":"","padLen":null,"attrsMap":{}}
+  L12336  {"type":"ATTR","ticket":1064392,"id":"8abcc8defb582708ec604c9d7cd4ff618","firstTicket":27486}||{"partitionId":"","groupID":0,"parentId":"8abcc8defb582708","layerId":3,"x":null,"y":null,"key":"Footprint","value":"01790781a99f04d6","keyVisible":false,"valueVisible":false,"fontFamily":"default","fontSi
+  L12337  {"type":"ATTR","ticket":1064393,"id":"8abcc8defb582708ee0","firstTicket":27487}||{"partitionId":"","groupID":0,"parentId":"8abcc8defb582708","layerId":3,"x":2945,"y":2215,"key":"Designator","value":"U10","keyVisible":false,"valueVisible":false,"fontFamily":"default","fontSize":45,"strokeWidth":6,"bo
+  L12338  {"type":"ATTR","ticket":1064394,"id":"8abcc8defb582708e0","firstTicket":27488}||{"partitionId":"","groupID":0,"parentId":"8abcc8defb582708","layerId":3,"x":null,"y":null,"key":"Device","value":"ab7192d9f401397d","keyVisible":false,"valueVisible":false,"fontFamily":"default","fontSize":45,"strokeWidt
+  L12339  {"type":"COMPONENT","ticket":1062331,"id":"555f43e3e88696d3","firstTicket":27489}||{"partitionId":"","groupId":0,"layerId":1,"x":380,"y":60,"angle":-90,"attrs":{"Unique ID":"gge312","Reuse Block":"","Group ID":"","Channel ID":"$4I42"},"locked":false,"zIndex":-1}
+  L12340  {"type":"PAD_NET","ticket":1062332,"id":"[\"PAD_NET\",\"555f43e3e88696d3\",\"1\",\"e6\"]","firstTicket":27490}||{"partitionId":"","padNet":"","padLen":null,"attrsMap":{}}
+  L12341  {"type":"PAD_NET","ticket":1062333,"id":"[\"PAD_NET\",\"555f43e3e88696d3\",\"2\",\"e7\"]","firstTicket":27491}||{"partitionId":"","padNet":"ESP_RST","padLen":null,"attrsMap":{}}
+  L12342  {"type":"PAD_NET","ticket":1062334,"id":"[\"PAD_NET\",\"555f43e3e88696d3\",\"3\",\"e10\"]","firstTicket":27492}||{"partitionId":"","padNet":"ESP_TX","padLen":null,"attrsMap":{}}
+  L12343  {"type":"PAD_NET","ticket":1062335,"id":"[\"PAD_NET\",\"555f43e3e88696d3\",\"4\",\"e11\"]","firstTicket":27493}||{"partitionId":"","padNet":"ESP_RX","padLen":null,"attrsMap":{}}
+  L12344  {"type":"PAD_NET","ticket":1062336,"id":"[\"PAD_NET\",\"555f43e3e88696d3\",\"5\",\"e12\"]","firstTicket":27494}||{"partitionId":"","padNet":"GND","padLen":null,"attrsMap":{}}
+
+===== ALL COMPONENTS (PCB doc) =====
+  C1     x=2335         y=880          angle=90       layer=1      mirror=None   fp=d1a577710b75613f
+  Q1     x=2695         y=845          angle=180      layer=1      mirror=None   fp=9230fc316e5330f4
+  R4     x=2985         y=750          angle=0        layer=1      mirror=None   fp=04b98f1eae0194af
+  U1     x=3195         y=460          angle=90       layer=1      mirror=None   fp=31fec1b9b62d5268
+  C3     x=2654.8098    y=1285.7227    angle=90       layer=1      mirror=None   fp=7d889e8ed6d982d3
+  C2     x=2715         y=1365         angle=180      layer=1      mirror=None   fp=d1a577710b75613f
+  C4     x=2733.3226    y=1025.5117    angle=180      layer=1      mirror=None   fp=65e81812c4aeec65
+  C5     x=2715         y=1100         angle=180      layer=1      mirror=None   fp=d1a577710b75613f
+  C6     x=2946.9905    y=1232.6068    angle=90       layer=1      mirror=None   fp=65e81812c4aeec65
+  C7     x=2861.9905    y=1232.6068    angle=90       layer=1      mirror=None   fp=65e81812c4aeec65
+  C9     x=3000         y=1480         angle=-90      layer=1      mirror=None   fp=65e81812c4aeec65
+  C10    x=2785         y=1480         angle=90       layer=1      mirror=None   fp=65e81812c4aeec65
+  D1     x=2990         y=865          angle=270      layer=1      mirror=None   fp=2389df131d223b0a
+  R1     x=2546.5628    y=1114.1105    angle=180      layer=1      mirror=None   fp=9a19168f289f5714
+  R2     x=2546.5628    y=1064.1105    angle=180      layer=1      mirror=None   fp=9a19168f289f5714
+  R3     x=2536.5628    y=1169.1105    angle=180      layer=1      mirror=None   fp=2d2d44dfedb38e17
+  R5     x=2554.8098    y=1255.7227    angle=0        layer=1      mirror=None   fp=2d2d44dfedb38e17
+  R6     x=2554.8098    y=1320.7227    angle=180      layer=1      mirror=None   fp=2d2d44dfedb38e17
+  R_JUMP1 x=2870         y=856.26       angle=90       layer=1      mirror=None   fp=68e79848e54ab72a
+  U4     x=2435         y=840          angle=-90      layer=1      mirror=None   fp=77cf6953e9d8f4fd
+  U2     x=2669.8098    y=1185.7227    angle=-90      layer=1      mirror=None   fp=5d207601db53e941
+  U3     x=2895         y=1475         angle=0        layer=1      mirror=None   fp=fc7d1605d7e7de3d
+  BUZZER1 x=475          y=1495         angle=270      layer=1      mirror=None   fp=199d8c77a7bb2cbc
+  C8     x=780          y=1710         angle=180      layer=1      mirror=None   fp=d1a577710b75613f
+  C11    x=3122.948     y=1493.031     angle=90       layer=1      mirror=None   fp=d1a577710b75613f
+  C15    x=565          y=980          angle=90       layer=1      mirror=None   fp=d1a577710b75613f
+  C16    x=1890         y=615          angle=-90      layer=1      mirror=None   fp=d1a577710b75613f
+  C13    x=1130         y=605          angle=-90      layer=1      mirror=None   fp=d1a577710b75613f
+  D2     x=230.008      y=1510         angle=270      layer=1      mirror=None   fp=c70faf63bbb161f3
+  LCD1   x=1030         y=835          angle=90       layer=1      mirror=None   fp=8176db65e9cc9304
+  LED1   x=665.625      y=807.525      angle=270      layer=1      mirror=None   fp=838785e62df36a16
+  Q2     x=765          y=1360         angle=0        layer=1      mirror=None   fp=70141251df0bd3a5
+  R7     x=1105         y=1660         angle=270      layer=1      mirror=None   fp=04b98f1eae0194af
+  R8     x=1037.67      y=1657.67      angle=90       layer=1      mirror=None   fp=04b98f1eae0194af
+  R9     x=3122.948     y=1623.031     angle=90       layer=1      mirror=None   fp=04b98f1eae0194af
+  R11    x=3132.948     y=763.031      angle=-90      layer=1      mirror=None   fp=04b98f1eae0194af
+  R12    x=3122.948     y=1023.031     angle=-90      layer=1      mirror=None   fp=04b98f1eae0194af
+  R13    x=3122.948     y=1273.031     angle=-90      layer=1      mirror=None   fp=04b98f1eae0194af
+  R14    x=760          y=975          angle=90       layer=1      mirror=None   fp=04b98f1eae0194af
+  U6     x=1280         y=705          angle=180      layer=1      mirror=None   fp=899a1f337906dbd5
+  U7     x=2030         y=715          angle=180      layer=1      mirror=None   fp=899a1f337906dbd5
+  U8     x=340          y=840          angle=90       layer=2      mirror=None   fp=5cdfd331d99ec1f0
+  U10    x=2565         y=2230         angle=-90      layer=1      mirror=None   fp=01790781a99f04d6
+  U9     x=380          y=60           angle=-90      layer=1      mirror=None   fp=cd86503182c53eec
+  C12    x=3155         y=1735         angle=0        layer=1      mirror=None   fp=d1a577710b75613f
+  CN3    x=1344.999     y=280          angle=0        layer=1      mirror=None   fp=283bc6900431517c
+  CN4    x=2104.999     y=280          angle=0        layer=1      mirror=None   fp=283bc6900431517c
+  CN1    x=380          y=2005         angle=180      layer=1      mirror=None   fp=283bc6900431517c
+  CN2    x=1355         y=2005         angle=180      layer=1      mirror=None   fp=283bc6900431517c
+  H2     x=1965         y=2230         angle=180      layer=1      mirror=None   fp=1088e5ec0760af93
+  H3     x=2015         y=2075         angle=0        layer=1      mirror=None   fp=7f5f8b0e7ce85981
+  H1     x=-175         y=305          angle=90       layer=1      mirror=None   fp=ea2b9a2ef05d7d7b
+  L1     x=2765         y=1285         angle=0        layer=1      mirror=None   fp=fd1c103e8a092ad3
+  R10    x=3056.7965    y=1693.2035    angle=-90      layer=1      mirror=None   fp=04b98f1eae0194af
+  R15    x=790          y=1530         angle=0        layer=1      mirror=None   fp=04b98f1eae0194af
+  R16    x=790          y=1465         angle=0        layer=1      mirror=None   fp=04b98f1eae0194af
+  R17    x=2430.68      y=2140.68      angle=180      layer=1      mirror=None   fp=04b98f1eae0194af
+  R18    x=2599.66      y=2099.66      angle=0        layer=1      mirror=None   fp=04b98f1eae0194af
+  U5     x=825          y=1455         angle=0        layer=1      mirror=None   fp=929b576b4090576b
+  SCREW1 x=866.1497     y=137.7857     angle=0        layer=1      mirror=None   fp=None
+  SCREW2 x=3149.6143    y=137.7857     angle=0        layer=1      mirror=None   fp=None
+  SCREW3 x=866.1497     y=2066.9195    angle=0        layer=1      mirror=None   fp=None
+  SCREW4 x=3149.6142    y=2066.9195    angle=0        layer=1      mirror=None   fp=None
+  SW1    x=2750         y=395          angle=0        layer=1      mirror=None   fp=0d29eb90641eb11f
+  SW2    x=3247.948     y=793.031      angle=90       layer=1      mirror=None   fp=9131a2877857e3a0
+  SW3    x=3247.948     y=1049.6977    angle=90       layer=1      mirror=None   fp=9131a2877857e3a0
+  SW4    x=3247.948     y=1306.3643    angle=90       layer=1      mirror=None   fp=9131a2877857e3a0
+  SW5    x=3247.948     y=1563.031     angle=90       layer=1      mirror=None   fp=9131a2877857e3a0
+  C17    x=955.7825     y=465          angle=180      layer=1      mirror=None   fp=079539c3983fe4c3
+  C14    x=1715         y=475          angle=180      layer=1      mirror=None   fp=079539c3983fe4c3
+  SW6    x=3160         y=1855         angle=0        layer=1      mirror=None   fp=e31e534c2c26540e
+  SCREW5 x=2831.4173    y=1778.0157    angle=0        layer=1      mirror=None   fp=21ab4c988f46d747
+  SCREW6 x=2299.937     y=1778.0157    angle=0        layer=1      mirror=None   fp=21ab4c988f46d747

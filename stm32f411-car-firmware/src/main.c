@@ -1,0 +1,441 @@
+/**
+ * @file    main.c
+ * @brief   STM32F411 校赛小车扩展板 —— 固件 v0.3
+ *
+ *  硬件 : WeAct MiniSTM32F4x1 (STM32F411CEU6 @100MHz) + 扩展板
+ *  工具 : VS Code + EIDE + arm-none-eabi-gcc + OpenOCD
+ *  引脚 : 全部集中在 board.h —— 与 硬件手册.md / 信号流图.md 对齐
+ *
+ *  v0.1 : 100 MHz 时钟 / USART1 printf / PC13 心跳 / 电池 ADC
+ *  v0.2 : WiFi TCP 调试通道（ATK-MW8266D 透传）+ 文本命令 L/R/X/T/?
+ *  v0.3 : 🔴 **PA0 的按键守卫整个删掉** —— 用户已把 WeAct 板上的 KEY 按键**物理拆除**
+ *         （2026-10-01）。PA0 从此就是干净的右电机 IN2，不再需要每 20 ms 去切引脚读键。
+ *         顺带修掉的问题：读键会临时切 PA0 成输入、清零 CCR1，电机开关噪声还会把它
+ *         误判成"按键被压住"从而永久锁死电机（现象：轮子不转只在响）。
+ *         `MOT_R_INVERT = 1`：实测右轮正 PWM 是后退，取反后才与左轮一致。
+ */
+#include "board.h"
+#include "bsp.h"
+#include "encoder.h"
+#include "esp8266.h"
+#include "hmi.h"
+#include "wifi_config.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+TIM_HandleTypeDef htim2;
+ADC_HandleTypeDef hadc1;
+
+/* ---------------------------------------------------------------- 运行时状态 */
+static float   g_duty_l = 0.0f;      /* 左轮命令 -1.0 ~ +1.0 */
+static float   g_duty_r = 0.0f;      /* 右轮命令 */
+static uint8_t g_telemetry = 1U;     /* 1 = 每秒打印一次状态 */
+
+/* 当前 PWM 的 ARR（可用 `F <kHz>` 命令运行时改）
+ * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1)
+ *   20 kHz → 4999（默认）  25 kHz → 3999  30 kHz → 3332
+ * ⚠️ A4950 的 I_BB 规格是按 f_PWM < 30 kHz 给的，别超过 30 kHz。*/
+static uint16_t s_pwm_arr = MOT_PWM_ARR;
+
+/* 某个轮子转的方向和命令相反时，把对应那行改成 1
+ * 🔴 注意 09-26 定稿起 CN3/CN4 的 1/6 脚与 OUT1/OUT2 对应翻转过（硬件手册 §8.3）
+ * 📌 2026-10-01 实测（两轮都挂 0.55）：左轮正 PWM = 前进 ✅；右轮正 PWM = 后退 ❌ */
+#define MOT_L_INVERT    0
+#define MOT_R_INVERT    1
+
+/* ---------------------------------------------------------------- TIM2 四路 PWM（20 kHz）*/
+static void motor_pwm_init(void)
+{
+  GPIO_InitTypeDef g = {0};
+  TIM_OC_InitTypeDef oc = {0};
+  TIM_MasterConfigTypeDef mc = {0};
+
+  __HAL_RCC_TIM2_CLK_ENABLE();
+
+  g.Pin = MOT_R_IN2_PIN | MOT_R_IN1_PIN | MOT_L_IN2_PIN | MOT_L_IN1_PIN;
+  g.Mode = GPIO_MODE_AF_PP;
+  g.Pull = GPIO_NOPULL;
+  g.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  g.Alternate = GPIO_AF1_TIM2;
+  HAL_GPIO_Init(MOT_GPIO_PORT, &g);
+
+  htim2.Instance = MOT_PWM_TIM;
+  htim2.Init.Prescaler = 0;
+  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim2.Init.Period = MOT_PWM_ARR;          /* 100 MHz / 5000 = 20 kHz */
+  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+  if (HAL_TIM_PWM_Init(&htim2) != HAL_OK) Error_Handler();
+
+  oc.OCMode = TIM_OCMODE_PWM1;
+  oc.Pulse = 0;
+  oc.OCPolarity = TIM_OCPOLARITY_HIGH;
+  oc.OCFastMode = TIM_OCFAST_DISABLE;
+  HAL_TIM_PWM_ConfigChannel(&htim2, &oc, TIM_CHANNEL_1);
+  HAL_TIM_PWM_ConfigChannel(&htim2, &oc, TIM_CHANNEL_2);
+  HAL_TIM_PWM_ConfigChannel(&htim2, &oc, TIM_CHANNEL_3);
+  HAL_TIM_PWM_ConfigChannel(&htim2, &oc, TIM_CHANNEL_4);
+
+  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
+  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
+  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_3);
+  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_4);
+
+  mc.MasterOutputTrigger = TIM_TRGO_RESET;
+  mc.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  HAL_TIMEx_MasterConfigSynchronization(&htim2, &mc);
+}
+
+/**
+ * @brief 设置一个轮子的占空比（互补驱动 / locked-antiphase）
+ * @param ch_fwd 正转通道（IN2）
+ * @param ch_rev 反转通道（IN1）
+ * @param duty   [-1.0, +1.0]，正 = 前进；|duty| < 0.02 时两路都 0（滑行）
+ *
+ * 🔴 2026-10-01 实测：原来用"单极性 PWM（一路 PWM、另一路 0）"时，
+ *    A4950 的关断相是**刹车**而不是续流，低占空比扭矩被吃光 ——
+ *    编码器实测 0.30/0.55 都是 **0 counts/s**（完全不转），直到 0.75 才起转。
+ *    改成两路互补后，任何占空比下电流都是连续的，低速就能平稳驱动。
+ */
+void motor_set(uint32_t ch_fwd, uint32_t ch_rev, float duty)
+{
+  uint16_t a, b;
+
+  if (duty >  1.0f) duty =  1.0f;
+  if (duty < -1.0f) duty = -1.0f;
+
+  if ((duty < 0.02f) && (duty > -0.02f)) {   /* 停：两路全 0 -> 高阻滑行 */
+    __HAL_TIM_SET_COMPARE(&htim2, ch_fwd, 0);
+    __HAL_TIM_SET_COMPARE(&htim2, ch_rev, 0);
+    return;
+  }
+
+  /* duty=+1 -> fwd 100% / rev 0%；duty=0 -> 各 50%；duty=-1 -> fwd 0% / rev 100% */
+  a = (uint16_t)((duty + 1.0f) * 0.5f * (float)(s_pwm_arr + 1U));
+  b = (uint16_t)((1.0f - duty) * 0.5f * (float)(s_pwm_arr + 1U));
+  if (a > (s_pwm_arr + 1U)) a = s_pwm_arr + 1U;
+  if (b > (s_pwm_arr + 1U)) b = s_pwm_arr + 1U;
+
+  __HAL_TIM_SET_COMPARE(&htim2, ch_fwd, a);
+  __HAL_TIM_SET_COMPARE(&htim2, ch_rev, b);
+}
+
+void motor_stop(void)   /* 滑行 */
+{
+  motor_set(MOT_L_FWD_CH, MOT_L_REV_CH, 0.0f);
+  motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, 0.0f);
+}
+
+static void motor_apply(void)
+{
+  motor_set(MOT_L_FWD_CH, MOT_L_REV_CH, g_duty_l * (MOT_L_INVERT ? -1.0f : 1.0f));
+  motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, g_duty_r * (MOT_R_INVERT ? -1.0f : 1.0f));
+}
+
+/* ---------------------------------------------------------------- ADC1: PB0 按键梯田 + PB1 电池 */
+static void adc_init(void)
+{
+  GPIO_InitTypeDef g = {0};
+  __HAL_RCC_ADC1_CLK_ENABLE();
+
+  g.Pin = KEY_ADC_PIN | BAT_ADC_PIN;
+  g.Mode = GPIO_MODE_ANALOG;
+  g.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(ADC_GPIO_PORT, &g);
+
+  hadc1.Instance = ADC1;
+  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;   /* 100/4 = 25 MHz, 上限 36 MHz */
+  hadc1.Init.Resolution = ADC_RESOLUTION_12B;
+  hadc1.Init.ScanConvMode = DISABLE;
+  hadc1.Init.ContinuousConvMode = DISABLE;
+  hadc1.Init.DiscontinuousConvMode = DISABLE;
+  hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+  hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+  hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+  hadc1.Init.NbrOfConversion = 1;
+  hadc1.Init.DMAContinuousRequests = DISABLE;
+  hadc1.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
+  if (HAL_ADC_Init(&hadc1) != HAL_OK) Error_Handler();
+}
+
+static uint16_t adc_read(uint32_t channel)
+{
+  ADC_ChannelConfTypeDef ch = {0};
+  ch.Channel = channel;
+  ch.Rank = 1;
+  ch.SamplingTime = ADC_SAMPLETIME_84CYCLES;
+  ch.Offset = 0;
+  if (HAL_ADC_ConfigChannel(&hadc1, &ch) != HAL_OK) return 0;
+
+  HAL_ADC_Start(&hadc1);
+  HAL_ADC_PollForConversion(&hadc1, 10);
+  uint16_t v = (uint16_t)HAL_ADC_GetValue(&hadc1);
+  HAL_ADC_Stop(&hadc1);
+  return v;
+}
+
+static float battery_volts(void)
+{
+  return (float)adc_read(ADC_CHANNEL_9) * BAT_MV_PER_COUNT / 1000.0f;   /* PB1 = ADC1_IN9 */
+}
+
+/* ---------------------------------------------------------------- TCP 命令处理
+ * 协议：一行一条，大小写不限，行尾 \r\n
+ *   L 0.3   左轮占空比（最大 ±CMD_DUTY_MAX）
+ *   R -0.3  右轮占空比
+ *   X       急停（两轮占空比清零）
+ *   M L/R/0 诊断：该轮 IN2 输出 100% 静态（万用表才好量）
+ *   T       遥测开关
+ *   ?       帮助
+ */
+static float clampf(float v, float lo, float hi)
+{
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+
+static void cmd_help(void)
+{
+  printf("---- 命令 ----\r\n");
+  printf("  L <v>   左轮占空比 (%+.1f ~ %+.1f)\r\n", -CMD_DUTY_MAX, CMD_DUTY_MAX);
+  printf("  R <v>   右轮占空比\r\n");
+  printf("  X       急停（清零）\r\n");
+  printf("  M L/R/0 诊断：该轮 IN2 输出 100%% 静态（万用表才好量）\r\n");
+  printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
+  printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
+  printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
+  printf("  F <kHz> 改电机 PWM 频率（1~30，默认 20）\r\n");
+  printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
+  printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
+  printf("  T       遥测开关\r\n");
+  printf("  ?       本帮助\r\n");
+  printf("--------------\r\n");
+}
+
+static void cmd_handle(char *s)
+{
+  float v;
+  char  c;
+
+  while ((*s == ' ') || (*s == '\t')) s++;
+  if (*s == '\0') return;
+
+  c = *s;
+  if ((c >= 'a') && (c <= 'z')) c = (char)(c - 'a' + 'A');
+
+  switch (c) {
+    case 'M':                       /* 诊断：静态 100%，万用表才好量（轮子必须架空！）*/
+    {
+      const char *p = s + 1;
+      while ((*p == ' ') || (*p == '\t')) p++;
+      if ((*p == 'L') || (*p == 'l')) {
+        g_duty_l = 1.0f; g_duty_r = 0.0f; motor_apply();
+        printf("OK  诊断: 左轮 IN2 = 100%% 静态\r\n");
+      } else if ((*p == 'R') || (*p == 'r')) {
+        g_duty_r = 1.0f; g_duty_l = 0.0f; motor_apply();
+        printf("OK  诊断: 右轮 IN2 = 100%% 静态\r\n");
+      } else {
+        g_duty_l = 0.0f; g_duty_r = 0.0f; motor_stop();
+        printf("OK  诊断结束（已停）\r\n");
+      }
+      break;
+    }
+
+    case 'L':
+      v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
+      g_duty_l = v;
+      motor_apply();
+      printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
+      break;
+
+    case 'R':
+      v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
+      g_duty_r = v;
+      motor_apply();
+      printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
+      break;
+
+    case 'X':
+      g_duty_l = 0.0f;
+      g_duty_r = 0.0f;
+      motor_stop();
+      printf("OK  急停 L=0.00 R=0.00\r\n");
+      break;
+
+    case 'K':                       /* 读一次按键 */
+    {
+      uint16_t raw = hmi_key_raw();
+      uint8_t  k   = hmi_key_from_adc(raw);
+      printf("OK  按键 raw=%u (%.3f V) -> KEY=%u %s\r\n",
+             (unsigned)raw, (double)raw * 3.3 / 4096.0, (unsigned)k,
+             k ? "<- 按下" : "(无)");
+      break;
+    }
+
+    case 'C':                       /* C <r> <g> <b>  设置 WS2812B */
+    {
+      int r = 0, g = 0, b = 0;
+      if (sscanf(s + 1, "%d %d %d", &r, &g, &b) == 3) {
+        if (r < 0) r = 0;
+        if (r > 255) r = 255;
+        if (g < 0) g = 0;
+        if (g > 255) g = 255;
+        if (b < 0) b = 0;
+        if (b > 255) b = 255;
+        hmi_led_set((uint8_t)r, (uint8_t)g, (uint8_t)b);
+        printf("OK  LED R=%d G=%d B=%d\r\n", r, g, b);
+      } else {
+        printf("ERR 用法: C <r> <g> <b>   例: C 255 0 0\r\n");
+      }
+      break;
+    }
+
+    case 'S':                       /* TFT 简单测试 */
+      printf("OK  TFT 测试中（红/绿/蓝/白/黑 + 彩条）…\r\n");
+      hmi_tft_test();
+      printf("OK  TFT 测试完成\r\n");
+      break;
+
+    case 'F':                       /* F <kHz>  运行时改 PWM 频率（1~30 kHz）*/
+    {
+      float f = (float)atof(s + 1);
+      uint32_t arr;
+      if (f < 1.0f)  f = 1.0f;
+      if (f > 30.0f) f = 30.0f;
+      arr = (uint32_t)(100000000.0f / (f * 1000.0f));
+      if (arr > 0U) arr -= 1U;
+      if (arr < 100U)    arr = 100U;
+      if (arr > 0xFFFEU) arr = 0xFFFEU;
+      s_pwm_arr = (uint16_t)arr;
+      __HAL_TIM_SET_AUTORELOAD(&htim2, s_pwm_arr);
+      motor_apply();                /* 按新的 ARR 重写占空比 */
+      printf("OK  PWM = %lu Hz (ARR=%u)\r\n",
+             (unsigned long)(100000000UL / (unsigned long)(s_pwm_arr + 1U)), (unsigned)s_pwm_arr);
+      break;
+    }
+
+    case 'B':                       /* B <ms>  蜂鸣器响一下 */
+    {
+      int ms = atoi(s + 1);
+      if (ms <= 0)    ms = 100;
+      if (ms > 10000) ms = 10000;
+      HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_SET);   /* 有源蜂鸣器：高 = 响 */
+      bsp_delay_ms((uint32_t)ms);
+      HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
+      printf("OK  蜂鸣器 %d ms\r\n", ms);
+      break;
+    }
+
+    case 'W':                       /* W 0/1  诊断 WS2812B 数据线的静态电平 */
+    {
+      int v = atoi(s + 1);
+      if (v == 1) {
+        hmi_led_dbg(1);
+        printf("OK  WS 数据线 = 释放（开漏；若已焊 5V 上拉应量到 ~5V，否则悬空 ~0V）\r\n");
+      } else if (v == 0) {
+        hmi_led_dbg(0);
+        printf("OK  WS 数据线 = 拉低（应量到 ~0V）\r\n");
+      } else {
+        printf("ERR 用法: W 0 = 拉低 / W 1 = 释放\r\n");
+      }
+      break;
+    }
+
+    case 'T':
+      g_telemetry = (uint8_t)(g_telemetry ? 0U : 1U);
+      printf("OK  遥测 %s\r\n", g_telemetry ? "开" : "关");
+      break;
+
+    case '?':
+    case 'H':
+      cmd_help();
+      break;
+
+    default:
+      printf("ERR 不认识的命令: %s\r\n", s);
+      break;
+  }
+}
+
+/* ---------------------------------------------------------------- main */
+int main(void)
+{
+  HAL_Init();
+  bsp_init();                 /* 时钟 100 MHz + GPIO + USART1 */
+  motor_pwm_init();           /* 先把 TIM2 起起来，但占空比全 0 */
+  enc_init();                 /* TIM3/TIM4 编码器接口（S2）*/
+  adc_init();
+  hmi_led_init();             /* WS2812B（PB2 bit-bang）*/
+  hmi_led_set(0, 0, 32);      /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
+  hmi_tft_init();             /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
+  hmi_tft_bars();             /* 🔴 开机必须画一屏！只 init 不画 = 显存是随机值 → 花屏 */
+
+  printf("\r\n\r\n");
+  printf("========================================\r\n");
+  printf(" STM32F411 校赛小车扩展板 · 固件 v0.3\r\n");
+  printf("========================================\r\n");
+  printf(" SYSCLK : %lu Hz (HSE 25MHz, PLLM=25 N=200 P=2)\r\n", (unsigned long)HAL_RCC_GetHCLKFreq());
+  printf(" HCLK   : %lu Hz\r\n", (unsigned long)HAL_RCC_GetHCLKFreq());
+  printf(" PCLK1  : %lu Hz\r\n", (unsigned long)HAL_RCC_GetPCLK1Freq());
+  printf(" PCLK2  : %lu Hz\r\n", (unsigned long)HAL_RCC_GetPCLK2Freq());
+  printf(" UART1  : %lu bps  (PA9/PA10 = 蓝牙 JDY-31 + 调试)\r\n", (unsigned long)BT_BAUD);
+  printf(" WiFi   : USART6 115200 -> %s:%s\r\n", WIFI_SRV_IP, WIFI_SRV_PORT);
+  printf(" 注意   : WeAct 板载 KEY 已物理拆除，PA0 只作右电机 IN2\r\n");
+  printf("----------------------------------------\r\n");
+  printf("\r\n>>> 系统就绪。电机占空比 0（滑行）。\r\n");
+
+  /* WiFi 调试通道：只初始化，真正的连接在 esp_task() 里做（失败不影响行车）*/
+  esp_hw_init(WIFI_UART_BAUD);
+
+  uint32_t t_print  = 0;
+  uint32_t t_key    = 0;
+  uint8_t  last_key = 0;
+  char     line[64];
+
+  while (1)
+  {
+    bsp_heartbeat();
+
+    /* --- WiFi：维护连接 / 自动重连 --- */
+    esp_task();
+
+    /* --- 收 TCP 命令 --- */
+    while (esp_get_line(line, (int)sizeof(line))) {
+      cmd_handle(line);
+    }
+
+    /* --- 按键事件：50 ms 轮询，键值一变就打一行（1 Hz 遥测会漏掉快按）--- */
+    if (bsp_millis() - t_key >= 50U) {
+      uint16_t raw;
+      uint8_t  k;
+      t_key = bsp_millis();
+      raw = hmi_key_raw();
+      k   = hmi_key_from_adc(raw);
+      if (k != last_key) {
+        printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k,
+               (unsigned)raw, (double)raw * 3.3 / 4096.0);
+        last_key = k;
+      }
+    }
+
+    /* 每 1 s 打一次状态（含编码器增量 = 过去 1 秒的 counts，÷14.56 就是 rpm）*/
+    if (g_telemetry && (bsp_millis() - t_print >= 1000U)) {
+      t_print = bsp_millis();
+      int32_t dl = enc_left_delta();
+      int32_t dr = enc_right_delta();
+      printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s\r\n",
+             (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r,
+             (long)dl, (long)dr, (unsigned)hmi_key_poll(), esp_online() ? "ON" : "OFF");
+    }
+
+    /* TODO v0.4：编码器 TIM3/TIM4、循迹 ADC、I2C 传感器、TFT、WS2812B、PID、堵转保护 */
+  }
+}
+
+/* ---------------------------------------------------------------- 错误处理 */
+void Error_Handler(void)
+{
+  __disable_irq();
+  while (1) { LED_TOGGLE(); for (volatile uint32_t i = 0; i < 400000; i++) { } }
+}

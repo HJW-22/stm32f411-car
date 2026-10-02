@@ -1,0 +1,22 @@
+====================================================================================================
+[OLD] epru=Altium_stm32f411校赛小车扩展板_2026-09-24.epru  DOCHEAD=205
+====================================================================================================
+[OLD] PCB doc uuid=52caa9452ee66dee  记录数=2112
+[OLD] PCB 内记录类型: {'LINE': 479, 'PAD_NET': 389, 'VIA': 255, 'ELE_PLACEHOLDER': 240, 'ATTR': 212, 'RULE_SELECTOR': 119, 'LAYER': 90, 'NET': 88, 'COMPONENT': 71, 'PRIMITIVE': 45, 'RULE': 29, 'POURED': 24, 'STRING': 20, 'POUR': 18, 'POLY': 11, 'LAYER_PHYS': 9, 'DIMENSION': 4, 'SILK_OPTS': 2, 'CANVAS': 1, 'META': 1, 'ACTIVE_LAYER': 1, 'PREFERENCE': 1, 'BOARD': 1, 'RULE_TEMPLATE': 1, 'GROUP': 1}
+[OLD] COMPONENT=71  PAD_NET=389  VIA=255  POUR=18  POURED=24  NET=88  FOOTPRINT文档=58
+[OLD] 有 Designator 的 COMPONENT 71 个；重复位号: 无
+[OLD] 无位号的 COMPONENT 0 个: []
+[OLD] 位号总数=71 列表=BUZZER1, C1, C10, C11, C12, C13, C14, C15, C16, C17, C2, C3, C4, C5, C6, C7, C8, C9, CN1, CN2, CN3, CN4, D1, D2, H1, H2, H3, L1, LCD1, LED1, Q1, Q2, R1, R10, R11, R12, R13, R14, R15, R16, R17, R18, R2, R3, R4, R5, R6, R7, R8, R9, R_JUMP1, SCREW1, SCREW2, SCREW3, SCREW4, SW1, SW2, SW3, SW4, SW5, SW6, U1, U10, U2, U3, U4, U5, U6, U7, U8, U9
+[OLD] PnP 位号 71 个
+====================================================================================================
+[NEW] epru=Altium_stm32f411校赛小车扩展板_2026-09-24.epru  DOCHEAD=206
+====================================================================================================
+[NEW] PCB doc uuid=52caa9452ee66dee  记录数=2142
+[NEW] PCB 内记录类型: {'LINE': 482, 'PAD_NET': 401, 'ELE_PLACEHOLDER': 259, 'VIA': 228, 'ATTR': 218, 'RULE_SELECTOR': 126, 'LAYER': 90, 'NET': 88, 'COMPONENT': 73, 'PRIMITIVE': 45, 'RULE': 29, 'STRING': 28, 'POURED': 25, 'POUR': 18, 'DIMENSION': 13, 'LAYER_PHYS': 9, 'SILK_OPTS': 2, 'CANVAS': 1, 'META': 1, 'ACTIVE_LAYER': 1, 'PREFERENCE': 1, 'BOARD': 1, 'RULE_TEMPLATE': 1, 'GROUP': 1, 'POLY': 1}
+[NEW] COMPONENT=73  PAD_NET=401  VIA=228  POUR=18  POURED=25  NET=88  FOOTPRINT文档=59
+[NEW] 有 Designator 的 COMPONENT 73 个；重复位号: 无
+[NEW] 无位号的 COMPONENT 0 个: []
+[NEW] 位号总数=73 列表=BUZZER1, C1, C10, C11, C12, C13, C14, C15, C16, C17, C2, C3, C4, C5, C6, C7, C8, C9, CN1, CN2, CN3, CN4, D1, D2, H1, H2, H3, L1, LCD1, LED1, Q1, Q2, R1, R10, R11, R12, R13, R14, R15, R16, R17, R18, R2, R3, R4, R5, R6, R7, R8, R9, R_JUMP1, SCREW1, SCREW2, SCREW3, SCREW4, SCREW5, SCREW6, SW1, SW2, SW3, SW4, SW5, SW6, U1, U10, U2, U3, U4, U5, U6, U7, U8, U9
+[NEW] PnP 位号 73 个
+[写出] old.json  335842 bytes
+[写出] new.json  338203 bytes

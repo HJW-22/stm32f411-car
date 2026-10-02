@@ -1,0 +1,86 @@
+
+--- DOCHEAD  (pattern "type":"DOCHEAD") ---
+  line 0 len=224
+    {"type":"DOCHEAD","ticket":1042348}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"0f39bb7e5f7e3d0c","updateTime":1790391216802,"version":"1683508763","editVersion":"3.2.186","user":{"uuid":"0f39bb7e5f7e3d0c"}}|
+  line 158 len=324
+    {"type":"DOCHEAD","ticket":1042082}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"929b576b4090576b","updateTime":1790391045860,"version":"1790391045860","editVersion":"3.2.186","user":{"uuid":"df6b1e2b035a4423af84e2194e27514e","nickname":"star2223","username":"star2223","avatar":"/image/avatar-default.png"}}|
+  line 354 len=324
+    {"type":"DOCHEAD","ticket":1039911}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"8176db65e9cc9304","updateTime":1790389697025,"version":"1790389697025","editVersion":"3.2.186","user":{"uuid":"df6b1e2b035a4423af84e2194e27514e","nickname":"star2223","username":"star2223","avatar":"/image/avatar-default.png"}}|
+  line 531 len=341
+    {"type":"DOCHEAD","ticket":1039912}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"52caa9452ee66dee_f46149819316f3f0","updateTime":1790389697037,"version":"1790389697037","editVersion":"3.2.186","user":{"uuid":"df6b1e2b035a4423af84e2194e27514e","nickname":"star2223","username":"star2223","avatar":"/image/avatar-default.png"}}|
+  line 885 len=222
+    {"type":"DOCHEAD","ticket":70400}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"e31e534c2c26540e","updateTime":1790345421448,"version":"1776323832","editVersion":"3.2.186","user":{"uuid":"e31e534c2c26540e"}}|
+  line 934 len=222
+    {"type":"DOCHEAD","ticket":67306}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"079539c3983fe4c3","updateTime":1790343308878,"version":"1766729457","editVersion":"3.2.186","user":{"uuid":"079539c3983fe4c3"}}|
+
+--- META  (pattern "type":"META") ---
+  line 157 len=167
+    {"type":"META","ticket":1042347,"id":"META"}||{"title":"M2螺丝","description":"","tags":[],"source":"81d4187e7e1248208e912ad117ed464d|0819f05c4eef4c71ace90d822a990e87"}|
+  line 342 len=186
+    {"type":"META","ticket":42043,"id":"META"}||{"title":"STM32F4x1CxU6 WeActStudio","description":"","tags":[],"source":"9d06b569aacf439f88c571d86faea72d|df6b1e2b035a4423af84e2194e27514e"}|
+  line 530 len=194
+    {"type":"META","ticket":22107,"id":"META"}||{"title":"TFT 2.4\" ST7789 240*320","description":"","tags":["模组","显示"],"source":"39e775a12b944b799a2a7314a9033828|a39d77078ec842a8ba27c8171d952ee8"}|
+  line 714 len=180
+    {"type":"META","ticket":1039629,"id":"META"}||{"title":"TFT 2.4\" ST7789 240*320","description":"","tags":["模组","显示"],"source":"8176db65e9cc9304|e8e7f64cb4ca40f689896498a53dfdde"}|
+
+--- COMPONENT  (pattern "type":"COMPONENT") ---
+  line 7351 len=159
+    {"type":"COMPONENT","ticket":10184,"id":"270da9d8032ceecb"}||{"partId":"pid8a0e77bacb214e","x":0,"y":0,"rotation":0,"isMirror":false,"attrs":{},"zIndex":null}|
+  line 7352 len=177
+    {"type":"COMPONENT","ticket":42945,"id":"c28eeb92d2f7f6e5","firstTicket":10253}||{"partId":"STM32F411.1","x":200,"y":-670,"rotation":0,"isMirror":false,"attrs":{},"zIndex":940}|
+  line 7594 len=184
+    {"type":"COMPONENT","ticket":42844,"id":"b9b95a4501182bfa","firstTicket":12958}||{"partId":"pid8a0e77bacb214e","x":105,"y":-580,"rotation":90,"isMirror":false,"attrs":{},"zIndex":601}|
+  line 7602 len=185
+    {"type":"COMPONENT","ticket":19173,"id":"6c0ec9c5c3861813","firstTicket":12984}||{"partId":"pid8a0e77bacb214e","x":325,"y":-750,"rotation":270,"isMirror":false,"attrs":{},"zIndex":603}|
+
+--- docType 出现处  (pattern "docType") ---
+  line 0 len=224
+    {"type":"DOCHEAD","ticket":1042348}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"0f39bb7e5f7e3d0c","updateTime":1790391216802,"version":"1683508763","editVersion":"3.2.186","user":{"uuid":"0f39bb7e5f7e3d0c"}}|
+  line 158 len=324
+    {"type":"DOCHEAD","ticket":1042082}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"929b576b4090576b","updateTime":1790391045860,"version":"1790391045860","editVersion":"3.2.186","user":{"uuid":"df6b1e2b035a4423af84e2194e27514e","nickname":"star2223","username":"star2223","avatar":"/image/avatar-default.png"}}|
+  line 354 len=324
+    {"type":"DOCHEAD","ticket":1039911}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"8176db65e9cc9304","updateTime":1790389697025,"version":"1790389697025","editVersion":"3.2.186","user":{"uuid":"df6b1e2b035a4423af84e2194e27514e","nickname":"star2223","username":"star2223","avatar":"/image/avatar-default.png"}}|
+  line 531 len=341
+    {"type":"DOCHEAD","ticket":1039912}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"52caa9452ee66dee_f46149819316f3f0","updateTime":1790389697037,"version":"1790389697037","editVersion":"3.2.186","user":{"uuid":"df6b1e2b035a4423af84e2194e27514e","nickname":"star2223","username":"star2223","avatar":"/image/avatar-default.png"}}|
+  line 885 len=222
+    {"type":"DOCHEAD","ticket":70400}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"e31e534c2c26540e","updateTime":1790345421448,"version":"1776323832","editVersion":"3.2.186","user":{"uuid":"e31e534c2c26540e"}}|
+  line 934 len=222
+    {"type":"DOCHEAD","ticket":67306}||{"docType":"FOOTPRINT","client":"9ba1b95b10b691c3","uuid":"079539c3983fe4c3","updateTime":1790343308878,"version":"1766729457","editVersion":"3.2.186","user":{"uuid":"079539c3983fe4c3"}}|
+
+--- PART  (pattern "type":"PART") ---
+  line 4737 len=83
+    {"type":"PART","ticket":1039985,"id":"0715f1a96b2c1f2e"}||{"title":"Schematic1.1"}|
+  line 4744 len=94
+    {"type":"PART","ticket":119,"id":"液晶2.4寸-TFT-ST7789.1"}||{"title":"TFT_2.4\"_ST7789_240*320"}|
+  line 4785 len=103
+    {"type":"PART","ticket":2,"id":"TS-1101-C-W.1"}||{"BBOX":[-10.5,3.5,10.5,5.5],"title":"TS-1101-C-W.1"}|
+
+--- ACTIVE_LAYER  (pattern "type":"ACTIVE_LAYER") ---
+  line 91 len=71
+    {"type":"ACTIVE_LAYER","ticket":91,"id":"ACTIVE_LAYER"}||{"layerId":4}|
+  line 340 len=94
+    {"type":"ACTIVE_LAYER","ticket":1040282,"id":"ACTIVE_LAYER","firstTicket":313}||{"layerId":1}|
+  line 446 len=71
+    {"type":"ACTIVE_LAYER","ticket":92,"id":"ACTIVE_LAYER"}||{"layerId":3}|
+
+--- 含 "PCB" 字样的前 20 行（截断 300 字）---
+  line 7172: {"type":"META","ticket":1042348,"id":"META"}||{"title":"M2螺丝","tags":[],"source":"8145f70367094e36a31db46ff7f1e74d|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"SCREW?","Name":"","Supplier Footprint":"插件","Symbol":"8ddd3e64b90
+  line 7174: {"type":"META","ticket":1039965,"id":"META","firstTicket":22108}||{"title":"TFT 2.4\" ST7789 240*320","tags":["模组","显示"],"source":"ada1d2dfde094726950afbb673df8e8f|a39d77078ec842a8ba27c8171d952ee8","images":[""],"attributes":{"Name":"","Designator":"LCD?","Add into BOM":"yes","Convert to PCB":"yes",
+  line 7176: {"type":"META","ticket":42054,"id":"META"}||{"title":"STM32F411","tags":[],"source":"3e3c8a7055604eb88833e4f3aaed13ad|5fd790d3e95740ac91feba8473be51e8","images":[""],"attributes":{"Name":"","Designator":"U?","Add into BOM":"yes","Convert to PCB":"yes","Description":"","Symbol":"24226f55e5126f9d","Fo
+  line 7178: {"type":"META","ticket":41988,"id":"META"}||{"title":"STM32F411","tags":[],"source":"3a835ba113a44e72b874c64ce6f988d1|20bb3984c7e24726accc9d78b8060382","images":[""],"attributes":{"Name":"","Designator":"U?","Add into BOM":"yes","Convert to PCB":"yes","Description":"","Symbol":"ddab84beb6556546","Fo
+  line 7180: {"type":"META","ticket":41041,"id":"META"}||{"title":"RYRVE25V220UF8*10","tags":["电容","贴片型铝电解电容"],"source":"5e3e1592322c421aaea7c50435f6f80e|0819f05c4eef4c71ace90d822a990e87","images":[],"attributes":{"LCSC Part Name":"220uF ±20% 25V","Supplier Part":"C48970853","Manufacturer":"HONOR(荣誉)","Manufactu
+  line 7182: {"type":"META","ticket":14288,"id":"META"}||{"title":"AO3400A_C20917","tags":["三极管/MOS管/晶体管","场效应管(MOSFET)"],"source":"2b6cc05daeb34c16b9e00706a375fc9f|0819f05c4eef4c71ace90d822a990e87","images":["https://alimg.szlcsc.com/upload/public/product/middle/20221228/B2A9B82BA2CC6EA0E599C36D8250DBA5.jpg"],"
+  line 7184: {"type":"META","ticket":40262,"id":"META"}||{"title":"HX-XH2.54-6PWZ","tags":["连接器","线对板针座"],"source":"336e1a9f80ae42d6bdaacde71434c0ad|0819f05c4eef4c71ace90d822a990e87","images":["https://alimg.szlcsc.com/upload/public/product/middle/20250514/29FB471258AEBE08EF597115AD1D57C3.jpg"],"attributes":{"LC
+  line 7186: {"type":"META","ticket":40062,"id":"META"}||{"title":"FXLB252012-2R2-M","tags":["电感/线圈/变压器","一体成型电感"],"source":"4418b213aa06473fbc1cfd5ba3a6780c|0819f05c4eef4c71ace90d822a990e87","images":["https://alimg.szlcsc.com/upload/public/product/middle/20230106/F083C7765ED54964F37ECEC74E13E189.jpg"],"attribu
+  line 7188: {"type":"META","ticket":30305,"id":"META"}||{"title":"HDR-F_2.54_1x6P","tags":["连接器","排母"],"source":"0ffff4cae9cf4612b8df05e9f087ca50|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"H?","Supplier Part":"C40877","Supplier Footpri
+  line 7190: {"type":"META","ticket":29542,"id":"META"}||{"title":"HDR-F_2.54_1x2P","tags":["连接器","排母"],"source":"55aabbf4fe26443b93459882c69e7c12|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"H?","Supplier Part":"C49661","Supplier Footpri
+  line 7192: {"type":"META","ticket":29625,"id":"META"}||{"title":"HDR-F_2.54_1x4P","tags":["连接器","排母"],"source":"18597ac557f74c9e9a5a41efc24f7b91|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"H？","Supplier Part":"C2718488","Supplier Footp
+  line 7194: {"type":"META","ticket":29121,"id":"META"}||{"title":"HDR-F_2.54_1x3P","tags":["连接器","排母"],"source":"c55dbb6641124074ac2c58c28d46e391|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"H?","Supplier Part":"C541850","Supplier Footpr
+  line 7196: {"type":"META","ticket":27613,"id":"META"}||{"title":"HDR-F_2.54_1x5P","tags":["连接器","排母"],"source":"65d7e7f793d84c5c8970a21fb3f06871|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"H?","Supplier Part":"C50950","Supplier Footpri
+  line 7202: {"type":"META","ticket":26902,"id":"META"}||{"title":"BMI270","tags":[],"source":"3dbf340087f64fb39cc3746fa259e7da|516f61cfde09423995261d9e917622e7","images":[],"attributes":{"Symbol":"53dff02b6fa14501","Name":"","Footprint":"01790781a99f04d6","Designator":"U?","Add into BOM":"yes","Convert to PCB":
+  line 7206: {"type":"META","ticket":8105,"id":"META"}||{"title":"CAP_0402","tags":[],"source":"10506e995ed4446881f16e91c0e7c1e0|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"C?","Supplier Footprint":"0402","Symbol":"35d2ce1a400001d8","Foo
+  line 7208: {"type":"META","ticket":8106,"id":"META"}||{"title":"Res_0603","tags":["电阻","贴片电阻"],"source":"f61af53b8d604d888b6dd9daa1a301b0|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"R?","Supplier Footprint":"0603","Symbol":"2af34728d2e
+  line 7210: {"type":"META","ticket":8107,"id":"META"}||{"title":"CAP_0805","tags":[],"source":"4e5e3da8856d4725ae885d3846066ee6|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"C?","Supplier Footprint":"0805","Symbol":"35d2ce1a400001d8","Foo
+  line 7212: {"type":"META","ticket":8108,"id":"META"}||{"title":"Res_0402","tags":["电阻","贴片电阻"],"source":"91a2612de3e3479bbbf64adbcfa73f93|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"R?","Supplier Footprint":"0402","Symbol":"2af34728d2e
+  line 7214: {"type":"META","ticket":8109,"id":"META"}||{"title":"FXL0420-2R2-M","tags":["电感/线圈/变压器","功率电感"],"source":"235fe1411dd644e688b4fc00afdc5c09|0819f05c4eef4c71ace90d822a990e87","images":["https://alimg.szlcsc.com/upload/public/product/middle/20240307/078F663B47C49A5BBAF4072D47394FF6.jpg"],"attributes":{
+  line 7220: {"type":"META","ticket":8112,"id":"META"}||{"title":"CAP_0603","tags":[],"source":"4e48d71315ce4d4c9f2ca294a3b1380b|0819f05c4eef4c71ace90d822a990e87","images":[""],"attributes":{"Convert to PCB":"yes","Add into BOM":"yes","Designator":"C?","Supplier Footprint":"0603","Symbol":"35d2ce1a400001d8","Foo

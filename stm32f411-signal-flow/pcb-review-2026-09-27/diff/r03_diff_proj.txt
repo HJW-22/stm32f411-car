@@ -1,0 +1,219 @@
+============================================================================================================
+零、坐标约定判定（.epru COMPONENT.x/y 单位 mil；PnP 单位 mm）
+============================================================================================================
+  位号          epruX*mil    epruY*mil |     PnP MidX     PnP MidY |     PnP RefX     PnP RefY | 谁对得上
+  --------------------------------------------------------------------------------------------------------
+  C12            77.151       43.242 |       80.137       44.069 |       80.137       44.069 | 都不对 MidΔ=2.986 RefΔ=2.986
+  H3             51.181       53.086 |       51.181       52.705 |       51.181       52.705 | 都不对 MidΔ=0.381 RefΔ=0.381
+  LCD1           26.162       21.209 |       -4.458       21.209 |       26.162       21.209 | Ref
+  R10            75.230       43.261 |       77.643       43.007 |       77.643       43.007 | 都不对 MidΔ=2.413 RefΔ=2.413
+  R17            61.739       54.754 |       61.739       54.373 |       61.739       54.373 | 都不对 MidΔ=0.381 RefΔ=0.381
+  R18            66.031       52.061 |       66.031       53.331 |       66.031       53.331 | 都不对 MidΔ=1.270 RefΔ=1.270
+  SW6            80.010       47.117 |       80.264       47.117 |       80.264       47.117 | 都不对 MidΔ=0.254 RefΔ=0.254
+  U10            65.151       56.642 |       65.151       50.419 |       65.151       56.642 | Ref
+  U5             20.955       36.957 |       26.924       38.164 |       20.955       36.957 | Ref
+  U9              9.652        1.524 |         8.89       12.573 |        9.652        1.524 | Ref
+  --> epru 与 PnP Mid 吻合 61 个，与 PnP Ref 吻合 65 个（共 71 个位号）
+  注：EasyEDA Pro 的 PnP「Mid X/Y」= 元件包围盒中心（元件中心），「Ref X/Y」= 元件原点(锚点)。
+      下面所有 Δ 均由 .epru COMPONENT 的 x/y 直接相减，反映**工程锚点**位移；
+      由于两版同源、封装未改的元件 Mid/Ref 偏移量相同，Δ 与「元件中心」Δ 等价（换封装的元件除外）。
+
+============================================================================================================
+一、位号清单
+============================================================================================================
+  OLD 位号数 = 71    NEW 位号数 = 73
+  新增: SCREW5, SCREW6
+  删除: （无）
+  改名: 无（同一 id 的 Designator 属性直接比较，见下）
+  COMPONENT id 交集 = 71，其中 Designator 变了的 = 0 
+  OLD 独有 id 0 个，NEW 独有 id 2 个
+    [NEW 新增] id=3ec2f8f738b967a9 des=SCREW6 x=2299.937 y=1778.0157 angle=0 layer=1 fp=M3螺丝(无丝印)
+    [NEW 新增] id=cdc0bb621dc619c9 des=SCREW5 x=2831.4173 y=1778.0157 angle=0 layer=1 fp=M3螺丝(无丝印)
+
+============================================================================================================
+二、网络清单
+============================================================================================================
+  OLD NET 记录 88 条   NEW NET 记录 88 条
+  OLD 独有网络: （无）
+  NEW 独有网络: （无）
+  由 PAD_NET 实际使用的网络: OLD 57  NEW 57
+    OLD 独有: （无）
+    NEW 独有: （无）
+  仅声明未被焊盘使用的网络 OLD: , $2N2, $2N22, $2N3, $2N48, $3N136, $3N155, $3N157, $3N159, $3N161, 3V3, 5V, BOARD_LED, PA10, PA11, PA12, PA15, PA9, PB0, PB1, PB10, PB4, PB5, PB6, PB7, PB8, PB9, PC13, PC14, PC15, VBAT
+  仅声明未被焊盘使用的网络 NEW: , $2N2, $2N22, $2N3, $2N48, $3N136, $3N155, $3N157, $3N159, $3N161, 3V3, 5V, BOARD_LED, PA10, PA11, PA12, PA15, PA9, PB0, PB1, PB10, PB4, PB5, PB6, PB7, PB8, PB9, PC13, PC14, PC15, VBAT
+
+  网络焊盘数变化（仅列不同者）:
+    网络                  OLD    NEW
+    共 0 个网络的焊盘数发生变化
+
+============================================================================================================
+三、逐位号摆放（x, y, angle, layer）OLD vs NEW —— 只列变化的
+============================================================================================================
+  坐标原始值：.epru COMPONENT.x / .y，单位 mil（1 mil = 0.0254 mm）
+  位号        OLD x(mil)  OLD y(mil)  NEW x(mil)  NEW y(mil) |   OLD X(mm)   OLD Y(mm) |   NEW X(mm)   NEW Y(mm) |   dX(mm)   dY(mm) 角度   层    位移
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------
+  C12          3037.44     1702.44        3155        1735 |     77.1510     43.2420 |     80.1370     44.0690 |  +2.9860  +0.8270 -90 →0    1   →1    3.0984 mm
+  H3              2015        2090        2015        2075 |     51.1810     53.0860 |     51.1810     52.7050 |  +0.0000  -0.3810 0   →0    1   →1    0.3810 mm
+  R10        2961.7965   1703.2035   3056.7965   1693.2035 |     75.2296     43.2614 |     77.6426     43.0074 |  +2.4130  -0.2540 270 →-90  1   →1    2.4263 mm
+  R17          2430.68     2155.68     2430.68     2140.68 |     61.7393     54.7543 |     61.7393     54.3733 |  +0.0000  -0.3810 180 →180  1   →1    0.3810 mm
+  R18          2599.66     2049.66     2599.66     2099.66 |     66.0314     52.0614 |     66.0314     53.3314 |  +0.0000  +1.2700 0   →0    1   →1    1.2700 mm
+  SW6             3150        1855        3160        1855 |     80.0100     47.1170 |     80.2640     47.1170 |  +0.2540  +0.0000 0   →0    1   →1    0.2540 mm
+
+  ▶ 摆放变化位号 6 个 / 共 71 个共同位号
+  ▶ 其中旋转变化: C12(-90→0), R10(270→-90)
+  ▶ 其中层变化: （无）
+  ▶ 纯坐标位移(角度层不变): H3(0.3810mm), R17(0.3810mm), R18(1.2700mm), SW6(0.2540mm)
+
+============================================================================================================
+四、封装 / 器件变化
+============================================================================================================
+  位号       OLD 封装                             NEW 封装                             判定
+  ------------------------------------------------------------------------------------------------------------------------
+  封装变化的位号 0 个
+
+  器件(Device)标题变化:
+    （无）
+
+============================================================================================================
+五、焊盘-网络连通性变化（designator.padNum -> OLD net -> NEW net）
+============================================================================================================
+  OLD (位号,焊盘) 对 389 个；NEW 401 个；交集 389
+  位号       焊盘     OLD 网络             NEW 网络            
+  ------------------------------------------------------------
+  （共同焊盘上无网络变化）
+  ▶ 网络发生变化的焊盘 0 个
+
+  仅在 OLD 存在的焊盘记录 0 个: （无）
+  仅在 NEW 存在的焊盘记录 12 个: ?<id=3f054d0c9aab296d>.1(None), ?<id=3f054d0c9aab296d>.2(None), ?<id=3f054d0c9aab296d>.3(None), ?<id=3f054d0c9aab296d>.4(None), ?<id=3f054d0c9aab296d>.5(None), ?<id=3f054d0c9aab296d>.6(None), ?<id=3f054d0c9aab296d>.7(None), ?<id=3f054d0c9aab296d>.8(None), ?<id=90f6cbb3d147f75a>.1(None), ?<id=a65e3822c157b545>.1(None), SCREW5.1(), SCREW6.1()
+
+============================================================================================================
+六、过孔 VIA 差异（.epru PCB 文档内 VIA 记录）
+============================================================================================================
+  OLD VIA = 255    NEW VIA = 228    Δ-27
+  删除的过孔 53 个（去重后 53 种）:
+    x=765        y=340        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=845        y=340        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=800        y=340.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=880        y=340.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1620       y=350        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1655       y=350.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=765        y=375        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=800        y=375.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1620       y=385        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1655       y=385.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=765        y=410        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=800        y=410.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1620       y=420        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1655       y=420.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=760        y=515        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=800        y=515        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1529.217   y=530.091    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1564.217   y=530.094    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=760        y=550        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=800        y=550        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1599.332   y=565        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1670       y=565        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1634.332   y=565.003    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1529.217   y=565.091    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1564.217   y=565.094    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=760        y=585        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=800        y=585        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1599.332   y=600        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1670       y=600        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1634.332   y=600.003    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1529.217   y=600.091    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1564.217   y=600.094    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=795        y=675        hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=830        y=675        hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=1394.457   y=690        hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2121.251   y=700.178    hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2156.251   y=700.178    hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=795        y=710        hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=830        y=710        hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=1105       y=719.37     hole=12     dia=24     net=GND            type=NORMAL  ×1
+    x=1145       y=719.37     hole=12     dia=24     net=GND            type=NORMAL  ×1
+    x=1394.457   y=725        hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=1857.064   y=732.164    hole=12     dia=24     net=GND            type=NORMAL  ×1
+    x=1897.064   y=732.164    hole=12     dia=24     net=GND            type=NORMAL  ×1
+    x=2121.251   y=735.178    hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2156.251   y=735.178    hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2197.045   y=1012.249   hole=15     dia=30     net=VCC_+3.3V      type=NORMAL  ×1
+    x=3080       y=1690       hole=15     dia=30     net=GND            type=NORMAL  ×1
+    x=2255       y=1775       hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2290       y=1775       hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2255       y=1810       hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2290       y=1810       hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2953.037   y=1835.216   hole=15     dia=30     net=R              type=NORMAL  ×1
+  新增的过孔 26 个（去重后 26 种）:
+    x=1620       y=380        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1655       y=380.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1620       y=415        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1655       y=415.002    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=810        y=525        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=855        y=525        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=895        y=525        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1599.332   y=540        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1670       y=540        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1634.332   y=540.003    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=810        y=560        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=855        y=560        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=895        y=560        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1599.332   y=575        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1670       y=575        hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1634.332   y=575.003    hole=12.0078 dia=24.0158 net=GND            type=NORMAL  ×1
+    x=1305       y=639.879    hole=15     dia=30     net=GND            type=NORMAL  ×1
+    x=2055       y=651.384    hole=15     dia=30     net=GND            type=NORMAL  ×1
+    x=2111.251   y=700.178    hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=2111.251   y=735.178    hole=11.811 dia=23.622 net=GND            type=NORMAL  ×1
+    x=740        y=795        hole=15     dia=30     net=GND            type=NORMAL  ×1
+    x=785        y=795        hole=15     dia=30     net=GND            type=NORMAL  ×1
+    x=2192.045   y=977.249    hole=15     dia=30     net=VCC_+3.3V      type=NORMAL  ×1
+    x=3130       y=1805       hole=15     dia=30     net=R              type=NORMAL  ×1
+    x=2212.87    y=1970.519   hole=15     dia=30     net=VCC_+3.3V      type=NORMAL  ×1
+    x=2295.167   y=2005       hole=15     dia=30     net=VCC_+3.3V      type=NORMAL  ×1
+  过孔孔/盘尺寸分布 OLD: {(11.811, 23.622): 141, (12, 24): 8, (12.0078, 24.0158): 61, (15, 30): 45}
+  过孔孔/盘尺寸分布 NEW: {(11.811, 23.622): 129, (12, 24): 4, (12.0078, 24.0158): 45, (15, 30): 50}
+  过孔按网络 OLD: {'$2N49': 4, '$2N51': 20, '$2N7': 2, 'ADC_KEY': 1, 'ESP_TX': 1, 'GND': 182, 'PA0': 2, 'PA1': 2, 'PA2': 1, 'PA3': 1, 'PB13': 1, 'PB15': 1, 'PB2': 1, 'PB3': 2, 'R': 1, 'VCC_+3.3V': 22, 'VCC_+5V': 9, 'VIN_12V': 2}
+  过孔按网络 NEW: {'$2N49': 4, '$2N51': 20, '$2N7': 2, 'ADC_KEY': 1, 'ESP_TX': 1, 'GND': 153, 'PA0': 2, 'PA1': 2, 'PA2': 1, 'PA3': 1, 'PB13': 1, 'PB15': 1, 'PB2': 1, 'PB3': 2, 'R': 1, 'VCC_+3.3V': 24, 'VCC_+5V': 9, 'VIN_12V': 2}
+
+============================================================================================================
+七、铜皮 POUR / POURED 差异
+============================================================================================================
+  OLD POUR=18 POURED=24    NEW POUR=18 POURED=25
+  POUR id    层        名称         网络                
+  OLD d042709ed65ad875 1        POUR1      $2N51             
+  OLD 6de55dc3bfd56458 1        POUR2      $2N49             
+  OLD 97d0bc1ec5266eab 1        POUR3      VIN_12V           
+  OLD f1adf9ff6fd89b83 1        POUR5      $2N25             
+  OLD 4f59f8c2fbe7a893 1        POUR6      $2N25             
+  OLD 0f5d285d76264054 1        POUR7      VCC_+5V           
+  OLD dc65ccc8a8ceaae1 1        POUR8      VIN_12V           
+  OLD cf45745cfa492695 2        POUR4      GND               
+  OLD f29fddc2770226a8 1        POUR9      VIN_12V           
+  OLD d3479d80007cf491 1        POUR10     VIN_12V           
+  OLD 68e4ecdbb877cb90 1        POUR11     VIN_12V           
+  OLD f3047fbe2e23929d 1        POUR12     VIN_12V           
+  OLD 9ca9e3c576ec3529 1        POUR13     VIN_12V           
+  OLD 94bb9ae9d5169e67 1        POUR14     VIN_12V           
+  OLD 46d438d11797079f 1        POUR15     VIN_12V           
+  OLD 5fea8340cce23dae 1        POUR16     GND               
+  OLD 8696a1a7b3eb282f 1        POUR17     VCC_+5V           
+  OLD ec91449f8c49dc9d 2        POUR18     VCC_+5V           
+  NEW d042709ed65ad875 1        POUR1      $2N51             
+  NEW 6de55dc3bfd56458 1        POUR2      $2N49             
+  NEW 97d0bc1ec5266eab 1        POUR3      VIN_12V           
+  NEW f1adf9ff6fd89b83 1        POUR5      $2N25             
+  NEW 4f59f8c2fbe7a893 1        POUR6      $2N25             
+  NEW 0f5d285d76264054 1        POUR7      VCC_+5V           
+  NEW dc65ccc8a8ceaae1 1        POUR8      VIN_12V           
+  NEW cf45745cfa492695 2        POUR4      GND               
+  NEW f29fddc2770226a8 1        POUR9      VIN_12V           
+  NEW d3479d80007cf491 1        POUR10     VIN_12V           
+  NEW f3047fbe2e23929d 1        POUR12     VIN_12V           
+  NEW 9ca9e3c576ec3529 1        POUR13     VIN_12V           
+  NEW 94bb9ae9d5169e67 1        POUR14     VIN_12V           
+  NEW 46d438d11797079f 1        POUR15     VIN_12V           
+  NEW 5fea8340cce23dae 1        POUR16     GND               
+  NEW 8696a1a7b3eb282f 1        POUR17     VCC_+5V           
+  NEW ec91449f8c49dc9d 2        POUR18     VCC_+5V           
+  NEW 7e04afa0b80053f3 1        POUR19     VIN_12V           

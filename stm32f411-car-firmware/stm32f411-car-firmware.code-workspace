@@ -1,0 +1,26 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.associations": {
+      "*.h": "c",
+      "*.c": "c",
+      ".eideignore": "ignore"
+    },
+    "files.autoGuessEncoding": true,
+    "C_Cpp.default.configurationProvider": "cl.eide"
+  },
+  "extensions": {
+    "recommendations": [
+      "cl.eide",
+      "marus25.cortex-debug",
+      "ms-vscode.vscode-serial-monitor",
+      "dan-c-underwood.arm",
+      "keroc.hex-fmt",
+      "zixuanwang.linkerscript"
+    ]
+  }
+}
