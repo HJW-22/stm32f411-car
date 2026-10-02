@@ -51,6 +51,8 @@ TELEM_RE = re.compile(
     r'(?:\s*\|\s*TRK=(?P<trk>[+-][\d.]+)(?:/0x(?P<bm>[0-9A-Fa-f]{2}))?(?P<lost>\(丢线\))?)?'
     # 测距：TOF=123mm 或 TOF=--
     r'(?:\s*\|\s*TOF=(?P<tof>\d+|--))?'
+    # 航向：YAW=+87°
+    r'(?:\s*\|\s*YAW=(?P<yaw>[+-][\d.]+))?'
 )
 KEY_RE = re.compile(r'\[KEY\]\s*(?P<from>\d+)\s*->\s*(?P<to>\d+)\s*\(raw=(?P<raw>\d+),\s*(?P<v>[\d.]+)\s*V\)')
 
@@ -211,6 +213,8 @@ def handle_car_line(line):
             telem['lost'] = bool(d.get('lost'))
         if d.get('tof') is not None:           # 测距
             telem['tof'] = None if d['tof'] == '--' else int(d['tof'])
+        if d.get('yaw') is not None:           # 航向角（度）
+            telem['yaw'] = float(d['yaw'])
         _state['last_telem'] = telem
         broadcast({'t': 'telem', **telem})
         log('RX  ' + line)

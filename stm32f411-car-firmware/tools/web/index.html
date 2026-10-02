@@ -313,6 +313,7 @@ function onTelem(m){
       + (m.lost ? '　<b style="color:#f85149">丢线！</b>' : '');
   }
   if (m.tof !== undefined) pose.tof = m.tof;
+  if (m.yaw !== undefined) pose.ang = m.yaw * Math.PI / 180;   // 真实航向（左转为正）
   pose.spd = Math.max(Math.abs(lrpm), Math.abs(rrpm)) / 350;
   drawPose();
 }

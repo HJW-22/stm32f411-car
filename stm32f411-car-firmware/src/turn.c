@@ -59,7 +59,7 @@ void turn_stop(void)
 
 void turn_tick(void)
 {
-  float err, cps, scale;
+  float err, cps, scale, pred;
 
   if (!s_busy) return;
 
@@ -76,16 +76,23 @@ void turn_tick(void)
     return;
   }
 
-  /* 远处快、近处慢；最低留 35%，否则死区起不来 */
-  scale = fabsf(err) / 20.0f;
+  /* 🔴 预测 + 阻尼：用偏航率提前"收油"，把到位后的惯性续转压掉。
+   *    实测（未加这条）：转到 90.0° 停手后车身还会靠惯性续转约 15°。
+   *    做法：拿"预测误差" pred = err − 偏航率×0.15 来定转速 ——
+   *    转得快时 pred 变小 → 提前减速；pred 变号说明要冲过头 → 直接反向制动。*/
+  pred = err - imu_yaw_rate() * 0.15f;
+  if (pred >  60.0f) pred =  60.0f;
+  if (pred < -60.0f) pred = -60.0f;
+
+  scale = fabsf(pred) / 20.0f;
   if (scale > 1.0f)  scale = 1.0f;
-  if (scale < 0.35f) scale = 0.35f;
+  if (scale < 0.30f) scale = 0.30f;
   cps = TURN_CPS * scale;
 
-  if (err > 0.0f) {                       /* 要左转：左轮后退、右轮前进 */
+  if (pred > 0.0f) {                      /* 还要往左转：左轮后退、右轮前进 */
     speed_set_target(SPD_WHEEL_L, -cps);
     speed_set_target(SPD_WHEEL_R,  cps);
-  } else {                                /* 要右转 */
+  } else {                                /* 往右转（含"预测过冲"时的反向制动）*/
     speed_set_target(SPD_WHEEL_L,  cps);
     speed_set_target(SPD_WHEEL_R, -cps);
   }
