@@ -26,6 +26,7 @@
 #include "track.h"
 #include "turn.h"
 #include "wifi_config.h"
+#include "sched.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -36,6 +37,15 @@ ADC_HandleTypeDef hadc1;
 static float   g_duty_l = 0.0f;      /* 左轮命令 -1.0 ~ +1.0 */
 static float   g_duty_r = 0.0f;      /* 右轮命令 */
 static uint8_t g_telemetry = 1U;     /* 1 = 每秒打印一次状态 */
+
+/* 🔴 2026-10-02 新增：**高频航向输出**（命令 `Y H 1` / `Y H 0`）
+ *  为什么需要：定角度转弯的"抖动 / 惯性续转 / 收敛过程"是 100 ms 级现象，
+ *  1 Hz 的常规遥测根本看不清（误差全被采样点掩盖了）。
+ *  这里每 YAW_FAST_MS 打一行**只有航向和偏航率**的短报文 ——
+ *  115200 下约 20 字节 ≈ 1.7 ms，100 Hz 也只占约 17% 带宽。
+ *  ⚠️ 只打两个数，别往这行里加别的东西，否则高频率会被串口拖垮。*/
+#define YAW_FAST_MS   10U
+static uint8_t  g_yaw_fast  = 0U;    /* 1 = 高频航向输出开（周期由调度器管）*/
 
 /* 当前 PWM 的 ARR（可用 `F <kHz>` 命令运行时改）
  * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1)
@@ -284,9 +294,11 @@ static void cmd_help(void)
   printf("  F <kHz> 改电机 PWM 频率（1~30，默认 20）\r\n");
   printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
+  printf("  E       调度器体检：各环周期/抖动/最长耗时（调参必看）\r\n");
   printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
   printf("  I       查看 IMU（姿态/航向/标定状态）· J C 标定 · J R 航向清零\r\n");
   printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
+  printf("  Y H 0/1 高频航向输出（每 10 ms 一行，看抖动/收敛；调参用）\r\n");
   printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
   printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
   printf("  A S <m/s> / A T <mm>   设巡航速度 / 障碍阈值\r\n");
@@ -572,6 +584,10 @@ static void cmd_handle(char *s)
       break;
     }
 
+    case 'E':                       /* E  调度器体检：各环周期/抖动/耗时 */
+      sched_dump();
+      break;
+
     case 'D':                       /* D  测距（VL53L1X）*/
     {
       uint16_t mm;
@@ -631,6 +647,14 @@ static void cmd_handle(char *s)
       float deg;
 
       while ((*p == ' ') || (*p == '\t')) p++;
+      /* Y H 0/1：高频航向输出（每 10 ms 一行，用来观察抖动/收敛）*/
+      if ((*p == 'H') || (*p == 'h')) {
+        char v = *(p + 1);
+        g_yaw_fast = ((v == '1') || (v == ' ')) ? 1U : 0U;
+        printf("OK  高频航向输出 %s（调度器每 %u ms 一行）\r\n",
+               g_yaw_fast ? "开" : "关", (unsigned)YAW_FAST_MS);
+        break;
+      }
       if (*p == '\0') {             /* 只发 Y：查当前航向 */
         printf("OK  航向 %+.1f°  转弯%s\r\n", (double)imu_heading(),
                turn_busy() ? "进行中" : "空闲");
@@ -663,6 +687,104 @@ static void cmd_handle(char *s)
       break;
   }
 }
+
+/* ================================================================ 主循环任务
+ * 🔴 每个任务都必须是**非阻塞**的：sched_run() 按周期调用它们，
+ *    任何一个卡住都会把整张表的时序拖垮（调度器会记 miss，用 `E` 能看出来）。
+ * ------------------------------------------------------------------------- */
+static void task_enc(void)   { enc_poll(); }     /* 编码器增量累加：最频繁，放最前 */
+static void task_esp(void)   { esp_task(); }     /* WiFi 维护/重连（非阻塞）*/
+static void task_imu(void)   { imu_read(); }     /* BMI270 读取 + 航向积分（100 Hz）*/
+static void task_speed(void) { speed_tick(); }   /* 速度环 PID ×2 */
+static void task_auto(void)  { auto_tick(); }    /* 自动避障状态机 */
+
+/* ---------- 横向控制（转向）：**唯一出口** ----------
+ * 巡线和定角转弯都会写"左右轮目标速度"，绝不能让它们同时写 ——
+ * 所以合并成一个任务，由 turn_busy() 决定这一拍归谁管。
+ * （以前是两个独立任务各写各的，谁后跑谁覆盖，出了问题极难查。）*/
+static void task_steer(void)
+{
+  if (turn_busy()) turn_tick();     /* 定角转弯优先（它是一次性动作）*/
+  else             track_tick();    /* 否则走巡线闭环 */
+}
+
+/* ---------- 高频航向输出（`Y H 1`）----------
+ * 每 10 ms 一行短报文，用来观察转弯的抖动 / 惯性续转 / 收敛过程。*/
+static void task_yaw_fast(void)
+{
+  if (!g_yaw_fast) return;
+  printf("H %+6.1f %+6.1f %u\r\n",      /* H 航向 偏航率 转弯中? */
+         (double)imu_heading(), (double)imu_yaw_rate(), (unsigned)turn_busy());
+}
+
+/* ---------- 按键轮询（50 ms）：键值一变就打一行 ---------- */
+static void task_key(void)
+{
+  static uint8_t last_key = 0;
+  uint16_t raw = hmi_key_raw();
+  uint8_t  k   = hmi_key_from_adc(raw);
+  if (k != last_key) {
+    printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k,
+           (unsigned)raw, (double)raw * 3.3 / 4096.0);
+    last_key = k;
+  }
+}
+
+/* ---------- 常规遥测（1 Hz）----------
+ * ⚠️ 这一条最长（100+ 字节，115200 下约 9 ms），所以：
+ *    · 放任务表**最后**（慢的不许挡住控制环）
+ *    · 预算给足（12 ms），超了 `E` 会报出来 */
+static void task_telem(void)
+{
+  int32_t dl, dr;
+  uint8_t st;
+
+  if (!g_telemetry) return;
+
+  dl = enc_take(ENC_C_TELEM, 0);
+  dr = enc_take(ENC_C_TELEM, 1);
+  st = speed_stalled();
+  printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s",
+         (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r,
+         (long)dl, (long)dr, (unsigned)hmi_key_poll(), esp_online() ? "ON" : "OFF");
+  if (speed_enabled()) {
+    printf(" | SPD tgt=%+.0f/%+.0f act=%+.0f/%+.0f d=%+.2f/%+.2f",
+           (double)speed_target(0), (double)speed_target(1),
+           (double)speed_actual(0), (double)speed_actual(1),
+           (double)speed_output(0), (double)speed_output(1));
+  }
+  if (st) printf(" | 堵转!");
+  if (!imu_online()) printf(" | IMU=ERR(%d)", (int)imu_last_error());
+  else               printf(" | YAW=%+.0f°", (double)imu_heading());
+  if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
+  if (track_following()) printf(" | TRK=%+.3f/0x%02X%s", (double)track_last_error(),
+                                (unsigned)track_bitmap(),
+                                track_line_lost() ? "(丢线)" : "");
+  if (tof_online()) {
+    uint16_t mm = tof_read_mm();
+    if (mm == TOF_MM_INVALID) printf(" | TOF=--");
+    else                      printf(" | TOF=%umm", (unsigned)mm);
+  }
+  printf("\r\n");
+}
+
+/* ================================================================ 调度任务表
+ * 顺序 = 执行顺序：快而关键的在前，慢的在后。
+ * 预算（budget_us）依据：各环实测执行时间 × 2 倍余量。
+ */
+sched_task_t g_tasks[] = {
+  /* 名字        函数            周期ms  预算us */
+  { "enc",     task_enc,           1,     200 },   /* 1 kHz，必须最频繁 */
+  { "esp",     task_esp,           2,    2000 },   /* WiFi 维护（非阻塞）*/
+  { "imu",     task_imu,          10,    1200 },   /* 100 Hz，I2C 读+积分 */
+  { "speed",   task_speed,        10,     800 },   /* 100 Hz，速度环 ×2 */
+  { "steer",   task_steer,        10,    1200 },   /* 100 Hz，巡线/转弯二选一 */
+  { "auto",    task_auto,         20,     400 },   /* 避障状态机 */
+  { "yawfast", task_yaw_fast,     10,     400 },   /* 高频航向（调试用，默认关）*/
+  { "key",     task_key,          50,     300 },   /* 按键轮询 */
+  { "telem",   task_telem,      1000,   12000 },   /* 1 Hz 遥测（最长的一条）*/
+};
+const int g_task_n = (int)(sizeof(g_tasks) / sizeof(g_tasks[0]));
 
 /* ---------------------------------------------------------------- main */
 int main(void)
@@ -700,19 +822,16 @@ int main(void)
   /* WiFi 调试通道：只初始化，真正的连接在 esp_task() 里做（失败不影响行车）*/
   esp_hw_init(WIFI_UART_BAUD);
 
-  uint32_t t_print  = 0;
-  uint32_t t_key    = 0;
-  uint8_t  last_key = 0;
-  char     line[64];
+  dwt_init();                 /* 微秒计时（调度器用）*/
+  sched_init();               /* 把周期表挂上去 */
+
+  char line[64];
 
   while (1)
   {
-    bsp_heartbeat();
+    sched_run();              /* 🔴 所有控制环都在这里按周期跑（见 sched.c）*/
 
-    /* --- WiFi：维护连接 / 自动重连 --- */
-    esp_task();
-
-    /* --- 收 TCP 命令 --- */
+    /* --- 收 TCP 命令（放在调度之后：先保证控制环准时，再处理命令）--- */
     while (esp_get_line(line, (int)sizeof(line))) {
       cmd_handle(line);
     }
@@ -738,58 +857,7 @@ int main(void)
       }
     }
 
-    enc_poll();                 /* 尽量频繁：编码器增量累加（速度环 + 遥测共用同一份数据）*/
-    imu_read();                 /* BMI270：读一次（内部自限速 100 Hz）*/
-    speed_tick();               /* 速度环：内部按 10 ms 自定时；没打开就立刻返回 */
-    auto_tick();                /* 自动避障状态机：没打开就立刻返回 */
-    track_tick();               /* 巡线闭环：内部 5 ms 自定时；没打开就立刻返回 */
-    turn_tick();                /* 定角度转弯：没在转就立刻返回 */
-
-    /* --- 按键事件：50 ms 轮询，键值一变就打一行（1 Hz 遥测会漏掉快按）--- */
-    if (bsp_millis() - t_key >= 50U) {
-      uint16_t raw;
-      uint8_t  k;
-      t_key = bsp_millis();
-      raw = hmi_key_raw();
-      k   = hmi_key_from_adc(raw);
-      if (k != last_key) {
-        printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k,
-               (unsigned)raw, (double)raw * 3.3 / 4096.0);
-        last_key = k;
-      }
-    }
-
-    /* 每 1 s 打一次状态（含编码器增量 = 过去 1 秒的 counts，÷14.56 就是 rpm）*/
-    if (g_telemetry && (bsp_millis() - t_print >= 1000U)) {
-      t_print = bsp_millis();
-      int32_t dl = enc_take(ENC_C_TELEM, 0);
-      int32_t dr = enc_take(ENC_C_TELEM, 1);
-      uint8_t st = speed_stalled();
-      printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s",
-             (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r,
-             (long)dl, (long)dr, (unsigned)hmi_key_poll(), esp_online() ? "ON" : "OFF");
-      if (speed_enabled()) {
-        printf(" | SPD tgt=%+.0f/%+.0f act=%+.0f/%+.0f d=%+.2f/%+.2f",
-               (double)speed_target(0), (double)speed_target(1),
-               (double)speed_actual(0), (double)speed_actual(1),
-               (double)speed_output(0), (double)speed_output(1));
-      }
-      if (st) printf(" | 堵转!");
-      if (!imu_online()) printf(" | IMU=ERR(%d)", (int)imu_last_error());
-      else if (auto_enabled() || track_following() || 1) printf(" | YAW=%+.0f°", (double)imu_heading());
-      if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
-      if (track_following()) printf(" | TRK=%+.3f/0x%02X%s", (double)track_last_error(),
-                                    (unsigned)track_bitmap(),
-                                    track_line_lost() ? "(丢线)" : "");
-      if (tof_online()) {
-        uint16_t mm = tof_read_mm();
-        if (mm == TOF_MM_INVALID) printf(" | TOF=--");
-        else                      printf(" | TOF=%umm", (unsigned)mm);
-      }
-      printf("\r\n");
-    }
-
-    /* TODO v0.4：编码器 TIM3/TIM4、循迹 ADC、I2C 传感器、TFT、WS2812B、PID、堵转保护 */
+    /* TODO v0.4：十字直行 / 脱线找回 / 终点门控 / 绕障状态机（见 控制架构-2026-10-02.md）*/
   }
 }
 

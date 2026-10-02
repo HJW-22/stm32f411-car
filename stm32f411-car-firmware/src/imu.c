@@ -20,12 +20,14 @@
 #include <math.h>
 
 #define IMU_ADDR        0x68U       /* SDO 拉低 = 0x68；拉高 = 0x69 */
-/* 读取周期。20 Hz 对航向角足够（100 Hz 对巡线/避障没有额外价值，
- * 而且每次 bmi2_get_sensor_data() 要发十几笔阻塞式 I2C，越少越好）。
- * ⚠️ 曾经把"小车回完 I 命令就断线"误判成这里 100 Hz 饿死了 ESP 串口 ——
- *    真凶是电脑侧 pc_web.py 打日志时遇到 'm/s²' 触发 GBK 编码异常、
- *    把监听线程弄死了（已修）。这一条降频属于"顺手做的合理优化"，不是修复。*/
-#define IMU_PERIOD_MS   50U         /* 20 Hz */
+/* 读取周期。🔴 2026-10-02 从 20 Hz 提到 **100 Hz**：
+ *    原来写"20 Hz 对航向角足够"，那是对**巡线**说的。对**原地定角度转弯**完全不够 ——
+ *    原地转速约 200 °/s，50 ms 才更新一次航向 = **每次跳 10°**，
+ *    转弯控制器大部分时间在看旧数据，抖动/超调的下限被这个采样率卡死。
+ *    提到 10 ms 后每次只跳 2°，预测项（pred = err − 偏航率×0.15）才真正有意义。
+ * 代价：每 10 ms 一次 bmi2_get_sensor_data()（十几笔 400 kHz 阻塞 I2C），
+ *      实测单次 < 400 µs，占 10 ms 周期的 4%，可以接受。*/
+#define IMU_PERIOD_MS   10U         /* 100 Hz */
 
 static struct bmi2_dev s_bmi;
 static uint8_t  s_addr     = IMU_ADDR;
@@ -162,10 +164,15 @@ void imu_read(void)
   float gy = (float)d.gyr.y / IMU_LSB_PER_DPS;
   float gz = (float)d.gyr.z / IMU_LSB_PER_DPS;
 
-  /* 🔴 换轴到车体坐标：传感器 X=车尾、Y=车右、Z=车底（见 imu.h 文件头）
-   *    车头 = −X_s、车右 = +Y_s、车顶 = −Z_s
-   *    车体 (前, 右, 上) = (−ax, +ay, −az)、(−gx, +gy, −gz) */
-  s_acc[0] = -ax;  s_acc[1] =  ay;  s_acc[2] = -az;
+  /* 🔴 换轴到车体坐标（2026-10-02 实测修正）
+   *    实测：传感器 **X=车尾、Y=车右、Z=车顶**（静止读 Z = +9.8，即"上=+9.8"）
+   *    注意：老注释写的是"Z=车底"，那是推断值、**错的**；按它算出来的"上"是 −9.85。
+   *    车体 (前, 右, 上) = (−ax, +ay, +az)、(−gx, +gy, −gz)
+   *
+   *    ⚠️ 这个修正**只影响姿态显示**（I 命令打印的"上"、以后的倾斜显示），
+   *       **不影响航向**：航向走的是 s_yaw_rate = IMU_YAW_SIGN * (−gz)，
+   *       而 IMU_YAW_SIGN 是**另一个**实测校出来的符号（2026-10-02 已从 −1 改为 +1）。*/
+  s_acc[0] = -ax;  s_acc[1] =  ay;  s_acc[2] =  az;
   s_gyr[0] = -gx;  s_gyr[1] =  gy;  s_gyr[2] = -gz;
 
   /* 航向：绕车顶轴（−Z_s）的角速度，左转为正 */

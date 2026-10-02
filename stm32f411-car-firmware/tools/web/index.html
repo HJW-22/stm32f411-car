@@ -88,7 +88,13 @@
       <div class="hint" style="margin-top:6px">
         <span style="color:#f85149">●</span> 8 路灰度（红 = 压到黑线）&nbsp;
         <span style="color:#7ee2a8">▮</span> 激光测距扇形 &nbsp;
-        <span style="color:#388bfd">▲</span> 航向（BMI270 接入后生效）
+        <span style="color:#388bfd">▲</span> 航向
+        <!-- 🔴 2026-10-02：航向加数字显示。
+             原来只把 yaw 喂给画布指针、页面上没有任何数字，
+             结果"指针没动"的时候根本分不清是 ①没标定(航向恒0) ②解析没拿到
+             还是 ③画布没画 —— 白白查了半天。数字一放出来，一眼可辨。-->
+        <b style="color:#388bfd"><span id="yawv">--</span></b>
+        <span id="yawst" style="color:#8b949e"></span>
       </div>
     </div>
 
@@ -313,7 +319,15 @@ function onTelem(m){
       + (m.lost ? '　<b style="color:#f85149">丢线！</b>' : '');
   }
   if (m.tof !== undefined) pose.tof = m.tof;
-  if (m.yaw !== undefined) pose.ang = m.yaw * Math.PI / 180;   // 真实航向（左转为正）
+  if (m.yaw !== undefined) {
+    pose.ang = m.yaw * Math.PI / 180;   // 真实航向（左转为正）
+    // 数字 + 状态一起显示：航向恒 0 时直接提示"未标定"，省得再猜
+    const yv = $('yawv'); if (yv) yv.textContent = (m.yaw >= 0 ? '+' : '') + m.yaw.toFixed(1) + '°';
+    const ys = $('yawst');
+    if (ys) ys.textContent = (Math.abs(m.yaw) < 0.05 && !pose.yawMoved)
+      ? '（还没转过：未标定就恒为 0，发 J C 标定）' : '';
+    if (Math.abs(m.yaw) > 0.5) pose.yawMoved = true;
+  }
   pose.spd = Math.max(Math.abs(lrpm), Math.abs(rrpm)) / 350;
   drawPose();
 }

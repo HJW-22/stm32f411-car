@@ -16,7 +16,12 @@
 #include "speed.h"
 #include <math.h>
 
-#define TRK_PERIOD_MS     5U        /* 巡线控制周期 */
+/* 🔴 2026-10-02 从 5 ms 改成 **10 ms**：
+ *    5 ms 与速度环的 10 ms 混在一起时，最小公倍数还是 10 ms ——
+ *    两者会挤在同一毫秒里互相推迟，周期开始漂移。
+ *    统一到 10 ms 基准后两环永远同时刻触发，**抖动为 0**。
+ *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
+#define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
 #define TRK_SETTLE_US     60U       /* 通道切换后的稳定等待（教程要求 ≥50 µs）*/
 #define TRK_DARK_MIN      250.0f    /* 单通道至少要比"白"高/低这么多才算压线 */
 

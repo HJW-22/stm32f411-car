@@ -74,6 +74,31 @@ static void gpio_init(void)
 uint32_t bsp_millis(void) { return HAL_GetTick(); }
 void bsp_delay_ms(uint32_t ms) { HAL_Delay(ms); }
 
+/* ---------------------------------------------------------------- DWT 微秒计时
+ * Cortex-M4 的 DWT->CYCCNT 是 32 位周期计数器（100 MHz 下约 43 s 翻转一次，
+ * 用"差值"就够）。专门用来量"某个环跑了多少微秒"。
+ *
+ * ⚠️ CYCCNT 是全局共享的：dwt_us() 返回"开机以来的微秒"，
+ *    只在同一处做两次差才有意义，不要跨模块比大小。
+ */
+void dwt_init(void)
+{
+#if defined(DWT) && defined(CoreDebug)
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;   /* 打开跟踪单元 */
+  DWT->CYCCNT = 0U;
+  DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;             /* 启动周期计数器 */
+#endif
+}
+
+uint32_t dwt_us(void)
+{
+#if defined(DWT) && defined(CoreDebug)
+  return DWT->CYCCNT / (SystemCoreClock / 1000000U);
+#else
+  return HAL_GetTick() * 1000U;
+#endif
+}
+
 /* ---------------------------------------------------------------- USART1 (调试口 / 蓝牙) */
 void bsp_uart_init(uint32_t baud)
 {
