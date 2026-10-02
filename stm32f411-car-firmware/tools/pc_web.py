@@ -299,6 +299,20 @@ class Handler(BaseHTTPRequestHandler):
                            '找不到 web/index.html'.encode())
             return
 
+        if path == '/ver':
+            # 🔴 页面版本：把 index.html 里 <script data-ver="..."> 的值抽出来。
+            #    网页每 5 秒问一次，不一致就提示刷新 —— 治"改了网页但浏览器跑旧脚本"。
+            ver = '?'
+            try:
+                with open(os.path.join(WEB_DIR, 'index.html'), encoding='utf-8') as f:
+                    m = re.search(r'data-ver="([^"]+)"', f.read())
+                    if m:
+                        ver = m.group(1)
+            except OSError:
+                pass
+            self._send(200, 'text/plain; charset=utf-8', ver.encode())
+            return
+
         if path == '/state':
             self._send(200, 'application/json; charset=utf-8',
                        json.dumps(_state, ensure_ascii=False).encode())

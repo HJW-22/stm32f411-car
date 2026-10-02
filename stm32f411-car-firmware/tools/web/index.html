@@ -63,6 +63,10 @@
   <span class="pill">VBAT <b id="h_vbat">--</b> V</span>
   <span class="pill">IP <b id="h_ip">--</b></span>
   <span class="pill" id="h_age">--</span>
+  <!-- 🔴 版本号 + 更新提示：改了网页但没刷新是踩过的坑
+       （改完 JS 后浏览器仍跑旧代码，"改了没用"排查很久）。
+       这里轮询 /ver，发现服务端页面变了就亮红提示刷新。 -->
+  <span class="pill" id="h_ver" title="页面版本（服务端有新版本时会提示刷新）">v--</span>
 </header>
 
 <main>
@@ -296,7 +300,7 @@
   </section>
 </main>
 
-<script>
+<script data-ver="2026-10-03c">
 // ============================================================ 常量
 const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
 const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
@@ -637,7 +641,27 @@ function draw(){
   plot('l', '#388bfd'); plot('r', '#f0883e');
 }
 
+// ============================================================ 键盘状态
+// ⚠️ 这两个必须在滑块/急停/键盘事件**之前**声明：
+//    滑块要清键盘状态、急停要清+加锁，而 const/let 有暂时性死区。
+const keys = {};                 // 方向键当前是否按下
+let   estopLatched = false;      // 急停后锁住键盘，直到所有键松开
+
+// 键盘驾驶的速度（占空比）：滑块 10~100 对应 0.10~1.00
+const KSPD = () => $('kspd').value / 100;
+$('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
+
 // ============================================================ 解锁 / 急停
+// 🔴 急停与键盘的仲裁（2026-10-03 修）
+//    以前的问题：急停只发 X、不清键盘状态，于是
+//      · 急停后 keys[] 里还留着 true ⇒ 再按同一个键被 `keys[k]` 挡住，键盘"失灵"
+//      · 松一个键就无条件发 X ⇒ 按 W+A 时松掉 A，连 W 也一起停了
+//    现在的规矩（**输入源单一化 + 急停绝对优先**）：
+//      · 急停：清空键盘状态 + 置锁 estopLatched，键盘在"所有键松开"之前不发任何东西
+//      · 键盘：只在按键状态真的变化时发一次；松键时若还有别的键按着就继续走
+//      · 滑块：动滑块时清掉键盘状态（避免两套输入互相打架）
+//      · 关页面/刷新：sendBeacon 发 X（最后一道保险）
+
 function setArmed(v){
   armed = v;
   $('sl').disabled = $('sr').disabled = !v;
@@ -653,8 +677,11 @@ function setArmed(v){
 function estop(){
   $('sl').value = 0; $('sr').value = 0;
   $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
+  // 清空键盘状态并加锁：否则急停后键盘会"半死"（按住不放就永远不动）
+  for (const k in keys) keys[k] = false;
+  estopLatched = true;
   send('X');
-  logLine('sys', '⛔ 急停');
+  logLine('sys', '⛔ 急停（键盘锁住 —— 松开所有方向键后自动恢复）');
 }
 
 // ============================================================ 绑定
@@ -663,12 +690,21 @@ $('btn_stop').onclick = estop;
 $('btn_zero').onclick = () => { $('sl').value=0; $('sr').value=0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00'; send('L 0'); setTimeout(()=>send('R 0'), 120); };
 
 let t1=null, t2=null;
+// 🔴 滑块一动就清掉键盘状态：滑块和键盘都会写 L/R，
+//    两套输入同时活着必然打架（用户点出的"其它肯定也有冲突"）。
+//    规矩：谁最后动，谁接管；动滑块 = 没收键盘。
+function releaseKeys() {
+  for (const k in keys) keys[k] = false;
+  estopLatched = false;
+}
 $('sl').oninput = () => {
   const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2);
+  releaseKeys();
   clearTimeout(t1); t1 = setTimeout(()=>send('L '+v.toFixed(2)), 80);
 };
 $('sr').oninput = () => {
   const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2);
+  releaseKeys();
   clearTimeout(t2); t2 = setTimeout(()=>send('R '+v.toFixed(2)), 80);
 };
 
@@ -819,13 +855,15 @@ $('btn_bb_dump').onclick = async () => {
   }, 28000);
 };
 
-// ============================================================ 键盘驾驶
-const keys = {};
-const KSPD = () => $('kspd').value / 100;
-$('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
 function driveFromKeys(){
   if (!armed) return;
+  // 🔴 急停之后键盘必须"松手才能复活"：
+  //    急停会清掉 keys[]，但浏览器**不会再补发 keyup**（键其实还按着）
+  //    ⇒ 不加这道锁的话，用户松开再按，第二次 keydown 会被当成 false→true 正常触发，
+  //      看着像"能用了"；但如果他**一直按着不动**，就永远收不到新的 keydown ⇒ 死住。
+  //    加锁后：急停 → 必须把所有方向键松开（keyup 清锁）→ 再按才动。这是可预期行为。
+  if (estopLatched) return;
   const v = KSPD();
   let l = 0, r = 0;
   if (keys['w']) { l = v;  r = v;  }
@@ -838,12 +876,31 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); estop(); return; }
   if (['w','a','s','d'].includes(k) && document.activeElement.tagName !== 'INPUT'){
-    e.preventDefault(); keys[k] = true; driveFromKeys();
+    e.preventDefault();
+    // 🔴 必须判断"状态有没有真的变"：
+    //    浏览器按住一个键会**自动连发 keydown**（e.repeat = true），
+    //    以前不加判断 ⇒ 每 30ms 就重发一次 L/R，命令历史里一片重复。
+    //    只在 false→true 时发一次。
+    if (e.repeat || keys[k]) return;
+    keys[k] = true;
+    driveFromKeys();
   }
 });
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
-  if (['w','a','s','d'].includes(k)) { keys[k] = false; if (armed) send('X'); }
+  if (['w','a','s','d'].includes(k)) {
+    if (!keys[k]) return;            // 本来就松着，不发
+    keys[k] = false;
+    // 还有别的方向键按着就继续走（原来一松手就发 X，按 W+A 松一个就全停）
+    if (Object.values(keys).some(Boolean)) {
+      driveFromKeys();
+    } else if (estopLatched) {
+      estopLatched = false;          // 全松开了 ⇒ 解除急停锁，键盘恢复可用
+      logLine('sys', '🔓 键盘恢复可用（急停锁已解除）');
+    } else if (armed) {
+      send('X');
+    }
+  }
 });
 // 关页面/刷新就停车
 window.addEventListener('beforeunload', () => {
@@ -855,6 +912,28 @@ logLine('sys', '控制台已加载。解锁后才可驱动；急停 = 空格 或
 connect();
 drawPose();
 setInterval(()=>{ if (lastTelem) $('h_age').textContent = '最后遥测 ' + ((Date.now() - lastTelem.ms - (Date.now()-performance.now())) | 0) + 'ms'; }, 1000);
+
+// ---- 版本检测：服务端页面变了就提示刷新
+// 🔴 为什么要有它：我改完 index.html 后，浏览器仍跑**旧脚本**（页面不会自动重载 JS），
+//    表现为"改了没用"，排查很久。现在每 5 秒问一次版本，不一致就亮红。
+const MY_VER = document.querySelector('script[data-ver]')?.dataset.ver || '?';
+function checkVer() {
+  fetch('/ver').then(r => r.text()).then(v => {
+    const el = $('h_ver');
+    if (!el) return;
+    if (v.trim() !== MY_VER) {
+      el.textContent = 'v' + MY_VER + ' → ' + v.trim() + ' 点我刷新';
+      el.style.cursor = 'pointer';
+      el.style.background = '#3d1518';
+      el.style.color = '#ff9d95';
+      el.onclick = () => location.reload(true);
+    } else {
+      el.textContent = 'v' + MY_VER;
+    }
+  }).catch(()=>{});
+}
+checkVer();
+setInterval(checkVer, 5000);
 </script>
 </body>
 </html>
