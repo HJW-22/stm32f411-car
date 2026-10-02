@@ -30,6 +30,68 @@ static uint8_t           s_online = 0;
 static uint8_t           s_status = 0xFF;
 static uint16_t          s_last_mm = TOF_MM_INVALID;
 
+/* ---------------------------------------------------------------- I2C 总线恢复
+ * 🔴 2026-10-02 加。解决的问题：**每次烧录固件（MCU 复位）之后传感器就掉线**，
+ *    必须给整台车断电才能恢复 —— 调参期间要反复烧录，这个代价无法接受。
+ *
+ *  机理（I2C 规范里的经典问题，不是模块坏）：
+ *    MCU 在一次 I2C 传输**进行到一半时复位**，从机（传感器）会停在
+ *    "等下一个 SCL 时钟"的状态，并把 **SDA 一直拉低**不撒手。
+ *    主机之后无论怎么发地址都得不到应答 ⇒ 扫总线"一个都没有"。
+ *    本板 IMU 与 TOF **共用同一条总线**，所以一个拉死 = 两个一起消失
+ *    （这正好解释"两个同时挂、单看却都没坏"）。
+ *
+ *  解法（NXP I2C 规范 / AN10216 官方推荐）：
+ *    在正式配置 I2C 之前，把 SCL 当**普通开漏 GPIO** 手动发 9 个时钟脉冲，
+ *    让卡住的从机把剩下的位发完、释放 SDA；再补一个 STOP 时序（SCL 高时 SDA 低→高）。
+ *    然后才交给 HAL_I2C_Init()。
+ *
+ *  ⚠️ 只在检测到 **SDA 被拉低**时才动手（总线正常时一个脉冲都不发），
+ *     对正常启动是**零影响**。
+ *  ⚠️ 引脚最终会被下面的 tof_i2c_init() 覆盖成 AF4，这里只是临时借用。
+ */
+static void tof_i2c_bus_recover(void)
+{
+  GPIO_InitTypeDef g = {0};
+  uint8_t i;
+
+  /* 借用成开漏 GPIO 输出（先输出高 = 释放）*/
+  g.Pin       = TOF_I2C_SCL_PIN | TOF_I2C_SDA_PIN;
+  g.Mode      = GPIO_MODE_OUTPUT_OD;
+  g.Pull      = GPIO_PULLUP;
+  g.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+  HAL_GPIO_Init(GPIOB, &g);
+
+  HAL_GPIO_WritePin(GPIOB, TOF_I2C_SCL_PIN | TOF_I2C_SDA_PIN, GPIO_PIN_SET);
+  bsp_delay_ms(1);
+
+  /* 只有 SDA 被从机拉住（低）才需要恢复 */
+  if (HAL_GPIO_ReadPin(GPIOB, TOF_I2C_SDA_PIN) == GPIO_PIN_SET) {
+    return;                                  /* 总线正常，直接返回 */
+  }
+
+  printf("I2C: SDA 被拉低（上次复位卡住），发 9 个时钟恢复…\r\n");
+  for (i = 0U; i < 9U; i++) {
+    HAL_GPIO_WritePin(GPIOB, TOF_I2C_SCL_PIN, GPIO_PIN_RESET);
+    bsp_delay_us(5);
+    HAL_GPIO_WritePin(GPIOB, TOF_I2C_SCL_PIN, GPIO_PIN_SET);
+    bsp_delay_us(5);
+  }
+  /* STOP 时序：SCL 高时，SDA 由低变高 */
+  HAL_GPIO_WritePin(GPIOB, TOF_I2C_SDA_PIN, GPIO_PIN_RESET);
+  bsp_delay_us(5);
+  HAL_GPIO_WritePin(GPIOB, TOF_I2C_SCL_PIN, GPIO_PIN_SET);
+  bsp_delay_us(5);
+  HAL_GPIO_WritePin(GPIOB, TOF_I2C_SDA_PIN, GPIO_PIN_SET);
+  bsp_delay_us(5);
+
+  if (HAL_GPIO_ReadPin(GPIOB, TOF_I2C_SDA_PIN) == GPIO_PIN_SET) {
+    printf("I2C: 恢复成功（SDA 已释放）\r\n");
+  } else {
+    printf("I2C: ⚠️ SDA 仍被拉低 —— 可能真有短路，查接线\r\n");
+  }
+}
+
 /* ---------------------------------------------------------------- I2C1 + XSHUT */
 static void tof_i2c_init(void)
 {
@@ -37,6 +99,8 @@ static void tof_i2c_init(void)
 
   __HAL_RCC_GPIOB_CLK_ENABLE();
   __HAL_RCC_I2C1_CLK_ENABLE();
+
+  tof_i2c_bus_recover();       /* 🔴 必须在配 AF4 之前：先把可能卡死的总线解锁 */
 
   g.Pin       = TOF_I2C_SCL_PIN | TOF_I2C_SDA_PIN;
   g.Mode      = GPIO_MODE_AF_OD;              /* I2C 必须开漏 */

@@ -106,6 +106,21 @@ static void gpio_init(void)
 uint32_t bsp_millis(void) { return HAL_GetTick(); }
 void bsp_delay_ms(uint32_t ms) { HAL_Delay(ms); }
 
+/* 微秒级忙等。只给 I2C 总线恢复这类**位级时序**用（5 µs 量级），
+ * 控制路径千万别用（那就是典型的阻塞）。用 DWT 周期计数器实现，
+ * 不依赖任何中断，所以在初始化早期（SysTick 还没配好）也能用。*/
+void bsp_delay_us(uint32_t us)
+{
+#if defined(DWT) && defined(CoreDebug)
+  uint32_t start = DWT->CYCCNT;
+  uint32_t ticks = us * (SystemCoreClock / 1000000U);
+  while ((DWT->CYCCNT - start) < ticks) { /* 忙等 */ }
+#else
+  volatile uint32_t n = us * (SystemCoreClock / 4000000U);
+  while (n--) { /* 粗略忙等 */ }
+#endif
+}
+
 /* ---------------------------------------------------------------- 微秒计时
  * 🔴 2026-10-02 重写：原来用 DWT->CYCCNT 直接算微秒，而它是 32 位、
  *    100 MHz 下 **42.9 秒就翻转一次**。翻转时 "现在 - 开始" 会算出一个

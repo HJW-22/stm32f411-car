@@ -16,6 +16,7 @@ void     bsp_init(void);            /* 时钟 + GPIO + USART1(调试/蓝牙) + D
 void     bsp_uart_init(uint32_t baud);
 int      bsp_putchar(int c);        /* 供 printf 重定向（不直接调用）*/
 void     bsp_delay_ms(uint32_t ms); /* ⚠️ 阻塞！只在初始化/非控制路径用 */
+void     bsp_delay_us(uint32_t us); /* ⚠️ 阻塞（忙等）！只给 I2C 总线恢复这类位级时序用 */
 uint32_t bsp_millis(void);          /* 1 ms 时基（HAL_GetTick）*/
 
 /* ---------------------------------------------------------------- 串口发送（非阻塞）

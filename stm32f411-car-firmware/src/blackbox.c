@@ -34,6 +34,8 @@
 #include "board.h"
 #include "bsp.h"
 #include "speed.h"      /* speed_target/speed_actual/speed_output + SPD_WHEEL_L */
+#include "imu.h"        /* imu_heading / imu_yaw_rate（转弯模式要记）*/
+#include "turn.h"       /* turn_busy() */
 #include <stdio.h>
 
 /* 2000 条 × 10 ms = 完整 20 秒 @100 Hz。
@@ -42,13 +44,20 @@
 
 typedef struct {
   uint32_t t_ms;    /* 采样时刻（bsp_millis）*/
-  int16_t  tgt;     /* 目标 counts/s */
-  int16_t  act;     /* 实测 counts/s */
+  int16_t  tgt;     /* 目标 counts/s（转弯时 = 0，用不到）*/
+  int16_t  act;     /* 实测 counts/s（左轮）*/
   int16_t  out;     /* 输出占空比 ×1000（0.412 -> 412）*/
   int16_t  err;     /* 误差 = 目标 − 实测 */
-  int16_t  act_r;   /* 右轮实测（用来对比两轮）*/
+  int16_t  act_r;   /* 右轮实测 */
   int16_t  out_r;   /* 右轮输出 ×1000 */
-  int16_t  pad;     /* 对齐用，凑成 16 字节 */
+  /* 🔴 2026-10-02 扩展：**转弯模式**。
+   *    转向环每 10 ms 算一次，而它最关键的指标是**超调**（过程量）——
+   *    只看"停稳后的终点误差"会把整个过冲/回摆过程漏掉（用户点破过）。
+   *    这里把航向与偏航率一起记进黑匣子，就能按 100 Hz 看完整的转弯曲线。*/
+  int16_t  heading; /* 航向角 ×10（+873 = +87.3°）*/
+  int16_t  yawrate; /* 偏航率 ×10 */
+  int16_t  turn;    /* 1 = 转弯进行中 */
+  int16_t  pad;
 } bb_sample_t;
 
 static bb_sample_t s_buf[BB_CAP];
@@ -85,14 +94,18 @@ void bb_record(void)
   }
 
   bb_sample_t *b = &s_buf[s_n];
-  b->t_ms  = bsp_millis();
-  b->tgt   = (int16_t)speed_target(SPD_WHEEL_L);
-  b->act   = (int16_t)speed_actual(SPD_WHEEL_L);
-  b->out   = (int16_t)(speed_output(SPD_WHEEL_L) * 1000.0f);
-  b->err   = (int16_t)(b->tgt - b->act);
-  b->act_r = (int16_t)speed_actual(SPD_WHEEL_R);
-  b->out_r = (int16_t)(speed_output(SPD_WHEEL_R) * 1000.0f);
-  b->pad   = 0;
+  b->t_ms    = bsp_millis();
+  b->tgt     = (int16_t)speed_target(SPD_WHEEL_L);
+  b->act     = (int16_t)speed_actual(SPD_WHEEL_L);
+  b->out     = (int16_t)(speed_output(SPD_WHEEL_L) * 1000.0f);
+  b->err     = (int16_t)(b->tgt - b->act);
+  b->act_r   = (int16_t)speed_actual(SPD_WHEEL_R);
+  b->out_r   = (int16_t)(speed_output(SPD_WHEEL_R) * 1000.0f);
+  /* 转弯模式：航向与偏航率（×10 保留一位小数）*/
+  b->heading = (int16_t)(imu_heading()  * 10.0f);
+  b->yawrate = (int16_t)(imu_yaw_rate() * 10.0f);
+  b->turn    = (int16_t)(turn_busy() ? 1 : 0);
+  b->pad     = 0;
 
   s_n++;
 }
@@ -113,7 +126,8 @@ void bb_dump(void)
     return;
   }
 
-  printf("BB: 共 %u 条，格式 t_ms,tgt,act,out,err,act_r,out_r（out 是占空比×1000）\r\n", (unsigned)s_n);
+  printf("BB: 共 %u 条\r\n", (unsigned)s_n);
+  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn\r\n");
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
@@ -125,9 +139,10 @@ void bb_dump(void)
       /* 空转等中断把缓冲发出去（TXE 中断在后台干活）*/
     }
 
-    printf("B,%lu,%d,%d,%d,%d,%d,%d\r\n",
+    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
            (unsigned long)b->t_ms, (int)b->tgt, (int)b->act, (int)b->out,
-           (int)b->err, (int)b->act_r, (int)b->out_r);
+           (int)b->err, (int)b->act_r, (int)b->out_r,
+           (int)b->heading, (int)b->yawrate, (int)b->turn);
   }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
 }
