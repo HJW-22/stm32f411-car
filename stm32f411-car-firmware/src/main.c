@@ -688,7 +688,8 @@ int main(void)
       }
       if (st) printf(" | 堵转!");
       if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
-      if (track_following()) printf(" | TRK=%+.3f%s", (double)track_last_error(),
+      if (track_following()) printf(" | TRK=%+.3f/0x%02X%s", (double)track_last_error(),
+                                    (unsigned)track_bitmap(),
                                     track_line_lost() ? "(丢线)" : "");
       if (tof_online()) {
         uint16_t mm = tof_read_mm();

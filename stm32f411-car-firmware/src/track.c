@@ -149,6 +149,21 @@ float   track_last_error(void)   { return s_last_err; }
 uint8_t track_line_lost(void)    { return s_lost; }
 uint8_t track_channel_count(void){ return s_pressed; }
 
+uint16_t track_raw(uint8_t ch)   { return (ch < TRK_CHANNELS) ? s_v[ch] : 0; }
+
+uint8_t track_bitmap(void)
+{
+  uint8_t bm = 0;
+  for (uint8_t i = 0; i < TRK_CHANNELS; i++) {
+#if TRK_BLACK_IS_HIGH
+    if (s_v[i] > 3000U) bm |= (uint8_t)(1U << i);
+#else
+    if (s_v[i] < 1000U) bm |= (uint8_t)(1U << i);
+#endif
+  }
+  return bm;
+}
+
 void track_tick(void)
 {
   uint32_t now = bsp_millis();

@@ -83,6 +83,16 @@
     </div>
 
     <div class="card">
+      <h2>小车姿态 · 俯视实时</h2>
+      <canvas id="pose" style="height:200px"></canvas>
+      <div class="hint" style="margin-top:6px">
+        <span style="color:#f85149">●</span> 8 路灰度（红 = 压到黑线）&nbsp;
+        <span style="color:#7ee2a8">▮</span> 激光测距扇形 &nbsp;
+        <span style="color:#388bfd">▲</span> 航向（BMI270 接入后生效）
+      </div>
+    </div>
+
+    <div class="card">
       <h2>转速曲线（左轮 / 右轮，最近 60 秒）</h2>
       <canvas id="chart"></canvas>
       <div class="hint" style="margin-top:6px">
@@ -297,10 +307,93 @@ function onTelem(m){
     $('spdinfo').textContent = '闭环未启动 —— L/R 滑块直接给占空比（开环）';
   }
   // 巡线状态（遥测里 TRK=... 时显示）
-  if (m.raw_trk !== undefined) {
-    $('trkinfo').innerHTML = `🛣️ 巡线中　偏差 <b>${m.raw_trk}</b>`
+  if (m.trk !== undefined) {
+    pose.bm = m.bm || 0; pose.trk = m.trk; pose.lost = !!m.lost;
+    $('trkinfo').innerHTML = `🛣️ 巡线中　偏差 <b>${m.trk.toFixed(3)}</b>　压线 ${(m.bm||0).toString(2).padStart(8,'0')}`
       + (m.lost ? '　<b style="color:#f85149">丢线！</b>' : '');
   }
+  if (m.tof !== undefined) pose.tof = m.tof;
+  pose.spd = Math.max(Math.abs(lrpm), Math.abs(rrpm)) / 350;
+  drawPose();
+}
+
+// ============================================================ 姿态画布（俯视）
+const pose = { bm: 0, trk: 0, tof: null, spd: 0, lost: false, ang: 0 };
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+function drawPose() {
+  const c = $('pose'); if (!c) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h * 0.66, carW = 92, carL = 118;
+  const off = Math.max(-1, Math.min(1, pose.trk)) * 30;   // 线相对车身中心的偏移
+
+  // 地面 + 黑胶带（用偏差反推线在车下的位置）
+  g.fillStyle = '#20262d'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#0a0d10'; g.lineWidth = 8; g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(cx + off * 3.2, 0);
+  g.quadraticCurveTo(cx + off * 1.6, cy * 0.6, cx + off, h);
+  g.stroke();
+
+  // TOF 扇形
+  if (pose.tof !== null && pose.tof !== undefined) {
+    const d = Math.min(pose.tof, 2500) / 2500;
+    const gd = g.createLinearGradient(0, cy - carL / 2, 0, 0);
+    gd.addColorStop(0, 'rgba(63,185,80,.40)');
+    gd.addColorStop(1, 'rgba(63,185,80,0)');
+    g.fillStyle = gd;
+    g.beginPath();
+    g.moveTo(cx - 14, cy - carL / 2);
+    g.lineTo(cx - 14 - 46 * d, cy - carL / 2 - 200 * d);
+    g.lineTo(cx + 14 + 46 * d, cy - carL / 2 - 200 * d);
+    g.lineTo(cx + 14, cy - carL / 2);
+    g.closePath(); g.fill();
+    g.fillStyle = '#7ee2a8'; g.font = '11px Consolas,monospace'; g.textAlign = 'center';
+    g.fillText(pose.tof + ' mm', cx, Math.max(11, cy - carL / 2 - 200 * d - 3));
+  }
+
+  // 车身
+  g.save(); g.translate(cx, cy);
+  g.fillStyle = '#2b333d'; g.strokeStyle = '#3fb950'; g.lineWidth = 2;
+  roundRect(g, -carW / 2, -carL / 2, carW, carL, 8); g.fill(); g.stroke();
+
+  // 车轮：转速越快越亮
+  const sp = Math.min(1, Math.abs(pose.spd));
+  g.fillStyle = `rgb(${20 + sp * 40},${20 + sp * 60},${30 + sp * 80})`;
+  [[-carW / 2 - 7, -carL / 2 + 14], [-carW / 2 - 7, carL / 2 - 38],
+   [carW / 2 - 3, -carL / 2 + 14], [carW / 2 - 3, carL / 2 - 38]]
+    .forEach(([x, y]) => g.fillRect(x, y, 10, 24));
+
+  // 8 路灰度（车头那一条）
+  for (let i = 0; i < 8; i++) {
+    const on = (pose.bm >> i) & 1;
+    g.beginPath();
+    g.arc(-carW / 2 + 7 + i * (carW - 14) / 7, -carL / 2 + 6, 3.6, 0, 6.2832);
+    g.fillStyle = on ? '#f85149' : '#57606a';
+    g.fill();
+  }
+  // 航向指针（BMI270 接入后把 pose.ang 接上真实航向即可）
+  g.strokeStyle = '#388bfd'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, 0);
+  g.lineTo(Math.sin(pose.ang) * 30, -Math.cos(pose.ang) * 30);
+  g.stroke();
+  g.fillStyle = '#388bfd';
+  g.beginPath();
+  g.arc(Math.sin(pose.ang) * 30, -Math.cos(pose.ang) * 30, 3, 0, 6.2832);
+  g.fill();
+  g.restore();
 }
 
 // ============================================================ 曲线
@@ -452,6 +545,7 @@ window.addEventListener('beforeunload', () => {
 // ============================================================ 启动
 logLine('sys', '控制台已加载。解锁后才可驱动；急停 = 空格 或 ⛔ 按钮。');
 connect();
+drawPose();
 setInterval(()=>{ if (lastTelem) $('h_age').textContent = '最后遥测 ' + ((Date.now() - lastTelem.ms - (Date.now()-performance.now())) | 0) + 'ms'; }, 1000);
 </script>
 </body>

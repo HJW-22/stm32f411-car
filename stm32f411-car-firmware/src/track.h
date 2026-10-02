@@ -26,6 +26,8 @@
 
 void   track_init(void);
 void   track_read_all(uint16_t *v);          /* v[0..7] = X1..X8 的 ADC 值 (0~4095) */
+uint16_t track_raw(uint8_t ch);              /* 上一次读数里第 ch 路的原始值（网页画图用）*/
+uint8_t  track_bitmap(void);                 /* 8 路压线位图：bit0=X1 … bit7=X8 */
 float  track_error(const uint16_t *v);       /* 偏差：-1.0(线在最左) ~ +1.0(最右)，0=居中 */
 
 /* ---- 巡线闭环（叠加在速度环之上：基础速度 ± 转向量）---- */

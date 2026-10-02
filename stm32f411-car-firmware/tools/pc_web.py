@@ -47,6 +47,10 @@ TELEM_RE = re.compile(
     r'(?:\s*\|\s*SPD tgt=(?P<stl>[+-][\d.]+)/(?P<str>[+-][\d.]+)'
     r'\s+act=(?P<sal>[+-][\d.]+)/(?P<sar>[+-][\d.]+)'
     r'\s+d=(?P<sdl>[+-][\d.]+)/(?P<sdr>[+-][\d.]+))?'
+    # 巡线：TRK=偏差/位图(丢线)
+    r'(?:\s*\|\s*TRK=(?P<trk>[+-][\d.]+)(?:/0x(?P<bm>[0-9A-Fa-f]{2}))?(?P<lost>\(丢线\))?)?'
+    # 测距：TOF=123mm 或 TOF=--
+    r'(?:\s*\|\s*TOF=(?P<tof>\d+|--))?'
 )
 KEY_RE = re.compile(r'\[KEY\]\s*(?P<from>\d+)\s*->\s*(?P<to>\d+)\s*\(raw=(?P<raw>\d+),\s*(?P<v>[\d.]+)\s*V\)')
 
@@ -183,6 +187,12 @@ def handle_car_line(line):
                 'act':  [float(d['sal']), float(d['sar'])],
                 'duty': [float(d['sdl']), float(d['sdr'])],
             }
+        if d.get('trk') is not None:           # 巡线开着才有
+            telem['trk'] = float(d['trk'])
+            telem['bm']  = int(d['bm'], 16) if d.get('bm') else 0
+            telem['lost'] = bool(d.get('lost'))
+        if d.get('tof') is not None:           # 测距
+            telem['tof'] = None if d['tof'] == '--' else int(d['tof'])
         _state['last_telem'] = telem
         broadcast({'t': 'telem', **telem})
         log('RX  ' + line)
