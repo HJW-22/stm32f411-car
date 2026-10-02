@@ -22,6 +22,7 @@
 #include "hmi.h"
 #include "speed.h"
 #include "tof.h"
+#include "track.h"
 #include "wifi_config.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -158,7 +159,12 @@ static void adc_init(void)
   g.Pin = KEY_ADC_PIN | BAT_ADC_PIN;
   g.Mode = GPIO_MODE_ANALOG;
   g.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(ADC_GPIO_PORT, &g);
+  HAL_GPIO_Init(ADC_GPIO_PORT, &g);      /* PB0 = 按键梯田, PB1 = 电池电压 */
+
+  /* 🔴 PA4 = 循迹模块 OUT（ADC1_IN4）也要配成模拟输入：
+   *    不配的话引脚停在复位后的"浮空输入"，数字输入缓冲还开着，会引进噪声。*/
+  g.Pin = TRK_OUT_PIN;
+  HAL_GPIO_Init(TRK_GPIO_PORT, &g);      /* PA4 */
 
   hadc1.Instance = ADC1;
   hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;   /* 100/4 = 25 MHz, 上限 36 MHz */
@@ -196,6 +202,12 @@ static float battery_volts(void)
   return (float)adc_read(ADC_CHANNEL_9) * BAT_MV_PER_COUNT / 1000.0f;   /* PB1 = ADC1_IN9 */
 }
 
+/* 给其它模块用的 ADC 读入口（track.c 要读 PA4 = ADC1_IN4 的 8 路灰度）*/
+uint16_t board_adc_read(uint32_t channel)
+{
+  return adc_read(channel);
+}
+
 /* ---------------------------------------------------------------- TCP 命令处理
  * 协议：一行一条，大小写不限，行尾 \r\n
  *   L 0.3   左轮占空比（最大 ±CMD_DUTY_MAX）
@@ -210,6 +222,51 @@ static float clampf(float v, float lo, float hi)
   if (v < lo) return lo;
   if (v > hi) return hi;
   return v;
+}
+
+/* ---------------------------------------------------------------- 参数解析小工具
+ * 🔴 别用 sscanf("%f")！newlib-nano 默认**不支持 scanf 的浮点转换**，
+ *    需要链接选项 `-u _scanf_float` 才生效 —— 不加的话它**静默失败**（返回 0 个转换），
+ *    表现为"命令没反应/落进用法提示"。踩过一次：A S / G S / G K / P / U 全部失效。
+ *    atof() 不受影响（它走 strtod，nano 里是完整的），所以这里手工切词。*/
+
+/* 解析 " <字母> <浮点> [<浮点>]"；返回大写后的字母（没有则 0），a/b 为后续数值 */
+static char parse_sub(const char *s, float *a, float *b)
+{
+  const char *p = s;
+  char c;
+
+  if (a) *a = 0.0f;
+  if (b) *b = 0.0f;
+
+  while ((*p == ' ') || (*p == '\t')) p++;
+  if (*p == '\0') return 0;
+
+  c = *p++;
+  if ((c >= 'a') && (c <= 'z')) c = (char)(c - 'a' + 'A');
+
+  while ((*p == ' ') || (*p == '\t')) p++;
+  if (a && (*p != '\0')) *a = (float)atof(p);
+  while ((*p != '\0') && (*p != ' ') && (*p != '\t')) p++;   /* 跳过第一个数 */
+  while ((*p == ' ') || (*p == '\t')) p++;
+  if (b && (*p != '\0')) *b = (float)atof(p);
+
+  return c;
+}
+
+/* 解析最多 n 个浮点数（用于 P <kp> <ki> [kd]）；返回实际解析到的个数 */
+static int parse_floats(const char *s, float *v, int n)
+{
+  const char *p = s;
+  int cnt = 0;
+
+  while (cnt < n) {
+    while ((*p == ' ') || (*p == '\t')) p++;
+    if (*p == '\0') break;
+    v[cnt++] = (float)atof(p);
+    while ((*p != '\0') && (*p != ' ') && (*p != '\t')) p++;
+  }
+  return cnt;
 }
 
 static void cmd_help(void)
@@ -229,6 +286,9 @@ static void cmd_help(void)
   printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
   printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
   printf("  A S <m/s> / A T <mm>   设巡航速度 / 障碍阈值\r\n");
+  printf("  ---- 8 路灰度巡线（依赖速度环）----\r\n");
+  printf("  G       读一次 8 路灰度 + 偏差\r\n");
+  printf("  G 1/0   开/关巡线；G S <m/s> 基础速度；G K <kp> <kd> 转向参数\r\n");
   printf("  ---- 速度环 S3（闭环，会覆盖 L/R）----\r\n");
   printf("  V <m/s> 两轮按这个速度闭环，例：V 0.5\r\n");
   printf("  U L|R|B <counts/s>  原始目标（调参用），例：U B 3000\r\n");
@@ -286,6 +346,7 @@ static void cmd_handle(char *s)
 
     case 'X':
       auto_enable(0);               /* 急停也要关自动避障 */
+      track_follow(0);              /* 以及巡线 */
       speed_enable(0);              /* 以及退出速度环 */
       g_duty_l = 0.0f;
       g_duty_r = 0.0f;
@@ -372,12 +433,17 @@ static void cmd_handle(char *s)
 
     case 'U':                       /* U L|R|B <counts/s>  原始目标（调参用）*/
     {
-      char  w   = 'B';
+      char  w = 'B';
       float cps = 0.0f;
-      if (sscanf(s + 1, " %c %f", &w, &cps) == 2) {
-        if ((w == 'L') || (w == 'l'))      speed_set_target(SPD_WHEEL_L, cps);
-        else if ((w == 'R') || (w == 'r')) speed_set_target(SPD_WHEEL_R, cps);
-        else                               speed_set_both(cps);
+      if (parse_sub(s + 1, &cps, 0) != 0) {      /* 解析 "L|R|B <counts/s>" */
+        const char *p = s + 1;
+        while ((*p == ' ') || (*p == '\t')) p++;
+        w = *p;
+        if ((w >= 'a') && (w <= 'z')) w = (char)(w - 'a' + 'A');
+        if ((w == 'L') || (w == 'R')) { /* 保持 */ } else { w = 'B'; }
+        if (w == 'L')      speed_set_target(SPD_WHEEL_L, cps);
+        else if (w == 'R') speed_set_target(SPD_WHEEL_R, cps);
+        else               speed_set_both(cps);
         speed_enable(1);
         printf("OK  %c 目标 %+.0f counts/s（%+.0f rpm / %+.3f m/s）\r\n", w,
                (double)cps, (double)(cps / SPD_COUNTS_PER_RPM), (double)(cps / SPD_COUNTS_PER_MPS));
@@ -390,9 +456,10 @@ static void cmd_handle(char *s)
     case 'P':                       /* P <kp> <ki> [kd]  设 PID 参数 */
     {
       float kp = 0.0f, ki = 0.0f, kd = 0.0f;
-      int   n  = sscanf(s + 1, "%f %f %f", &kp, &ki, &kd);
+      float g[3];
+      int   n  = parse_floats(s + 1, g, 3);
       if (n >= 2) {
-        if (n < 3) kd = 0.0f;
+        kp = g[0]; ki = g[1]; kd = (n >= 3) ? g[2] : 0.0f;
         speed_set_gains(kp, ki, kd);
         printf("OK  PID  kp=%.6f  ki=%.6f  kd=%.6f\r\n",
                (double)kp, (double)ki, (double)kd);
@@ -437,11 +504,11 @@ static void cmd_handle(char *s)
 
     case 'A':                       /* A 0/1 | A S <m/s> | A T <mm>   自动避障 */
     {
-      char  sub = 0;
+      char  sub;
       float val = 0.0f;
-      int   n   = sscanf(s + 1, " %c %f", &sub, &val);
+      sub = parse_sub(s + 1, &val, 0);
 
-      if ((n == 1) && (sub == '0' || sub == '1')) {
+      if (sub == '0' || sub == '1') {
         if (sub == '1') {
           if (!tof_online()) {
             printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
@@ -454,14 +521,48 @@ static void cmd_handle(char *s)
           auto_enable(0);
           printf("OK  自动避障 OFF（已停车）\r\n");
         }
-      } else if ((n == 2) && (sub == 'S' || sub == 's')) {
+      } else if (sub == 'S') {
         auto_set_speed(val);
         printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
-      } else if ((n == 2) && (sub == 'T' || sub == 't')) {
+      } else if (sub == 'T') {
         auto_set_threshold((uint16_t)val);
         printf("OK  障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
       } else {
         printf("ERR 用法: A 1 = 开 / A 0 = 关 / A S <m/s> / A T <mm>\r\n");
+      }
+      break;
+    }
+
+    case 'G':                       /* 8 路灰度：G=读数 · G 1|0=巡线开关 · G S=速度 · G K=参数 */
+    {
+      char  sub;
+      float a = 0.0f, b = 0.0f;
+      sub = parse_sub(s + 1, &a, &b);
+
+      /* ⚠️ 空字符串时 sscanf 返回 EOF，所以这里用"没解析到字母"判断 */
+      if (sub == 0) {                            /* 只发 G：读一次 8 路 */
+        uint16_t v[TRK_CHANNELS];
+        track_read_all(v);
+        printf("OK  灰度 X1..X8:");
+        for (int i = 0; i < TRK_CHANNELS; i++) printf(" %4u", (unsigned)v[i]);
+        printf("\r\n");
+        printf("    偏差 = %+.3f %s压线通道数 = %u\r\n",
+               (double)track_error(v), track_line_lost() ? "【丢线】" : "",
+               (unsigned)track_channel_count());
+      } else if (sub == '0' || sub == '1') {
+        track_follow((uint8_t)(sub - '0'));
+        printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n",
+               track_following() ? "ON" : "OFF", (double)track_speed());
+      } else if (sub == 'S') {
+        track_set_speed(a);
+        printf("OK  巡线基础速度 = %.2f m/s\r\n", (double)track_speed());
+      } else if (sub == 'K') {
+        float kp, kd;
+        track_set_gains(a, b);
+        track_get_gains(&kp, &kd);
+        printf("OK  巡线 kp=%.3f kd=%.3f\r\n", (double)kp, (double)kd);
+      } else {
+        printf("ERR 用法: G = 读数 / G 1|0 = 巡线开关 / G S <m/s> / G K <kp> <kd>\r\n");
       }
       break;
     }
@@ -509,6 +610,7 @@ int main(void)
   enc_init();                 /* TIM3/TIM4 编码器接口（S2）*/
   speed_init();               /* 速度环 S3 —— 默认关闭，用 V / U 命令打开 */
   auto_init();                /* 自动避障 —— 默认关闭，用 A 命令打开 */
+  track_init();               /* 8 路灰度循迹 —— 默认关闭，用 G 命令打开 */
   adc_init();
   hmi_led_init();             /* WS2812B（PB2 bit-bang）*/
   hmi_led_set(0, 0, 32);      /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
@@ -553,6 +655,7 @@ int main(void)
     enc_poll();                 /* 尽量频繁：编码器增量累加（速度环 + 遥测共用同一份数据）*/
     speed_tick();               /* 速度环：内部按 10 ms 自定时；没打开就立刻返回 */
     auto_tick();                /* 自动避障状态机：没打开就立刻返回 */
+    track_tick();               /* 巡线闭环：内部 5 ms 自定时；没打开就立刻返回 */
 
     /* --- 按键事件：50 ms 轮询，键值一变就打一行（1 Hz 遥测会漏掉快按）--- */
     if (bsp_millis() - t_key >= 50U) {
@@ -571,8 +674,8 @@ int main(void)
     /* 每 1 s 打一次状态（含编码器增量 = 过去 1 秒的 counts，÷14.56 就是 rpm）*/
     if (g_telemetry && (bsp_millis() - t_print >= 1000U)) {
       t_print = bsp_millis();
-      int32_t dl = enc_take_left();
-      int32_t dr = enc_take_right();
+      int32_t dl = enc_take(ENC_C_TELEM, 0);
+      int32_t dr = enc_take(ENC_C_TELEM, 1);
       uint8_t st = speed_stalled();
       printf("[%6lu ms] VBAT=%.2f V L=%+.2f R=%+.2f | encL=%+6ld encR=%+6ld | KEY=%u | W=%s",
              (unsigned long)bsp_millis(), battery_volts(), g_duty_l, g_duty_r,
@@ -585,6 +688,8 @@ int main(void)
       }
       if (st) printf(" | 堵转!");
       if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
+      if (track_following()) printf(" | TRK=%+.3f%s", (double)track_last_error(),
+                                    track_line_lost() ? "(丢线)" : "");
       if (tof_online()) {
         uint16_t mm = tof_read_mm();
         if (mm == TOF_MM_INVALID) printf(" | TOF=--");

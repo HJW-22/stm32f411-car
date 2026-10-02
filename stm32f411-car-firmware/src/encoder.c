@@ -18,10 +18,9 @@ TIM_HandleTypeDef htim4;
 static int16_t s_last_l = 0;
 static int16_t s_last_r = 0;
 
-/* 累计器（函数见文件末尾 enc_poll / enc_take_*）——
+/* 累计器（函数见文件末尾 enc_poll / enc_take）——
  * 声明放这里是因为 enc_reset() 也要清它们 */
-static int32_t s_acc_l = 0;
-static int32_t s_acc_r = 0;
+static int32_t s_acc[ENC_C_COUNT][2];
 
 /* 🔴 2026-10-01 实测：两轮都发"前进"命令时，
  *      右编码器 counts 递增（+）✅、左编码器 counts 递减（−）❌
@@ -104,32 +103,32 @@ void enc_reset(void)
   __HAL_TIM_SET_COUNTER(&htim4, 0);
   s_last_l = 0;
   s_last_r = 0;
-  s_acc_l  = 0;
-  s_acc_r  = 0;
+  for (int i = 0; i < ENC_C_COUNT; i++) { s_acc[i][0] = 0; s_acc[i][1] = 0; }
 }
 
 /* ---------------------------------------------------------------- 累计器
- * 速度环按 10 ms 取一次、遥测按 1 s 取一次，两者都要编码器数据。
+ * 速度环按 10 ms 取一次、遥测按 1 s 取一次、自动避障按转向取一次，
  * 直接在各自的地方调 enc_left_delta() 会互相偷数据（它是读了就清零的），
- * 所以改成：主循环里尽量频繁地 enc_poll() 累加，各使用者 enc_take_xxx() 取走。
- * （s_acc_l / s_acc_r 的声明在文件开头，因为 enc_reset() 也要清它们）*/
+ * 所以改成：主循环里尽量频繁地 enc_poll() 累加，各使用者 enc_take(id, wheel) 取走。
+ * （s_acc 的声明在文件开头，因为 enc_reset() 也要清它）*/
 
 void enc_poll(void)
 {
-  s_acc_l += enc_left_delta();
-  s_acc_r += enc_right_delta();
+  int32_t dl = enc_left_delta();
+  int32_t dr = enc_right_delta();
+
+  for (int i = 0; i < ENC_C_COUNT; i++) {
+    s_acc[i][0] += dl;
+    s_acc[i][1] += dr;
+  }
 }
 
-int32_t enc_take_left(void)
+int32_t enc_take(int consumer, int wheel)
 {
-  int32_t v = s_acc_l;
-  s_acc_l = 0;
-  return v;
-}
+  int32_t v;
 
-int32_t enc_take_right(void)
-{
-  int32_t v = s_acc_r;
-  s_acc_r = 0;
+  if (consumer < 0 || consumer >= ENC_C_COUNT || wheel < 0 || wheel > 1) return 0;
+  v = s_acc[consumer][wheel];
+  s_acc[consumer][wheel] = 0;
   return v;
 }

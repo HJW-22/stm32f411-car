@@ -67,8 +67,8 @@ void speed_enable(uint8_t on)
     motor_drive(0.0f, 0.0f);          /* 退出速度环 -> 立刻停，不要留着上一次的占空比 */
   } else {
     s_t_last = bsp_millis();
-    enc_take_left();                  /* 丢掉切换瞬间的旧累计值 */
-    enc_take_right();
+    enc_take(ENC_C_SPEED, 0);         /* 丢掉切换瞬间的旧累计值 */
+    enc_take(ENC_C_SPEED, 1);
   }
 }
 
@@ -174,8 +174,8 @@ void speed_tick(void)
   s_t_last = now;
   if (dt < 0.003f) dt = 0.003f;        /* 防除零 / 抖动 */
 
-  dl = enc_take_left();
-  dr = enc_take_right();
+  dl = enc_take(ENC_C_SPEED, 0);
+  dr = enc_take(ENC_C_SPEED, 1);
 
   run_wheel(&s_w[SPD_WHEEL_L], 0, dl, dt);
   run_wheel(&s_w[SPD_WHEEL_R], 1, dr, dt);

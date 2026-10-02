@@ -1,0 +1,43 @@
+/**
+ * @file    track.h
+ * @brief   8 路灰度循迹（CN1）—— 通道选择 + ADC 读灰度值
+ *
+ *  硬件（硬件手册 §4.2 / §5.3 / §8.9）：
+ *    CN1（XH2.54-6P）：1=5V · 2=AD2 · 3=AD1 · 4=AD0 · 5=OUT · 6=GND
+ *    本板：PA5=AD0 · PA6=AD1 · PA7=AD2（输出）· PA4=OUT（**ADC1_IN4**）
+ *
+ *  通道真值表（厂家，AD2/AD1/AD0 = bit2/1/0）：
+ *    X1=000  X2=001  X3=010  X4=011  X5=100  X6=101  X7=110  X8=111
+ *    丝印 X1→X8 就是**车头方向从左到右**。
+ *
+ *  读法：设地址 → 等 ~60 µs 稳定 → 读 PA4。
+ *  我们配的是 **ADC**，所以拿到的是 0~4095 的连续灰度（比数字量强得多）；
+ *  若模块只输出数字量，读出来就只有 0 / 4095 两个极端值，同样能用。
+ *
+ *  极性：**白 = 高、黑线 = 低**（模块 OUT 的逻辑）。
+ */
+#ifndef __TRACK_H
+#define __TRACK_H
+
+#include "board.h"
+#include <stdint.h>
+
+#define TRK_CHANNELS    8
+
+void   track_init(void);
+void   track_read_all(uint16_t *v);          /* v[0..7] = X1..X8 的 ADC 值 (0~4095) */
+float  track_error(const uint16_t *v);       /* 偏差：-1.0(线在最左) ~ +1.0(最右)，0=居中 */
+
+/* ---- 巡线闭环（叠加在速度环之上：基础速度 ± 转向量）---- */
+void   track_follow(uint8_t on);             /* 开/关巡线 */
+uint8_t track_following(void);
+void   track_set_speed(float mps);           /* 基础速度 */
+float  track_speed(void);
+void   track_set_gains(float kp, float kd);  /* 转向 P / D */
+void   track_get_gains(float *kp, float *kd);
+void   track_tick(void);                     /* 主循环里反复调用（内部 5 ms 自定时）*/
+float  track_last_error(void);
+uint8_t track_line_lost(void);               /* 8 路全白 = 丢线 */
+uint8_t track_channel_count(void);           /* 上一次读数里"压线"的通道数 */
+
+#endif /* __TRACK_H */

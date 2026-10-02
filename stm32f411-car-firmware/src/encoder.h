@@ -16,12 +16,17 @@ int32_t enc_left_delta(void);     /* 读取并清零：自上次调用以来的�
 int32_t enc_right_delta(void);
 void    enc_reset(void);
 
-/* ---- 累计器 API（给"多个使用者"共享，例如速度环 10 ms + 遥测 1 s）----
- * 🔴 enc_left_delta() 是"读了就清零"的，两个使用者同时用会互相偷数据。
- *    所以在主循环里尽量频繁地调 enc_poll() 做累加，
- *    谁要数据就 enc_take_xxx() 取走"自己那一份"。*/
+/* ---- 累计器 API：多个使用者各取各的一份 ----
+ * 🔴 enc_left_delta() 是"读了就清零"的，两个使用者同时用会互相偷数据
+ *    （踩过一次：速度环每 10 ms 取空一次，1 秒的遥测只能捡到 10 ms 的残留，
+ *      网页上转速直接小 100 倍）。
+ *    所以在主循环里尽量频繁地 enc_poll() 累加，各使用者用 enc_take(id, wheel) 取走自己那份。*/
+#define ENC_C_SPEED   0     /* 速度环：10 ms 一次 */
+#define ENC_C_TELEM   1     /* 遥测：1 s 一次 */
+#define ENC_C_AUTO    2     /* 自动避障：转向里程 */
+#define ENC_C_COUNT   3
+
 void    enc_poll(void);
-int32_t enc_take_left(void);
-int32_t enc_take_right(void);
+int32_t enc_take(int consumer, int wheel);   /* wheel: 0 = 左轮, 1 = 右轮 */
 
 #endif /* __ENCODER_H */
