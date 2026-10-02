@@ -284,8 +284,9 @@
         <kbd>空格</kbd> 停车<br>
         <b>按一下就走、一直走；再按同一个键 / 按空格才停</b>（不用一直按住 ——
         车会跑远，按住没法开）。速度用下面的滑块设：
-        <input type="range" id="kspd" min="10" max="100" value="35" step="5" style="width:100%;margin-top:6px">
-        <span id="kspdv">35</span>% 占空比
+        <input type="range" id="kspd" min="10" max="100" value="60" step="5" style="width:100%;margin-top:6px">
+        <span id="kspdv">60</span>% 占空比
+        <br><b style="color:#f0883e">⚠️ 低于 42% 车不会动</b>（电机死区实测 0.42，不是故障）
       </div>
       <div class="row" style="margin-top:8px">
         <span class="hint" id="driveinfo" style="flex:1;font-weight:700">已停车</span>
@@ -305,7 +306,7 @@
   </section>
 </main>
 
-<script data-ver="2026-10-03e">
+<script data-ver="2026-10-03f">
 // ============================================================ 常量
 const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
 const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
