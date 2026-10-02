@@ -15,11 +15,13 @@
  *         `MOT_R_INVERT = 1`：实测右轮正 PWM 是后退，取反后才与左轮一致。
  */
 #include "board.h"
+#include "auto.h"
 #include "bsp.h"
 #include "encoder.h"
 #include "esp8266.h"
 #include "hmi.h"
 #include "speed.h"
+#include "tof.h"
 #include "wifi_config.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -223,6 +225,10 @@ static void cmd_help(void)
   printf("  F <kHz> 改电机 PWM 频率（1~30，默认 20）\r\n");
   printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
+  printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
+  printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
+  printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
+  printf("  A S <m/s> / A T <mm>   设巡航速度 / 障碍阈值\r\n");
   printf("  ---- 速度环 S3（闭环，会覆盖 L/R）----\r\n");
   printf("  V <m/s> 两轮按这个速度闭环，例：V 0.5\r\n");
   printf("  U L|R|B <counts/s>  原始目标（调参用），例：U B 3000\r\n");
@@ -279,7 +285,8 @@ static void cmd_handle(char *s)
       break;
 
     case 'X':
-      speed_enable(0);              /* 急停也要退出速度环 */
+      auto_enable(0);               /* 急停也要关自动避障 */
+      speed_enable(0);              /* 以及退出速度环 */
       g_duty_l = 0.0f;
       g_duty_r = 0.0f;
       motor_stop();
@@ -428,6 +435,55 @@ static void cmd_handle(char *s)
       break;
     }
 
+    case 'A':                       /* A 0/1 | A S <m/s> | A T <mm>   自动避障 */
+    {
+      char  sub = 0;
+      float val = 0.0f;
+      int   n   = sscanf(s + 1, " %c %f", &sub, &val);
+
+      if ((n == 1) && (sub == '0' || sub == '1')) {
+        if (sub == '1') {
+          if (!tof_online()) {
+            printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
+            break;
+          }
+          auto_enable(1);
+          printf("OK  自动避障 ON：巡航 %.2f m/s，障碍阈值 %u mm（前进→后退→转向，左右交替）\r\n",
+                 (double)auto_speed(), (unsigned)auto_threshold());
+        } else {
+          auto_enable(0);
+          printf("OK  自动避障 OFF（已停车）\r\n");
+        }
+      } else if ((n == 2) && (sub == 'S' || sub == 's')) {
+        auto_set_speed(val);
+        printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
+      } else if ((n == 2) && (sub == 'T' || sub == 't')) {
+        auto_set_threshold((uint16_t)val);
+        printf("OK  障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+      } else {
+        printf("ERR 用法: A 1 = 开 / A 0 = 关 / A S <m/s> / A T <mm>\r\n");
+      }
+      break;
+    }
+
+    case 'D':                       /* D  测距（VL53L1X）*/
+    {
+      uint16_t mm;
+      if (!tof_online()) {
+        printf("ERR TOF 未就绪（初始化失败）\r\n");
+        tof_dump_bus();
+        break;
+      }
+      mm = tof_read_mm();
+      if (mm == TOF_MM_INVALID) {
+        printf("OK  TOF 无效 (RangeStatus=%u) —— 太远/太近/反光太弱/正在测下一帧\r\n",
+               (unsigned)tof_range_status());
+      } else {
+        printf("OK  TOF %u mm (RangeStatus=%u)\r\n", (unsigned)mm, (unsigned)tof_range_status());
+      }
+      break;
+    }
+
     case 'T':
       g_telemetry = (uint8_t)(g_telemetry ? 0U : 1U);
       printf("OK  遥测 %s\r\n", g_telemetry ? "开" : "关");
@@ -452,11 +508,13 @@ int main(void)
   motor_pwm_init();           /* 先把 TIM2 起起来，但占空比全 0 */
   enc_init();                 /* TIM3/TIM4 编码器接口（S2）*/
   speed_init();               /* 速度环 S3 —— 默认关闭，用 V / U 命令打开 */
+  auto_init();                /* 自动避障 —— 默认关闭，用 A 命令打开 */
   adc_init();
   hmi_led_init();             /* WS2812B（PB2 bit-bang）*/
   hmi_led_set(0, 0, 32);      /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
   hmi_tft_init();             /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
   hmi_tft_bars();             /* 🔴 开机必须画一屏！只 init 不画 = 显存是随机值 → 花屏 */
+  tof_init();                 /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
 
   printf("\r\n\r\n");
   printf("========================================\r\n");
@@ -494,6 +552,7 @@ int main(void)
 
     enc_poll();                 /* 尽量频繁：编码器增量累加（速度环 + 遥测共用同一份数据）*/
     speed_tick();               /* 速度环：内部按 10 ms 自定时；没打开就立刻返回 */
+    auto_tick();                /* 自动避障状态机：没打开就立刻返回 */
 
     /* --- 按键事件：50 ms 轮询，键值一变就打一行（1 Hz 遥测会漏掉快按）--- */
     if (bsp_millis() - t_key >= 50U) {
@@ -525,6 +584,12 @@ int main(void)
                (double)speed_output(0), (double)speed_output(1));
       }
       if (st) printf(" | 堵转!");
+      if (auto_enabled()) printf(" | AUTO=%s", auto_state_name());
+      if (tof_online()) {
+        uint16_t mm = tof_read_mm();
+        if (mm == TOF_MM_INVALID) printf(" | TOF=--");
+        else                      printf(" | TOF=%umm", (unsigned)mm);
+      }
       printf("\r\n");
     }
 

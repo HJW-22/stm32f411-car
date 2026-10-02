@@ -46,7 +46,8 @@ $INC = @(
     "-Idrivers/CMSIS/Include",
     "-Idrivers/CMSIS/Device/ST/STM32F4xx/Include",
     "-Idrivers/STM32F4xx_HAL_Driver/Inc",
-    "-Idrivers/STM32F4xx_HAL_Driver/Inc/Legacy"
+    "-Idrivers/STM32F4xx_HAL_Driver/Inc/Legacy",
+    "-Idrivers/BSP/vl53l1x"
 )
 $DEF    = @("-DUSE_HAL_DRIVER", "-DSTM32F411xE")
 $OPT    = @("-Og", "-g3", "-gdwarf-2")
@@ -82,6 +83,24 @@ $HAL_SRCS = @(
 $srcs = @()
 $srcs += Get-ChildItem -Path "src" -Filter *.c -File | ForEach-Object { $_.FullName }
 foreach ($h in $HAL_SRCS) { $srcs += (Join-Path $root "drivers\STM32F4xx_HAL_Driver\Src\$h") }
+
+# --- BSP 组件：VL53L1X 官方 ULD（ST 原版 C 代码，见 drivers/BSP/vl53l1x/README-BSP.md）---
+$BSP_SRCS = @(
+    "vl53l1_api.c",
+    "vl53l1_api_core.c",
+    "vl53l1_api_calibration.c",
+    "vl53l1_api_debug.c",
+    "vl53l1_api_preset_modes.c",
+    "vl53l1_api_strings.c",
+    "vl53l1_core.c",
+    "vl53l1_core_support.c",
+    "vl53l1_error_strings.c",
+    "vl53l1_register_funcs.c",
+    "vl53l1_silicon_core.c",
+    "vl53l1_wait.c",
+    "vl53l1_platform.c"
+)
+foreach ($b in $BSP_SRCS) { $srcs += (Join-Path $root "drivers\BSP\vl53l1x\$b") }
 
 Write-Host ""
 Write-Host "=== STM32F411 小车固件 ===" -ForegroundColor Cyan
