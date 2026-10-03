@@ -20,7 +20,7 @@
 
 /* ---------------------------------------------------------------- 电机 (U6 左 / U7 右, A4950)
  * PA0/PA1 -> U7 右轮；PA2/PA3 -> U6 左轮   四路同属 TIM2
- * 🔴 PA0 = WeAct 板载 KEY，按下 = 右电机 IN2 对地短路 -> 见 key_check.c
+ * 🔴 PA0 = 右电机 IN2（WeAct 板载 KEY 已被物理拆除，key_check.c 已移除，见 记录/2026-10-01-装配.md）
  */
 #define MOT_R_IN2_PIN       GPIO_PIN_0    /* PA0  TIM2_CH1  ⚠ 与 KEY 共用 */
 #define MOT_R_IN1_PIN       GPIO_PIN_1    /* PA1  TIM2_CH2 */

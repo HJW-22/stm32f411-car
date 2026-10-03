@@ -1,95 +1,142 @@
 # stm32f411-car-firmware
 
-STM32F411 校赛小车扩展板的固件工程。
+STM32F411 校赛小车扩展板的固件工程。**板子已焊完装车，车已经在跑。**
+
+> **状态**：🔴 活跃 · **读者**：都 · 最后核对 **2026-10-04**
+> 项目总入口 → `../README.md` ｜ 当前卡在哪 → `../看板/待办.md` ｜ 代码结构 → `../交接/控制架构.md`
 
 | | |
 |---|---|
-| **主控** | WeAct MiniSTM32F4x1（STM32F411CEU6, 512K Flash / 128K RAM）|
-| **板子** | `桌面\硬件\`（已打样）|
-| **工具链** | VS Code + **EIDE** + arm-none-eabi-gcc 15.2.1 + OpenOCD 0.12.0 |
+| **主控** | WeAct MiniSTM32F4x1（STM32F411CEU6 · 512K Flash / 128K RAM）|
+| **板子** | 自己画的扩展板，见 `../硬件/`（**已打样、已焊完**）|
+| **工具链** | VS Code + EIDE + **arm-none-eabi-gcc 15.2.1** + OpenOCD 0.12.0 |
 | **框架** | STM32Cube HAL（`drivers/` 来自 WeAct 官方 SDK）|
-| **时钟** | **HSE 25 MHz** → PLLM=25 / PLLN=200 / PLLP=2 → **SYSCLK 100 MHz** |
+| **时钟** | HSE **25 MHz** → PLLM=25 / PLLN=200 / PLLP=2 → **SYSCLK 100 MHz** |
+| **调度** | 自制统一调度器（`sched.c`，1 ms 时基）：速度环 10 ms · 巡线环 10 ms · 转向环 10 ms · 行为状态机 20 ms · 遥测 1 s |
 
-> 🔴 **HSE 是 25 MHz 不是 8 MHz** —— WeAct 官方 6 个 F411 例程的 `.ioc` 全是 `HSE=25000000`，
-> SDK 里的 `CrystalsChangeTo8Mhz.bat` 也说明默认是 25 MHz。
-> `硬件手册.md` §8.2 写的 8 MHz 是错的，已订正。
+> 🔴 **HSE 是 25 MHz 不是 8 MHz** —— WeAct 官方 6 个 F411 例程的 `.ioc` 全是 `HSE=25000000`。
+> `../硬件/硬件手册.md` §8.2 写的 8 MHz 是错的，已订正。
 
-## 快速开始
+---
 
-> ### 当前验证状态（说实话版）
->
-> | 环节 | 状态 |
-> |---|---|
-> | 编译器 / 链接 / 产物 | ✅ **已验证**（0 error / 0 warning，.elf/.hex/.bin 都出来了）|
-> | **烧录到板子** | ❓ **未验证** —— 板子还在打样，ST-Link 也没接 |
-> | 串口输出 / 电机 / 编码器 | ❓ **未验证** —— 同上 |
->
-> **所以下面写的烧录命令是"照理应该能用"，不是"已经试过"。** 板子到了先跑 S1（见 `备赛路线图.md`）。
+## 一、当前状态（说实话版）
 
-### 1. 命令行（已验证可用）
+| 环节 | 状态 |
+|---|---|
+| 编译 / 链接 / 产物 | ✅ 0 error / 0 warning |
+| **烧录到板子** | ✅ **已验证**（自制 Horco CMSIS-DAP，读到 `device id = 0x10006431`）|
+| 串口输出 / 遥测 | ✅ 每秒一行，走 ESP8266 TCP |
+| 电机 / 编码器 | ✅ 方向与死区已标定（死区 **0.42**）|
+| 速度环 / 巡线环 / 转向环 | ✅ 三个环全部收敛，`E` 表「超预算 0、迟到 0」|
+| 外设 | ✅ 8 路灰度 · BMI270 · VL53L1X · ST7789 · WS2812B · 四键 · 蜂鸣器 · ESP8266 全部验收通过 |
+| 🔴 **当前阻塞** | **「车走不动」** —— 占空比给到 0.80、电池 12.08 V，但编码器读数恒为 0 |
+
+> 排查方案（**含一条 10 秒就能排除的"假设 C"**）→ `../看板/待查-车走不动.md`
+
+---
+
+## 二、构建与烧录
+
 ```powershell
 cd $env:USERPROFILE\Desktop\Harness\stm32f411-car-firmware
+
 powershell -ExecutionPolicy Bypass -File build.ps1          # 构建
-powershell -ExecutionPolicy Bypass -File build.ps1 -Flash   # 构建 + 烧录
 powershell -ExecutionPolicy Bypass -File build.ps1 -Clean   # 清理
-```
-> ⚠️ 本机是 **Windows PowerShell 5.1**，**没有 `pwsh` 7**，所以用 `powershell` 而不是 `pwsh`。
-> `build.ps1` 存成 **UTF-8 with BOM** —— PS 5.1 按 ANSI 读无 BOM 的脚本会把中文注释读成乱码导致语法错误，
-> **改这个文件时请保持 BOM**。
 
-**实测的构建结果**：
-```
-   text    data     bss     dec     hex
-  24932     476    3668   29076    7194   stm32f411-car-firmware.elf
-  → .bin 24.8 KB   .hex 69.9 KB   （512 KB Flash 用了 4.9%）
-  0 error  0 warning
-```
-> 这是**编译结果**，不代表已经在硬件上跑通。
-
-### 2. 用 EIDE
-```
-用 VS Code 打开 stm32f411-car-firmware.code-workspace
-→ EIDE 侧边栏会自动识别工程（.eide/eide.json 已配好）
-→ 首次使用在 EIDE 设置里把工具链路径指到：
-     %USERPROFILE%\.embedded\tools\xpack-arm-none-eabi-gcc-15.2.1-1.1
-     %USERPROFILE%\.embedded\tools\xpack-openocd-0.12.0-7
-+ 在 EIDE 里选一次 "OpenOCD" 作为烧录器
-→ Ctrl+Shift+B 构建；任务面板选 "flash (ST-Link)" 烧录
+# 烧录（用自制 DAP，不是 ST-Link）
+powershell -ExecutionPolicy Bypass -File flash-dap.ps1
+powershell -ExecutionPolicy Bypass -File flash-dap.ps1 -Flash   # 烧完直接跑
 ```
 
-### 3. 调试
-VS Code 调试面板选 **"OpenOCD + ST-Link (SWD)"**，会自动先构建再停在 `main`。
+### ⚠️ 本机五个坑（都踩过）
 
-### 4. 工具链位置（别删）
+| 坑 | 说明 |
+|---|---|
+| **只有 Windows PowerShell 5.1，没有 `pwsh` 7** | 所以用 `powershell` 而不是 `pwsh` |
+| **`.ps1` 必须存成 UTF-8 with BOM** | PS 5.1 按 ANSI 读无 BOM 的脚本 → 中文注释变乱码 → 语法错误。**改这些文件时保持 BOM** |
+| **不要改 `build.ps1` 里的工具链路径** | 它写死了 `%USERPROFILE%\.embedded\tools\...`，换路径就建**目录联接**，别改文件（一改就容易丢 BOM）|
+| **自制 DAP 要指定 VID/PID** | `-c "cmsis_dap_vid_pid 0xFAED 0x4873"`（已固化进 `flash-dap.ps1`）|
+| **别用 EIDE 的 "flash (ST-Link)" 按钮** | `.eide/eide.yml` 是过期模板（`stlink`/`stm32f1x`）；用 `flash-dap.ps1` |
+
+### 工具链位置（别删）
+
 ```
 %USERPROFILE%\.embedded\tools\
 ├── xpack-arm-none-eabi-gcc-15.2.1-1.1\   ← 编译器 1.49 GB
 └── xpack-openocd-0.12.0-7\               ← 烧录/调试器 8 MB
 ```
 
-## 文件说明
+---
+
+## 三、源码地图（`src/`，自写部分约 4000 行）
+
+### 底层
+
+| 文件 | 行数 | 作用 |
+|---|---|---|
+| **`board.h`** | 102 | ⭐ **引脚映射唯一真相源** —— 与 `../硬件/硬件手册.md` §2.5/§13.6 和 `信号流图.md` 的 76 网络对齐。**改板先改这里** |
+| `main.c` | 1126 | 时钟 / TIM2 四路 PWM / ADC / **命令解析** / 任务表 / 遥测 |
+| `bsp.c` | 307 | USART 环形缓冲 + `printf` 重定向 + 毫秒时基 + DWT |
+| `sched.c` | 91 | 统一调度器（周期 / 预算 / 超预算计数，`E` 命令打印）|
+| `syscalls.c` | 34 | newlib 桩（消告警 + 给 malloc 提供 `_sbrk`）|
+| `stm32f4xx_it.c` | — | 中断向量（`SysTick_Handler` → 心跳灯 + 时基）|
+
+### 控制环
+
+| 文件 | 行数 | 作用 |
+|---|---|---|
+| `encoder.c` | 106 | TIM3/TIM4 四倍频，1456 counts/rev |
+| `speed.c` | 272 | 速度环：PI + 前馈 + 抗积分饱和 + 目标斜坡 + **堵转保护**（400 ms）|
+| `track.c` | 269 | 巡线环：8 路灰度 → 位置 → PID → 差速；含黑匣子与扫参 |
+| `turn.c` | 81 | 定角转弯（陀螺 + 编码器预测）|
+| `imu.c` | 188 | BMI270（100 Hz；⚠️ `gyr.bwp` 未设 —— 见 `../交接/约束台账.md`）|
+| `tof.c` | 202 | VL53L1X（轮询，50 ms 预算 / 100 ms 周期）|
+
+### 行为与交互
+
+| 文件 | 行数 | 作用 |
+|---|---|---|
+| `auto.c` | 110 | 自动避障（按编码器里程转向）|
+| `finish.c` | 318 | 终点判断 + 自动往返（**卡在防卡判据，已被闭环赛道替代**）|
+| `blackbox.c` | 127 | 黑匣子（100 Hz 记录，`O D` 倾倒）|
+| `hmi.c` | 256 | TFT ST7789 + WS2812B（`PB2` 必须直写 `BSRR`）|
+| `heartbeat.c` | 72 | PC13 心跳灯（**在 SysTick 中断里**，主循环卡住也能看出中断活着）|
+| `esp8266.c` | 334 | ESP8266 AT 驱动（3 s 预算 + 环形缓冲，**不再阻塞控制环**）|
+| `esp_diag.c` | 28 | ESP 诊断辅助 |
+| `wifi_config.h` | 49 | ⚠️ **换环境只改这一个文件**：SSID / 密码 / PC 的 IP |
+
+> 💡 **加外设时**：往 `build.ps1` 的 `$HAL_SRCS` 加一行对应的 `stm32f4xx_hal_xxx.c`，
+> 并从 `.eide/eide.json` 的 `excludeList` 里把那条删掉。
+
+---
+
+## 四、PC 端工具（`tools/`）
 
 | 文件 | 作用 |
 |---|---|
-| **`src/board.h`** | ⭐ **引脚映射唯一真相源** —— 与 `硬件手册.md` §2.5/§13.6 和 `信号流图.md` 的 76 网络对齐。改板先改这里 |
-| `src/main.c` | 时钟 / TIM2 四路 PWM / ADC / 主循环 |
-| `src/bsp.c` | USART1 115200 + `printf` 重定向 + 心跳 + 毫秒时基 |
-| **`src/key_check.c`** | 🔴 **PA0 / WeAct KEY 守卫**（硬件手册 §2.3 要求的上电自检 + 运行中复查）|
-| `src/syscalls.c` | newlib 系统调用桩（`_write` 之外的那些，消告警 + 给 malloc 提供 `_sbrk`）|
-| `src/main.h` | CubeMX 惯例的入口头文件，只是转发到 `board.h` |
-| `src/stm32f4xx_it.c` | 中断向量实现（含 `SysTick_Handler` → `HAL_IncTick()`）|
-| `STM32F411CEUx_FLASH.ld` | 链接脚本（512K Flash / 128K RAM）|
-| `build.ps1` | 命令行构建/烧录（UTF-8 **BOM**）|
-| `.eide/` `.vscode/` | EIDE + Cortex-Debug 配置，已指向本机工具链 |
-| `drivers/` | CMSIS + STM32F4xx HAL 驱动（v1.8.x，99 头文件 / 94 源文件，只编 21 个用到的）|
+| `pc_web.py` + `web/index.html` | **网页控制台**（默认锁定 · 急停常驻 · 关页面自动发 `X`）|
+| `pc_tcp.py` | 命令行 TCP 客户端（⚠️ 与 `pc_web.py` 互斥，都占 8080）|
+| `tune.py` | 调参数据可视化 |
+| `linetest.py` | 巡线数据 / `--sweep` 扫参 |
+| `bb.py` | 黑匣子数据解析 |
+| `turntest.py` | 转弯数据分析 |
+| `steptest.ps1` | 阶跃响应测试 |
 
-> 💡 **加外设时**：往 `build.ps1` 的 `$HAL_SRCS` 里加一行对应的 `stm32f4xx_hal_xxx.c`，
-> 并从 `.eide/eide.json` 的 `excludeList` 里把那条删掉。
+```powershell
+python tools\pc_web.py     # 然后浏览器开网页控制台
+```
 
-## 引脚速查（详见 `src/board.h`）
+> ⚠️ **换网络后要做两件事**：① 改 `src/wifi_config.h` ② 加防火墙放行 8080 端口
+> （`New-NetFirewallRule -LocalPort 8080 -Action Allow`，需管理员）
+
+---
+
+## 五、引脚速查
+
+**以 `src/board.h` 为准**（这里只是方便扫一眼）：
 
 ```
-PA0 右电机 IN2 (TIM2_CH1) ⚠与KEY共用   PA8  TFT RES
+PA0 右电机 IN2 (TIM2_CH1)              PA8  TFT RES
 PA1 右电机 IN1 (TIM2_CH2)              PA9  BT_TX  (USART1_TX)
 PA2 左电机 IN2 (TIM2_CH3)              PA10 BT_RX  (USART1_RX)
 PA3 左电机 IN1 (TIM2_CH4)              PA11 ESP_TX (USART6_TX)
@@ -103,27 +150,34 @@ PB4  ENC_L_A (TIM3_CH1)                PB10 BUZZER
 PB5  ENC_L_B (TIM3_CH2)                PB12 TFT CS
 PB6  ENC_R_A (TIM4_CH1)                PB13 TFT SCK (SPI2)
 PB7  ENC_R_B (TIM4_CH2)                PB14 TFT DC
-PB15 TFT MOSI (SPI2)                   PC13 WeAct 板载 LED（低有效）
+PB15 TFT MOSI (SPI2)                   PC13 心跳灯（低有效）
 ```
 
-## 下一步（v0.2）
+---
 
-- [ ] TIM3 / TIM4 编码器（`IC1F=IC2F=0x0F`，见 `硬件手册.md` §8.4）
-- [ ] 循迹 8 通道读取（PA4–PA7，4 IO 读 8 通道）
-- [ ] I²C1：BMI270（需先传 8 KB 配置文件）+ VL53L1X
-- [ ] TFT ST7789（SPI2 + DMA1 Stream4）
-- [ ] WS2812B bit-bang（PB2）
-- [ ] 速度环 / 位置环 PID
-- [ ] 蓝牙 / WiFi 调参协议
-- [ ] 🔴 堵转保护：PWM 满占空比但编码器 200 ms 无计数变化 → 降占空比
-
-## ⚠️ 硬件约束（写代码时必须遵守）
+## 六、硬件约束（写代码时必须遵守）
 
 | 约束 | 说明 |
 |---|---|
-| **PA0 = WeAct KEY** | 任何时候不要把 PA0 配置成开漏；上电自检已实现；运行中每 20 ms 复查 |
-| **5V 脚已断开** | WeAct 焊盘 18/40 悬空，3.3 V 由焊盘 20/38 供 —— 不要再往 5V 脚送电 |
-| **PA13/PA14 = SWD** | 不要当普通 IO 用 |
-| **PC0–PC12 不存在** | F411CE 是 LQFP48，只有 PC13/14/15 |
-| **PC14/PC15** | 接在 H3 排针上；**不要开 LSE**，否则冲突 |
-| **电机方向** | 09-26 起 `CN3/CN4` 的 1/6 脚与 OUT1/OUT2 对应**翻转**过 —— 同一 PWM 符号下转向与旧版相反，左右都要取反 |
+| **`PA0` = 右电机 IN2** | WeAct 板载 `KEY` 按键**已被物理拆除**（`key_check.c` 已移除）—— 别再写读键逻辑 |
+| **`5V` 脚已断开** | WeAct 焊盘 18/40 悬空，3.3 V 由焊盘 20/38 供 —— 不要再往 5V 脚送电 |
+| **`PA13`/`PA14` = SWD** | 不要当普通 IO 用 |
+| **`PC0`–`PC12` 不存在** | F411CE 是 LQFP48，只有 PC13/14/15 |
+| **`PC14`/`PC15`** | 接在 H3 排针上；**不要开 LSE**，否则冲突 |
+| **电机方向** | 09-26 起 `CN3`/`CN4` 的 1/6 脚与 OUT1/OUT2 对应**翻转**过 —— 同一 PWM 符号下转向与旧版相反，左右都要取反（`MOT_R_INVERT`）|
+| **`CN3`/`CN4` 必须用反相线** | MG513X 实物线序与详情页相反；**换成普通直连线会烧编码器** |
+
+> 完整约束（325 条，五态分区）→ `../交接/约束台账.md`
+
+---
+
+## 七、这个目录下的文档
+
+| 文件 | 说明 |
+|---|---|
+| `README.md` | 你在这里（构建 / 烧录 / 源码地图 / 引脚 / 约束）|
+| `固件说明.md` | **读代码导览** —— 10 分钟搞清结构和"为什么这么写"（v0.4）|
+| `CHANGELOG.md` | ⚫ **只记到 v0.4**；此后版本历史以 `git log --oneline` 为准 |
+
+> 曾经在这里、已移走的：`备赛路线图.md` → `../归档/2026-09/`（S0–S8 已完成）·
+> `从标准库到HAL-按你已有的代码对照.md` → `../手册/从标准库到HAL-对照.md`（学习对照，不是维护文档）
