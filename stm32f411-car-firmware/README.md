@@ -126,7 +126,7 @@ powershell -ExecutionPolicy Bypass -File flash-dap.ps1 -Flash   # 烧完直接�
 python tools\pc_web.py     # 然后浏览器开网页控制台
 ```
 
-> ⚠️ **换网络后要做两件事**：① 改 `src/wifi_config.h` ② 加防火墙放行 8080 端口
+> ⚠️ **换网络后要做两件事**：① 改 `stm32f411-car-firmware/src/wifi_config.h` ② 加防火墙放行 8080 端口
 > （`New-NetFirewallRule -LocalPort 8080 -Action Allow`，需管理员）
 
 ---

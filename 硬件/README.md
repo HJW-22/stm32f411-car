@@ -109,7 +109,7 @@ python _cover.py             # 逐位号核对：采购清单是否覆盖 BOM �
 >
 > **仍有两处输入文件不在仓库里**（要用得自己放回去）：
 > - `立创商城购物车详情.xls` —— `tools/export_cart.py` 的输入
-> - `BOM_P2_PCB1_2026-09-26.xlsx` —— `pcb-review/_bomdiff2.py` 的输入（09-27 那版在 `../资料/openmv/`）
+> - `BOM_P2_PCB1_2026-09-26.xlsx` —— `pcb-review-2026-09-27/_bomdiff2.py` 的输入（09-27 那版在 `../资料/openmv/`）
 
 ⚠️ **三个已知坑**（都踩过）：
 
