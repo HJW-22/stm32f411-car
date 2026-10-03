@@ -1,0 +1,164 @@
+version: "4.1"
+name: stm32f411-car-firmware
+type: ARM
+deviceName: STM32F411CEU6
+packDir: null
+srcDirs:
+  - src
+  - drivers
+virtualFolder:
+  name: <virtual_root>
+  files: []
+  folders: []
+dependenceList: []
+outDir: build-eide
+miscInfo:
+  uid: a1b2c3d4e5f60718293a4b5c6d7e8f90
+targets:
+  Debug:
+    cppPreprocessAttrs:
+      defineList:
+        - USE_HAL_DRIVER
+        - STM32F411xE
+      incList:
+        - src
+        - drivers/CMSIS/Include
+        - drivers/CMSIS/Device/ST/STM32F4xx/Include
+        - drivers/STM32F4xx_HAL_Driver/Inc
+        - drivers/STM32F4xx_HAL_Driver/Inc/Legacy
+        - drivers/BSP/vl53l1x
+        - drivers/BSP/bmi270
+      libList: []
+    excludeList:
+      - drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cec.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_crc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cryp.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cryp_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dac.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dac_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dcmi.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dcmi_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dfsdm.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma2d.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dsi.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_eth.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_fmpi2c.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_fmpi2c_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_fmpsmbus.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_fmpsmbus_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_hash.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_hash_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_hcd.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2s.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2s_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_irda.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_iwdg.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_lptim.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_ltdc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_ltdc_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_mmc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_msp_template.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_nand.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_nor.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pccard.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pcd.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pcd_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_qspi.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rng.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rtc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rtc_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_sai.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_sai_ex.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_sd.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_sdram.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_smartcard.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_smbus.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spdifrx.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_sram.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_timebase_rtc_alarm_template.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_timebase_rtc_wakeup_template.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_timebase_tim_template.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_usart.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_wwdg.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_adc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_crc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_dac.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_dma.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_dma2d.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_exti.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_fmc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_fmpi2c.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_fsmc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_gpio.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_i2c.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_lptim.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_pwr.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_rcc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_rng.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_rtc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_sdmmc.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_spi.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_tim.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_usart.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_usb.c
+      - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_utils.c
+    settings:
+      debugger: cortex-debug
+    toolchain: GCC
+    toolchainConfigMap:
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: single
+        options:
+          version: 5
+          afterBuildTasks: []
+          asm-compiler:
+            ASM_FLAGS: ""
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            CXX_FLAGS: ""
+            C_FLAGS: ""
+            language-c: c11
+            language-cpp: c++11
+            one-elf-section-per-data: true
+            one-elf-section-per-function: true
+            optimization: level-debug
+            warnings: all-warnings
+          global:
+            $float-abi-type: hardfp
+            misc-control: --specs=nosys.specs --specs=nano.specs -u _printf_float
+            output-debug-info: enable
+          linker:
+            LD_FLAGS: ""
+            LIB_FLAGS: -lm
+            output-format: elf
+            remove-unused-input-sections: true
+        scatterFilePath: .\STM32F411CEUx_FLASH.ld
+        storageLayout:
+          RAM:
+            - id: 1
+              isChecked: "1"
+              mem:
+                size: "0x20000"
+                startAddr: "0x20000000"
+              noInit: false
+              tag: IRAM
+          ROM:
+            - id: 1
+              isChecked: "1"
+              isStartup: true
+              mem:
+                size: "0x80000"
+                startAddr: "0x08000000"
+              tag: IROM
+        useCustomScatterFile: true
+    uploadConfigMap:
+      OpenOCD:
+        baseAddr: "0x08000000"
+        bin: ""
+        interface: cmsis-dap
+        target: stm32f4x
+    uploader: OpenOCD
