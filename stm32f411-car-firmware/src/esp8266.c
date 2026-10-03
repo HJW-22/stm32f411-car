@@ -3,7 +3,7 @@
  * @brief   ATK-MW8266D (ESP8266) AT 驱动 —— 移植自正点原子官方 atk_mw8266d.c
  *
  *  官方出处：
- *    stm32f411-car-firmware资料\【正点原子】WIFI模块ATK-ESP8266资料（新资料）\
+ *    资料/车架\【正点原子】WIFI模块ATK-ESP8266资料（新资料）\
  *    2，程序源码\ATK-ESP8266模块TCP透传实验\MiniSTM32F103开发板\
  *    Drivers\BSP\ATK_MW8266D\atk_mw8266d.c        （AT 指令序列 / 复位时序照抄）
  *

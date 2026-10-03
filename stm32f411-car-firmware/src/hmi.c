@@ -3,7 +3,7 @@
  * @brief   人机交互三件套：按键梯田 / ST7789 TFT / WS2812B
  *
  *  TFT 初始化序列**照抄厂家参考代码**（不自己编）：
- *    stm32f411-car-firmware资料\2.4寸TFT模块8针-ST7789技术资料-GMT024-8pinSPI\
+ *    资料/车架\2.4寸TFT模块8针-ST7789技术资料-GMT024-8pinSPI\
  *    03-参考代码\GMT024-8p10p-SPI-ST7789.c  →  TFT_init()
  */
 #include "hmi.h"

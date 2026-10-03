@@ -5,7 +5,7 @@ STM32F411 校赛小车扩展板的固件工程。
 | | |
 |---|---|
 | **主控** | WeAct MiniSTM32F4x1（STM32F411CEU6, 512K Flash / 128K RAM）|
-| **板子** | `桌面\stm32f411-signal-flow\`（已打样）|
+| **板子** | `桌面\硬件\`（已打样）|
 | **工具链** | VS Code + **EIDE** + arm-none-eabi-gcc 15.2.1 + OpenOCD 0.12.0 |
 | **框架** | STM32Cube HAL（`drivers/` 来自 WeAct 官方 SDK）|
 | **时钟** | **HSE 25 MHz** → PLLM=25 / PLLN=200 / PLLP=2 → **SYSCLK 100 MHz** |
@@ -28,7 +28,7 @@ STM32F411 校赛小车扩展板的固件工程。
 
 ### 1. 命令行（已验证可用）
 ```powershell
-cd $env:USERPROFILE\Desktop\stm32f411-car-firmware
+cd $env:USERPROFILE\Desktop\Harness\stm32f411-car-firmware
 powershell -ExecutionPolicy Bypass -File build.ps1          # 构建
 powershell -ExecutionPolicy Bypass -File build.ps1 -Flash   # 构建 + 烧录
 powershell -ExecutionPolicy Bypass -File build.ps1 -Clean   # 清理
