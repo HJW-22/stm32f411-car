@@ -37,48 +37,40 @@ STM32F411 校赛小车扩展板的固件工程。**板子已焊完装车，车�
 
 ## 二、构建与烧录
 
-### 🖱️ 推荐：图形化，点一下（EIDE）
-
-```
-① VS Code 打开 stm32f411-car-firmware.code-workspace
-② 侧边栏 EIDE → Build（或 Ctrl+Shift+B）    ← 编译
-③ 侧边栏 EIDE → Upload（或工具栏 ⚡ 图标）   ← 烧录
-```
-
-> ✅ **2026-10-04 已把 `.eide/eide.yml` 修好**（之前"点一下"会报错）：
->
-> | 修了什么 | 之前 | 现在 |
-> |---|---|---|
-> | 排除参考例程 | ❌ 会去编 `_参考-SimpleRanging-main.c` → `X-NUCLEO-53L1A1.h: No such file` | ✅ 已加进 `excludeList` |
-> | 补 BSP 头文件路径 | ❌ 缺 `drivers/BSP/vl53l1x`、`drivers/BSP/bmi270` → `imu.c`/`tof.c` 编不过 | ✅ 已加 |
-> | 烧录器 | ❌ 过期模板 `stlink` + `stm32f1x` | ✅ `cmsis-dap` + `stm32f4x` |
-> | 输出目录 | ⚠️ 与 `build.ps1` **共用 `build/Debug`**，但浮点 ABI 不同（`softfp` vs `hard`）→ 交叉编译会链接失败 | ✅ EIDE 改用 `build-eide/`，两边互不污染 |
->
-> ⚠️ **若 EIDE 的 OpenOCD 认不出你的自制 DAP**（它是自定义 VID/PID `0xFAED:0x4873`，
-> 而 EIDE 只按默认搜索）→ 用下面的 `烧录.bat`。
->
-> 该配置已随 `.gitignore` 放开一起**进版本库**了，换电脑/重新 clone 不会丢。
-
-### 🖱️ 兜底：双击 `烧录.bat`
-
-**双击 `烧录.bat`** 即可（= `flash-dap.ps1`，带自制 DAP 的 VID/PID）。
-建议右键 →「发送到 → 桌面快捷方式」，以后桌面点一下。
-
-### ⌨️ 命令行（可选）
+### ⌨️ 现在能用的方式：命令行
 
 ```powershell
 cd $env:USERPROFILE\Desktop\Harness\stm32f411-car-firmware
 
-powershell -ExecutionPolicy Bypass -File build.ps1                    # 只编译
-powershell -ExecutionPolicy Bypass -File build.ps1 -Clean             # 清理
-powershell -ExecutionPolicy Bypass -File flash-dap.ps1                # 编译好的 .elf → 烧录
-powershell -ExecutionPolicy Bypass -File flash-dap.ps1 -OnlyConnect   # 只连不烧（确认认得出芯片）
+powershell -ExecutionPolicy Bypass -File build.ps1          # 构建
+powershell -ExecutionPolicy Bypass -File build.ps1 -Clean   # 清理
+
+# 烧录（自制 DAP，不是 ST-Link）
+powershell -ExecutionPolicy Bypass -File flash-dap.ps1
 ```
 
 > ⚠️ `flash-dap.ps1` 的参数只有 `-File` / `-Target` / `-OnlyConnect` / `-Speed` / `-Interface`，
-> **没有 `-Flash`** —— 它默认就是"烧录"。
+> **没有 `-Flash`** —— 它默认就是"烧录"。（本文档早先写错过，2026-10-04 订正）
 
-### ⚠️ 本机五个坑（都踩过）
+### 🖱️ EIDE 点一下烧录 —— 🔴 **还没修，待办**
+
+**目标**：VS Code 里 EIDE → Build 编译、→ Upload 烧录，不用敲命令。
+
+**现在点会报错**，原因已定位（四处，全在 `.eide/eide.yml`）：
+
+| # | 位置 | 问题 |
+|---|---|---|
+| 1 | `excludeList` | 少了 `drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c`（参考例程）→ `X-NUCLEO-53L1A1.h: No such file` |
+| 2 | `incList` | 少了 `drivers/BSP/vl53l1x` 和 `drivers/BSP/bmi270` → 修好 #1 之后会死在 `imu.c` / `tof.c` |
+| 3 | `uploadConfigMap.OpenOCD` | 还是过期模板 `interface: stlink` + `target: stm32f1x`（本机是自制 CMSIS-DAP + STM32F4）|
+| 4 | `outDir` | 与 `build.ps1` **共用 `build/Debug`**，但浮点 ABI 不同（EIDE 用 `softfp`、`build.ps1` 用 `hard`）→ 交叉编译时链接会莫名失败 |
+
+**注意**：
+- `.eide/eide.yml` 是 **EIDE 自己的工程文件** —— 改它最好**从 EIDE 的图形界面改**（在 EIDE 里右键文件"排除构建"、在项目设置里加 include 路径），让 IDE 自己写盘；手改容易被它覆盖。
+- 还有个前提没确认：**EIDE 的 OpenOCD 认不认你的自制 DAP**（自定义 VID/PID `0xFAED:0x4873`，EIDE 只按默认搜索）。若认不出，即使 #3 改对了也烧不了 → 那就走"外部工具"路线。
+- 详细待办见 `../看板/待办.md` 第 20 条。
+
+### ⚠️ 本机坑（都踩过）
 
 | 坑 | 说明 |
 |---|---|
@@ -86,8 +78,8 @@ powershell -ExecutionPolicy Bypass -File flash-dap.ps1 -OnlyConnect   # 只连�
 | **`.ps1` 必须存成 UTF-8 with BOM** | PS 5.1 按 ANSI 读无 BOM 的脚本 → 中文注释变乱码 → 语法错误。**改这些文件时保持 BOM** |
 | **不要改 `build.ps1` 里的工具链路径** | 它写死了 `%USERPROFILE%\.embedded\tools\...`，换路径就建**目录联接**，别改文件（一改就容易丢 BOM）|
 | **自制 DAP 要指定 VID/PID** | `-c "cmsis_dap_vid_pid 0xFAED 0x4873"`（已固化进 `flash-dap.ps1`）|
-| **EIDE 的输出目录是 `build-eide/`** | 与 `build.ps1` 的 `build/` 分开 —— 两边浮点 ABI 不同，**共用目录会链接失败**。清缓存时两个都要清 |
-| **两个构建器都要维护同一份源文件清单** | `build.ps1` 用显式清单（`$HAL_SRCS`/`$BSP_SRCS`），EIDE 靠 `eide.yml` 的 `srcDirs` + `excludeList`。**加新 .c 文件时两边都要改**，否则一个能编一个编不过 |
+| **EIDE 与 `build.ps1` 是两套源文件清单** | `build.ps1` 用显式清单（`$HAL_SRCS`/`$BSP_SRCS`），EIDE 靠 `eide.yml` 的 `srcDirs` + `excludeList`。**加新 .c 时两边都要管**，否则一边能编一边编不过 |
+| **EIDE 的输出目录和 `build.ps1` 是同一个** | 都是 `build/Debug`，但两边浮点 ABI 不同（`softfp` vs `hard`）→ 交叉编译会链接失败。**待办第 20 条要一起处理** |
 
 ### 工具链位置（别删）
 

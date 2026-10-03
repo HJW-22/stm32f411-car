@@ -1,6 +1,5 @@
 # ============================================================ 编译产物与 IDE 缓存
 stm32f411-car-firmware/build/
-stm32f411-car-firmware/build-eide/
 stm32f411-car-firmware/Debug/
 *.o
 *.d
@@ -13,14 +12,7 @@ stm32f411-car-firmware/Debug/
 *.la
 *.dmp
 
-# ============================================================ EIDE / VSCode
-# 🔴 2026-10-04：`.eide/eide.yml` 是**工程定义**（源文件清单 + include 路径 +
-#    排除表 + 烧录器配置），**必须进版本库** —— 否则换台电脑/重新 clone 后
-#    EIDE 会去编译参考例程、找不到 BSP 头文件、烧录器还是过期的 stlink。
-#    只忽略缓存类文件。
-stm32f411-car-firmware/.eide/*
-!stm32f411-car-firmware/.eide/eide.yml
-!stm32f411-car-firmware/.eide/files.options.yml
+stm32f411-car-firmware/.eide/
 stm32f411-car-firmware/.vscode/
 
 # ============================================================ 运行日志（调试产物）

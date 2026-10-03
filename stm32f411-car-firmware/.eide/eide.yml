@@ -11,7 +11,7 @@ virtualFolder:
   files: []
   folders: []
 dependenceList: []
-outDir: build-eide
+outDir: build
 miscInfo:
   uid: a1b2c3d4e5f60718293a4b5c6d7e8f90
 targets:
@@ -26,11 +26,8 @@ targets:
         - drivers/CMSIS/Device/ST/STM32F4xx/Include
         - drivers/STM32F4xx_HAL_Driver/Inc
         - drivers/STM32F4xx_HAL_Driver/Inc/Legacy
-        - drivers/BSP/vl53l1x
-        - drivers/BSP/bmi270
       libList: []
     excludeList:
-      - drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c
       - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.c
       - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cec.c
       - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_crc.c
@@ -159,6 +156,6 @@ targets:
       OpenOCD:
         baseAddr: "0x08000000"
         bin: ""
-        interface: cmsis-dap
-        target: stm32f4x
+        interface: stlink
+        target: stm32f1x
     uploader: OpenOCD
