@@ -179,30 +179,23 @@ table.t th{color:var(--dim);font-weight:400}
   <!-- ============================ 中列：遥测 / 姿态 / 曲线 ============================ -->
   <div class="col">
     <section class="card">
-      <h2>遥测 <span class="cmd">1 Hz · T 开关</span></h2>
-      <div class="grid">
-        <div class="kv"><div class="k">左轮</div><div class="v"><span id="t_lrpm">—</span><span class="u">rpm</span></div></div>
-        <div class="kv"><div class="k">右轮</div><div class="v"><span id="t_rrpm">—</span><span class="u">rpm</span></div></div>
-        <div class="kv"><div class="k">速度（估）</div><div class="v"><span id="t_lspd">—</span><span class="u">m/s</span></div></div>
-        <div class="kv"><div class="k">编码器增量</div><div class="v"><span id="t_enc">—</span></div></div>
-        <div class="kv"><div class="k">命令占空比</div><div class="v"><span id="t_duty">—</span></div></div>
-        <div class="kv"><div class="k">测距 TOF</div><div class="v"><span id="t_tof">—</span><span class="u">mm</span></div></div>
-        <div class="kv"><div class="k">航向</div><div class="v"><span id="t_yaw">—</span><span class="u">°</span></div></div>
-        <div class="kv"><div class="k">按键 / WiFi</div><div class="v"><span id="t_key">—</span></div></div>
-      </div>
-      <div class="row tight" style="margin-top:10px">
-        <span class="pill">速度环 <b id="t_spd">—</b></span>
-        <span class="pill">巡线 <b id="t_trk">—</b></span>
-        <span class="pill">避障 <b id="t_auto">—</b></span>
-        <span class="pill">IMU <b id="t_imu">—</b></span>
-        <span class="pill">里程 <b id="t_odom">—</b></span>
-      </div>
-      <div class="hint">🔴 遥测里的 <span class="mono">L= / R=</span> 是<b>命令值</b>，闭环（V/U/G/A/F/Y）跑起来后它<b>不反映实际输出</b>；实际输出看"速度环"那一格或 `M 1`。</div>
-    </section>
-
-    <section class="card">
-      <h2>姿态 / 灰度 / 测距 <span class="cmd">俯视图</span></h2>
-      <canvas id="pose" height="230"></canvas>
+      <h2>俯视图 · 遥测 <span class="cmd">1 Hz · T 开关</span></h2>
+      <!-- 这些 span 只做"数据暂存"：值由 onTelem 写进去，再由 drawPose 画到 canvas 上。
+           ⚠️ 不要删 id —— onTelem / 自测都靠它们。 -->
+      <span id="t_lrpm" style="display:none"></span>
+      <span id="t_rrpm" style="display:none"></span>
+      <span id="t_lspd" style="display:none"></span>
+      <span id="t_enc" style="display:none"></span>
+      <span id="t_duty" style="display:none"></span>
+      <span id="t_tof" style="display:none"></span>
+      <span id="t_yaw" style="display:none"></span>
+      <span id="t_key" style="display:none"></span>
+      <span id="t_spd" style="display:none"></span>
+      <span id="t_trk" style="display:none"></span>
+      <span id="t_auto" style="display:none"></span>
+      <span id="t_imu" style="display:none"></span>
+      <span id="t_odom" style="display:none"></span>
+      <canvas id="pose" height="400"></canvas>
     </section>
 
     <section class="card">
@@ -300,7 +293,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04o">
+<script data-ver="2026-10-04p">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -722,35 +715,80 @@ function drawPose(m){
   const w = c.clientWidth, h = c.clientHeight;
   if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
-  const cx = w/2, cy = h*0.62;
+  const S = 1.6;                       /* 车体放大（俯视图加高到 400 后留出了空间）*/
+  const cx = w/2, cy = h*0.40;
   // TOF 扇形（车头朝上）
   if (m && m.tof){
-    const R = Math.min(h*0.5, 120) * Math.min(1, m.tof/2500);
-    const grad = g.createRadialGradient(cx, cy-18, 4, cx, cy-18, Math.max(R, 6));
+    const R = Math.min(h*0.42, 170) * Math.min(1, m.tof/2500);
+    const grad = g.createRadialGradient(cx, cy-18*S, 4, cx, cy-18*S, Math.max(R, 6));
     grad.addColorStop(0, 'rgba(88,166,255,.35)'); grad.addColorStop(1, 'rgba(88,166,255,0)');
-    g.fillStyle = grad; g.beginPath(); g.moveTo(cx, cy-18);
-    g.arc(cx, cy-18, Math.max(R,6), -Math.PI*0.75, -Math.PI*0.25); g.closePath(); g.fill();
+    g.fillStyle = grad; g.beginPath(); g.moveTo(cx, cy-18*S);
+    g.arc(cx, cy-18*S, Math.max(R,6), -Math.PI*0.75, -Math.PI*0.25); g.closePath(); g.fill();
   }
   // 车体
   g.fillStyle = '#1c232c'; g.strokeStyle = '#3d4a57'; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(cx-22, cy+34); g.lineTo(cx+22, cy+34); g.lineTo(cx+30, cy-20); g.lineTo(cx-30, cy-20); g.closePath();
+  g.beginPath(); g.moveTo(cx-22*S, cy+34*S); g.lineTo(cx+22*S, cy+34*S);
+  g.lineTo(cx+30*S, cy-20*S); g.lineTo(cx-30*S, cy-20*S); g.closePath();
   g.fill(); g.stroke();
   // 8 路灰度条（bit0=X1 在左）
   const bm = (m && m.bm) || 0;
   for (let i = 0; i < 8; i++){
     const on = (bm >> i) & 1;
-    const x = cx - 28 + i*8;
+    const x = cx - 28*S + i*8*S;
     g.fillStyle = on ? '#3fb950' : '#6e7681';
-    g.fillRect(x, cy-32, 6, 8);
+    g.fillRect(x, cy-32*S, 6*S, 8*S);
   }
-  g.fillStyle = '#8b949e'; g.font = '11px monospace';
-  g.fillText('灰度 0x' + bm.toString(16).padStart(2,'0'), 8, h-8);
-  g.fillText(m && m.tof ? ('TOF ' + m.tof + ' mm') : 'TOF --', w-96, h-8);
+  g.fillStyle = '#8b949e'; g.font = '12px monospace';
+  g.fillText('灰度 0x' + bm.toString(16).padStart(2,'0'), 10, 18);
   // 航向指针
   const yaw = (m && m.yaw !== undefined) ? m.yaw : 0;
   const a = (-90 + yaw) * Math.PI/180;
   g.strokeStyle = '#d29922'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy);
-  g.lineTo(cx + Math.cos(a)*26, cy + Math.sin(a)*26); g.stroke();
+  g.lineTo(cx + Math.cos(a)*26*S, cy + Math.sin(a)*26*S); g.stroke();
+  // ---------------- 读数面板：把遥测画在 canvas 上（原来是一张独立的卡片）
+  function cell(x, y, cw, ch, k, v, hot){
+    g.fillStyle = '#0d1117'; g.strokeStyle = '#232b34'; g.lineWidth = 1;
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, cw, ch, 8) : g.rect(x, y, cw, ch); g.fill(); g.stroke();
+    g.fillStyle = '#8b949e'; g.font = '12px sans-serif';
+    g.fillText(k, x + 10, y + 20);
+    g.fillStyle = hot ? '#58a6ff' : '#e6edf3';
+    g.font = 'bold 21px monospace';
+    g.fillText(v, x + 10, y + ch - 12);
+  }
+  {
+    const txt = (id, d) => { const e = $(id); return e ? (e.textContent || d) : d; };
+    const top = h - 214, ch = 50, gap = 8;
+    const cw = (w - 12*2 - gap) / 2;
+    const rows = [
+      ['左轮', txt('t_lrpm', '—') + ' rpm', '右轮', txt('t_rrpm', '—') + ' rpm'],
+      ['速度（估）', txt('t_lspd', '—') + ' m/s', '编码器增量', txt('t_enc', '—')],
+      ['占空比', txt('t_duty', '—'), '测距 TOF', txt('t_tof', '—') + ' mm'],
+      ['航向', txt('t_yaw', '—') + '°', '按键 / WiFi', txt('t_key', '—')],
+    ];
+    rows.forEach((r, i) => {
+      const y = top + i * (ch + gap);
+      cell(12, y, cw, ch, r[0], r[1], false);
+      cell(12 + cw + gap, y, cw, ch, r[2], r[3], false);
+    });
+    /* 状态条：速度环 / 巡线 / 避障 / IMU / 里程 */
+    const y2 = top + 4*(ch + gap) + 6;
+    const pills = [['速度环', 't_spd'], ['巡线', 't_trk'], ['避障', 't_auto'], ['IMU', 't_imu'], ['里程', 't_odom']];
+    let x2 = 12;
+    g.font = '13px monospace';
+    pills.forEach(([k, id]) => {
+      const v = txt(id, '—');
+      const label = k + ' ' + v;
+      const cw2 = g.measureText(label).width + 18;
+      if (x2 + cw2 > w - 12) return;
+      g.fillStyle = '#161b22'; g.strokeStyle = '#2a333d';
+      g.beginPath(); g.roundRect ? g.roundRect(x2, y2, cw2, 26, 13) : g.rect(x2, y2, cw2, 26);
+      g.fill(); g.stroke();
+      g.fillStyle = '#8b949e'; g.fillText(k, x2 + 9, y2 + 18);
+      g.fillStyle = '#e6edf3'; g.fillText(v, x2 + 9 + g.measureText(k).width + 6, y2 + 18);
+      x2 += cw2 + 6;
+    });
+  }
+
   // 速度条
   if (m && m.spd){
     const p = Math.min(1, Math.abs(m.spd.act[0])/6000);
