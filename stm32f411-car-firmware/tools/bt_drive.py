@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""bt_drive.py —— JDY-31 蓝牙键盘遥控（带心跳 + 原子双轮 + 中性优先解锁）
+
+为什么要有它（而不是继续用网页）：
+    网页那条路要经过 WiFi + ESP 透传，实测"发糊"（重连时主循环被卡住 1~2 秒）。
+    蓝牙是**直连 USART1**，不经过 ESP，链路短、延迟确定 —— 现场手动遥控用它更稳。
+
+🔴 三条必须先知道的事实（都是踩出来的）：
+
+  ① **WiFi 在线时，车的 printf 全走 TCP** ⇒ 蓝牙这条口是**只写**的：
+     你发什么它都照做，但**看不到回执**（OK/ERR/看门狗那几行全跑去网页了）。
+     ⇒ 所以这个工具：显示的全是"**我发了什么**"，车的状态靠**主动问 `Q`** 拿
+        （`Q` 的最后一行有 `保护 锁=ON/OFF`）。
+
+  ② 车上现在有 **neutral-first 保护锁**：看门狗（默认 1500 ms 收不到"给动力"的命令）
+     或 TCP 断开触发后，车会斜坡停车并上锁，**只认中位**（`X` 或 `L 0` + `R 0`）。
+     ⇒ 这个工具的心跳发的就是 `D <l> <r>`：按着键时它是"给动力"（喂狗），
+       松开时它是 `D 0 0`（**同时**喂狗 + 回中位）。所以锁会自己解开。
+
+  ③ **松手必须发 X（连发 3 次）**：单发一条可能丢（串口抖动/模块忙），
+     而"少发一条停车命令"的代价是车一直跑。
+
+用法：
+    python tools\\bt_probe.py            # 先扫出蓝牙是哪个 COM 口、哪个波特率
+    python tools\\bt_drive.py --port COM5 --baud 9600
+    python tools\\bt_drive.py --port COM5 --speed 0.5      # 键盘速度（占空比，默认 0.6）
+
+按键：
+    W / S      前进 / 后退
+    A / D      左转 / 右转（原地转，速度夹在 [0.50, 0.70]）
+    Shift      加速（×1.6）
+    Space      急停（发 X，硬停）
+    Q          退出（退出时发 3 次 X）
+    Z          归零（发 D 0 0）
+
+⚠️ 安全：这个工具会让轮子转。发车前先确认车是架空还是落地、前方净空多少。
+   固件侧还有 CMD_DUTY_MAX（wifi_config.h）兜底，落地跑之前应改成 0.5。
+"""
+import argparse
+import ctypes
+import sys
+import threading
+import time
+
+try:
+    import serial
+    from serial.tools import list_ports
+except ImportError:
+    print('❌ 没装 pyserial。装：python -m pip install pyserial')
+    sys.exit(1)
+
+# ---------------------------------------------------------------- 键盘（不装 pynput）
+# ctypes + user32.GetAsyncKeyState：物理按键状态，**不受焦点影响**（窗口没激活也能开），
+# 但也因此：切到别的窗口时它仍然在动 —— 所以窗口失焦/退出一定要把 X 发出去。
+if sys.platform != 'win32':
+    print('❌ 这个工具用的是 Windows user32.GetAsyncKeyState，只能在 Windows 上跑')
+    sys.exit(1)
+_u32 = ctypes.windll.user32
+_u32.GetAsyncKeyState.restype = ctypes.c_short
+_u32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+
+VK = {'W': 0x57, 'A': 0x41, 'S': 0x53, 'D': 0x44, 'SHIFT': 0x10, 'SPACE': 0x20,
+      'Q': 0x51, 'Z': 0x5A, 'ESC': 0x1B}
+
+
+def down(name: str) -> bool:
+    return bool(_u32.GetAsyncKeyState(VK[name]) & 0x8000)
+
+
+# ---------------------------------------------------------------- 主控
+class BtDrive:
+    def __init__(self, port: str, baud: int, speed: float, hb_ms: int):
+        self.port = port
+        self.baud = baud
+        self.speed = max(0.30, min(1.0, speed))   # 低于 0.30 过不了电机死区 0.42 太多
+        self.hb_ms = hb_ms
+        self.ser = None
+        self.tx_count = 0
+        self.last_cmd = ''          # 最后一条发出去的命令
+        self.last_cmd_at = 0.0      # 发出去的时刻
+        self.rx_lines = []          # 车的回话（WiFi 在线时基本是空的）
+        self.lock = None            # None = 还不知道；True/False 来自 Q
+        self.wd_ms = None
+        self.q_pending = False
+        self.stop = threading.Event()
+        self._rx = bytearray()
+
+    # ---- 串口 ----
+    def open(self) -> bool:
+        try:
+            self.ser = serial.Serial(self.port, self.baud, timeout=0.02,
+                                     write_timeout=0.5)
+        except Exception as e:
+            print(f'❌ 打不开 {self.port} @{self.baud}：{e}')
+            print('   先跑 python tools\\bt_probe.py 确认口和波特率（JDY-31 出厂 9600）')
+            return False
+        time.sleep(0.15)
+        try:
+            self.ser.reset_input_buffer()
+        except Exception:
+            pass
+        return True
+
+    def send(self, cmd: str) -> None:
+        """发一条命令（永远以 \\r\\n 结尾 —— 固件按行切）"""
+        if not self.ser:
+            return
+        try:
+            self.ser.write((cmd + '\r\n').encode('ascii', 'ignore'))
+        except Exception as e:
+            self.rx_lines.append(f'!! 写串口失败：{e}')
+            return
+        self.tx_count += 1
+        self.last_cmd = cmd
+        self.last_cmd_at = time.time()
+
+    # ---- 收（车可能主动说话；WiFi 在线时是空的，但不能不读，否则缓冲会满）----
+    def poll_rx(self) -> None:
+        if not self.ser:
+            return
+        try:
+            n = self.ser.in_waiting
+            if n:
+                self._rx.extend(self.ser.read(n))
+        except Exception:
+            return
+        while b'\n' in self._rx:
+            line, _, rest = bytes(self._rx).partition(b'\n')
+            self._rx = bytearray(rest)
+            t = line.decode('utf-8', 'replace').strip()
+            if not t:
+                continue
+            self.rx_lines.append(t)
+            del self.rx_lines[:-6]
+            if '保护 锁=' in t:
+                self.lock = '锁=ON' in t
+                if '看门狗=' in t:
+                    try:
+                        self.wd_ms = int(t.split('看门狗=')[1].split('ms')[0])
+                    except Exception:
+                        pass
+            if '保护 锁=' in t or t.startswith('OK  D') or t.startswith('ERR'):
+                self.q_pending = False
+
+    # ---- 驾驶 ----
+    def keys_to_duty(self):
+        thr = (1 if down('W') else 0) - (1 if down('S') else 0)
+        st = (1 if down('A') else 0) - (1 if down('D') else 0)   # +1 = 左转
+        v = min(1.0, self.speed * (1.6 if down('SHIFT') else 1.0))
+        if thr != 0:
+            l = thr * v + 0.4 * st * v
+            r = thr * v - 0.4 * st * v
+        elif st != 0:
+            t = min(0.70, max(0.50, self.speed))   # 原地转：越过死区、别太猛
+            l, r = -t * st, t * st
+        else:
+            return None
+        return (max(-1.0, min(1.0, l)), max(-1.0, min(1.0, r)))
+
+    def run(self) -> int:
+        print(f'✅ 已打开 {self.port} @{self.baud}。')
+        print('   ⚠️ WiFi 在线时蓝牙口是**只写**的：看不到车的回执，'
+              '状态靠每 1 s 主动问 Q。')
+        # 开场先把中位补上：万一是上次留下的非零占空比 / 车还锁着，这一条正好解锁
+        self.send('X')
+        time.sleep(0.1)
+        self.send('Q')
+        self.last_hb = 0.0
+        self.last_q = 0.0
+        self.held_prev = False
+        try:
+            while not self.stop.is_set():
+                now = time.time()
+                self.poll_rx()
+
+                if down('ESC') or down('Q'):
+                    break
+                if down('SPACE'):
+                    self.hard_stop('空格')
+                    while down('SPACE'):
+                        time.sleep(0.02)
+                if down('Z'):
+                    self.send('D 0.00 0.00')
+                    while down('Z'):
+                        time.sleep(0.02)
+
+                duty = self.keys_to_duty()
+                held = duty is not None
+
+                # ---- 松手的那一刻：X 连发 3 次 ----
+                if self.held_prev and not held:
+                    self.hard_stop('松开')
+
+                # ---- 心跳（100 ms）：按着 = D l r（喂狗）；松开 = D 0 0（回中位）----
+                if (now - self.last_hb) * 1000.0 >= self.hb_ms:
+                    self.last_hb = now
+                    if held:
+                        self.send(f'D {duty[0]:+.2f} {duty[1]:+.2f}')
+                    else:
+                        # 🔴 松开时发的也必须是"给动力"以外的**中位**：
+                        #    它同时干两件事 —— 喂狗（车知道链路还活着）+ 回中位（解锁）
+                        self.send('D 0.00 0.00')
+
+                # ---- 每 1 s 问一次车的保护状态 ----
+                if (now - self.last_q) >= 1.0:
+                    self.last_q = now
+                    self.send('Q')
+
+                self.held_prev = held
+                self.draw(duty, held)
+                time.sleep(0.02)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            self.hard_stop('退出')
+        print()
+        return 0
+
+    def hard_stop(self, why: str) -> None:
+        """停车：X **连发 3 次**（单发可能丢，而丢一条停车命令的代价是车一直跑）"""
+        for _ in range(3):
+            self.send('X')
+            time.sleep(0.06)
+        self.rx_lines.append(f'>> 停车（{why}）：已连发 3 次 X')
+        del self.rx_lines[:-6]
+
+    # ---- 屏显 ----
+    def draw(self, duty, held) -> None:
+        age = (time.time() - self.last_cmd_at) if self.last_cmd_at else 0.0
+        if self.lock is None:
+            lock_txt = '未知（等 Q）'
+        elif self.lock:
+            lock_txt = '🔒 已上锁 —— 只认中位（松开按键即自动解锁）'
+        else:
+            lock_txt = '🔓 未锁'
+        keys = ''.join(k for k in ('W', 'A', 'S', 'D') if down(k)) or '-'
+        if held:
+            want = f'L {duty[0]:+.2f} / R {duty[1]:+.2f}'
+        else:
+            want = '中位'
+        lines = [
+            f'蓝牙遥控 {self.port} @{self.baud}   速度 {self.speed:.2f}   '
+            f'看门狗 {self.wd_ms if self.wd_ms else "?"} ms',
+            f'按键 [{keys:<4}]  Shift={"YES" if down("SHIFT") else " - "}   '
+            f'期望 [{want}]',
+            f'车端保护：{lock_txt}',
+            f'最后一条命令：{self.last_cmd or "(还没发)"}   —— **{age:.1f} 秒前**'
+            f'   已发 {self.tx_count} 条',
+            '按 W/A/S/D 开车 · Shift 加速 · Space 急停 · Z 归零 · Q 退出',
+            '车的回话（WiFi 在线时这里是空的，属正常）：',
+        ] + [f'  {t[:110]}' for t in self.rx_lines[-4:]]
+        out = '\n'.join(lines)
+        # 只清屏、不走 ANSI 光标控制：Windows Terminal / cmd 都稳
+        print('\033[2J\033[H' + out, flush=True)
+
+
+def pick_port() -> str:
+    ports = [p.device for p in list_ports.comports()]
+    print('可用的 COM 口：')
+    for p in list_ports.comports():
+        print(f'  {p.device:6} {p.description}')
+    print('\n用 --port 指定（通常是"蓝牙链接上的标准串行"那个）。'
+          '不确定就先跑：python tools\\bt_probe.py')
+    return ports[0] if ports else 'COM5'
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description='JDY-31 蓝牙键盘遥控（带心跳 + 原子双轮 + 中性优先）')
+    ap.add_argument('--port', default=None, help='COM 口，例 COM5')
+    ap.add_argument('--baud', type=int, default=9600,
+                    help='波特率，默认 9600（JDY-31 出厂默认；车的默认是 115200，'
+                         '用 Q B 0/1 切）')
+    ap.add_argument('--speed', type=float, default=0.60,
+                    help='键盘速度（占空比），默认 0.60；原地转夹在 [0.50,0.70]')
+    ap.add_argument('--hb', type=int, default=100,
+                    help='心跳周期 ms，默认 100（固件看门狗默认 1500 ms）')
+    a = ap.parse_args()
+
+    if not a.port:
+        pick_port()
+        return 2
+
+    print('⚠️ 这个工具会让轮子转。先确认：车是架空还是落地？前方净空多少？')
+    print('   （固件侧 CMD_DUTY_MAX 现在是 1.0；落地跑之前应改回 0.5）')
+    d = BtDrive(a.port, a.baud, a.speed, a.hb)
+    if not d.open():
+        return 1
+    return d.run()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
