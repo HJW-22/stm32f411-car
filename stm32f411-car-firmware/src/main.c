@@ -190,6 +190,32 @@ void motor_drive(float duty_l, float duty_r) {
   motor_set(MOT_R_FWD_CH, MOT_R_REV_CH, duty_r * (MOT_R_INVERT ? -1.0f : 1.0f));
 }
 
+/* ---------------------------------------------------------------- 链路守护
+ * 🔴 2026-10-04 加。为什么必须有：
+ *    `L`/`R` 是**开环**命令 —— 只写 g_duty_l/r 再 motor_set 一次，
+ *    之后**没有任何东西会去刷新或清掉它**。
+ *    所以 TCP 一断（网页关了 / 车走远 / ESP 掉线），车会以最后那个占空比
+ *    **一直跑下去**。实测踩到：车原地保持 L=+0.60 R=-0.60 直到撞停。
+ *
+ *    这不是"遥控车该有的行为" —— 遥控信号丢了必须停。
+ *
+ *  ⚠️ 只停**开环手动**这一路。自主模式（巡线 / 避障 / 定角转弯 / 终点往返）
+ *     自己有闭环，断链不影响它们把车停下来，所以不打断（否则黑色匣子倒数据时
+ *     巡线会莫名断掉）。
+ *  ⚠️ 顺序很重要：**先 motor_stop() 再复位别的**。反过来会有窗口期，
+ *     被 speed_enable(0) → motor_drive(0,0) 之外的路径把占空比又写回去。
+ */
+static void link_guard_stop(void)
+{
+  g_duty_l = 0.0f;
+  g_duty_r = 0.0f;
+  motor_stop();                 /* ← 先把 PWM 打到 0，这是唯一真正管用的一步 */
+  speed_enable(0);              /* 关速度环（它每 10 ms 会 writer motor_drive）*/
+  track_follow(0);              /* 关巡线（丢线时它会自己写目标速度）*/
+  turn_stop();                  /* 关定角转弯 */
+  printf("[链路守护] TCP 断开 → 已停车（开环占空比清零）\r\n");
+}
+
 /* ---------------------------------------------------------------- ADC1: PB0 按键梯田 + PB1 电池 */
 static void adc_init(void) {
   GPIO_InitTypeDef g = {0};
@@ -572,8 +598,40 @@ static void cmd_handle(char *s) {
     break;
   }
 
-  case 'Q': /* Q  查看速度环状态 */
+  case 'Q': /* Q  查看速度环状态 · Q B [0/1] 蓝牙波特率 */
   {
+    char qsub = 0;
+    float qval = 0.0f;
+
+    qsub = parse_sub(s + 1, &qval, 0);
+
+    /* 🔴 2026-10-04 加：蓝牙 JDY-31 波特率切换。
+     *    为什么需要：JDY-31 **出厂默认 9600**（手册第 7 页 AT 指令表），
+     *    而本固件 USART1 用 115200（`board.h` 的 `BT_BAUD`）。
+     *    手上的模块哪个是哪个说不准 ⇒ 做成**运行时可切**，两个模块都能用、不用重烧。
+     *
+     *    用法：
+     *      Q B      查询当前蓝牙波特率
+     *      Q B 0    切成 9600  （模块出厂默认，没改过的那个用这个）
+     *      Q B 1    切成 115200（改过的模块 / 新默认）
+     *    ⚠️ 切了之后**蓝牙要重连**才生效（PC 那边也要按新波特率开串口）。
+     *    ⚠️ 切之前在 WiFi 上发这条命令，否则你切完就联系不上车了。*/
+    if (qsub == 'B') {
+      uint32_t cur = bsp_bt_baud();
+      if ((qval == 0.0f) || (qval == 1.0f)) {
+        uint32_t want = (qval == 0.0f) ? 9600U : 115200U;
+        bsp_bt_set_baud(want);
+        printf("OK  蓝牙波特率 → %lu（⚠️ 需要重连蓝牙；PC 串口也要改成这个）\r\n",
+               (unsigned long)bsp_bt_baud());
+      } else {
+        printf("OK  蓝牙波特率 = %lu  （Q B 0 = 9600 / Q B 1 = 115200）\r\n",
+               (unsigned long)cur);
+        printf("    ⚠️ JDY-31 出厂默认 9600；本固件默认 %lu\r\n", (unsigned long)BT_BAUD);
+        printf("    ⚠️ 切换后蓝牙要重连才生效\r\n");
+      }
+      break;
+    }
+
     float kp, ki, kd;
     speed_get_gains(&kp, &ki, &kd);
     printf("OK  速度环 %s | kp=%.6f ki=%.6f kd=%.6f | 堵转标志=%u\r\n", speed_enabled() ? "ON" : "OFF",
@@ -584,7 +642,7 @@ static void cmd_handle(char *s) {
     printf("    转弯: %s", turn_busy() ? "进行中" : "空闲");
     if (turn_busy())
       printf("（当前误差 %+.1f°）", (double)turn_last_error());
-    printf("\r\n");
+    printf(" | 蓝牙 %lu bps\r\n", (unsigned long)bsp_bt_baud());
     break;
   }
 
@@ -725,6 +783,13 @@ static void cmd_handle(char *s) {
     sched_dump();
     printf("---- WiFi 诊断 ----\r\n");
     printf("  %s  IP=%s  err=%s\r\n", esp_online() ? "在线" : "离线", esp_local_ip(), esp_last_error());
+    /* 🔴 2026-10-04 加：连接流程走到哪一步。
+     *    非阻塞状态机上线后，连接是**跨多次主循环**推进的 —— 所以"卡在哪一步"
+     *    成了最关键的一条诊断信息（配合上面的 err 一起看）。*/
+    printf("  连接流程: %s  当前步=%u/%u%s\r\n",
+           esp_connecting() ? "进行中" : "空闲",
+           (unsigned)esp_step_index(), (unsigned)14U,
+           esp_connecting() ? esp_step_name(esp_step_index()) : "");
     printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n", (unsigned long)esp_stat_rx_ovf(),
            (unsigned long)esp_stat_busy(), (unsigned long)esp_stat_cmds());
     /* 🔴 串口发送缓冲丢字节数。>0 说明打印速度快过串口带宽、日志被丢过 ——
@@ -1323,6 +1388,25 @@ int main(void) {
     /* --- 收 TCP 命令（放在调度之后：先保证控制环准时，再处理命令）--- */
     while (esp_get_line(line, (int)sizeof(line))) {
       cmd_handle(line);
+    }
+
+    /* --- 🔴 2026-10-04 加：也收**蓝牙（JDY-31 / USART1）**来的命令 ---
+     * 为什么要它：ESP8266 那条路依赖"PC 的桥接服务活着 + TCP 通"，
+     * 一旦其中任何一环出问题（桥接挂了、跨频段被挡），**车就完全没法控制**，
+     * 而且分不清是车的问题还是网的问题。
+     * 蓝牙这条是**独立链路**（PC 直接开 COM 口），用来交叉验证：
+     *   蓝牙能控、WiFi 不能 ⇒ 问题在 ESP/网络那一侧，不在车
+     *   两条都不行        ⇒ 问题在车
+     * ⚠️ 两条路的命令走**同一个 cmd_handle()**，所以行为完全一致。*/
+    while (bsp_rx1_get_line(line, (int)sizeof(line))) {
+      cmd_handle(line);
+    }
+
+    /* 🔴 链路守护：TCP 一断 → 立刻停车（见 link_guard_stop 的注释）。
+     *    放在收命令**之后**：万一"断开"和"最后一条命令"同一拍到达，
+     *    以断开为准 —— 安全优先。*/
+    if (esp_take_link_lost()) {
+      link_guard_stop();
     }
 
     /* 🔴 ESP 刚连上 TCP 时补打一份"上电状态报告"。

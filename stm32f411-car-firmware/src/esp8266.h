@@ -24,10 +24,17 @@ extern UART_HandleTypeDef huart6;
 uint8_t     esp_hw_init(uint32_t baud);     /* 初始化 USART6 + 中断（不连接）*/
 void        esp_task(void);                 /* 主循环里调用：维护/重连 */
 uint8_t     esp_online(void);               /* 1 = 透传中 */
+uint8_t     esp_take_link_lost(void);       /* 取走"TCP 刚断"事件（取走即清零）
+                                             * 用途：链路一断必须把电机停掉 —— 否则最后那条
+                                             * 开环 L/R 会一直生效，车自己跑（见 esp8266.c）。*/
 void        esp_uart_write(const uint8_t *buf, uint16_t len);   /* 透传发送 */
 int         esp_get_line(char *out, int maxlen);   /* 取一行命令（成功返回 1）*/
 void        esp_exit_passthrough(void);     /* 发 +++ 退出透传 */
 const char *esp_last_error(void);
+const char *esp_err_text(void);             /* 错误码对应的中文说明 */
+const char *esp_step_name(uint8_t i);       /* 连接流程第 i 步是哪条 AT 指令 */
+uint8_t     esp_step_index(void);           /* 当前卡在第几步 */
+uint8_t     esp_connecting(void);           /* 1 = 正在连接（非阻塞状态机在跑）*/
 const char *esp_local_ip(void);
 uint32_t    esp_stat_rx_ovf(void);
 /* ⚠️ 下面两个在 esp8266.c 里**本来就有定义**，只是原版头文件漏了声明。
