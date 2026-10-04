@@ -80,6 +80,14 @@ check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"
 check('调参台顶部有回仪表盘的链接', tune.includes('href="index.html"'));
 check('仪表盘 /ver 不带参数（默认 index.html）', dash.includes("fetch('/ver', {cache:'no-store'})"));
 check('调参台 /ver 指定 tune.html', tune.includes("fetch('/ver?p=tune.html'"));
+/* 俯视图读数对齐（2026-10-05 用户："参数没有对齐"）——
+   画布里的文字必须显式设中线基线，否则同一行两个格子的数字会差几像素。*/
+check('俯视图读数用统一中线基线（textBaseline=middle）',
+      dash.includes("g.textBaseline = 'middle'"), '');
+check('读数格上下留白对称（标题距顶 16 / 数字距底 16）',
+      dash.includes('g.fillText(k, x + 11, y + 16)') && dash.includes('y + ch - 16'));
+check('状态药丸宽度统一（按最长一格量，不再逐个变宽）',
+      dash.includes('const cw2 = keyW + 6 + valW + 20'));
 check('两页版本号一致',
       (dash.match(/data-ver="([^"]+)"/) || [])[1] === (tune.match(/data-ver="([^"]+)"/) || [])[1],
       `${(dash.match(/data-ver="([^"]+)"/) || [])[1]} vs ${(tune.match(/data-ver="([^"]+)"/) || [])[1]}`);
