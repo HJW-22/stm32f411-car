@@ -306,7 +306,7 @@
   </section>
 </main>
 
-<script data-ver="2026-10-04h">
+<script data-ver="2026-10-04i">
 // ============================================================ 常量
 const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
 const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
@@ -796,6 +796,11 @@ function driveFromKeys(){
 let rTimer = null;
 function cancelRun() {
   if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
+  /* 🔴 2026-10-04 修：滑块那两条防抖定时器以前**没人清** ——
+     拖完滑块 80 ms 内按急停/上锁，L/R 照样发出去 ⇒ 轮子按旧值重新转。
+     t1/t2 在这里统一取消：estop / 上锁 / 键盘接管三条路就都覆盖到了。 */
+  if (t1 !== null) { clearTimeout(t1); t1 = null; }
+  if (t2 !== null) { clearTimeout(t2); t2 = null; }
 }
 function sendPair(l, r) {
   cancelRun();                          /* 旧的 R 还没发就作废，别让它插队 */
@@ -863,7 +868,13 @@ function estop(){
 // ============================================================ 绑定
 $('btn_arm').onclick = () => setArmed(!armed);
 $('btn_stop').onclick = estop;
-$('btn_zero').onclick = () => { $('sl').value=0; $('sr').value=0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00'; send('L 0'); setTimeout(()=>send('R 0'), 120); };
+$('btn_zero').onclick = () => {
+  $('sl').value=0; $('sr').value=0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
+  /* 🔴 2026-10-04 修：原来这里的 R 0 是裸 setTimeout，取消不掉 ——
+     急停后仍会补一条 R 0（和 sendPair 注释里那个"孤儿 R"是同一个坑）。改用 rTimer。 */
+  cancelRun(); send('L 0');
+  rTimer = setTimeout(() => { rTimer = null; send('R 0'); }, 120);
+};
 
 let t1=null, t2=null;
 // 🔴 滑块一动就清掉键盘状态：滑块和键盘都会写 L/R，
@@ -969,7 +980,16 @@ function applyTune() {
 }
 $('btn_apply_t').onclick = () => { if (!armed) { logLine('sys','⚠️ 请先解锁驱动'); return; } applyTune(); };
 
-$('btn_read_t').onclick = () => { send('G K'); send('G S 0'); };
+/* 🔴 2026-10-04 修：这条以前是 `send('G K'); send('G S 0');` ——
+   两个都错：固件里 `G K` **无参不是查询**（落进"只发 G"分支 ⇒ 读一次灰度，跟 kp/kd 无关），
+   而 `G S 0` 是**设置**、会被固件钳到 0.05 m/s ⇒ 点一下就把调好的巡线速度改坏。
+   现在只发只读的 `Q`（速度环状态 + 增益）。⚠️ 巡线 kp/kd 固件暂无查询命令，读不回来。 */
+$('btn_read_t').onclick = () => {
+  send('Q');
+  const el = $('tuneinfo');
+  if (el) el.textContent = '已发 Q：速度环增益/状态见下方日志。⚠️ 巡线 kp/kd 固件没有查询命令，读不回来';
+  logLine('sys', '读参数：已发 Q（只读）。巡线 kp/kd 需等固件加查询命令');
+};
 $('btn_apply_s').onclick = () => {
   if (!armed) { logLine('sys','⚠️ 请先解锁驱动'); return; }
   send('P ' + $('skp').value + ' ' + $('ski').value + ' ' + $('skd').value);
