@@ -43,7 +43,16 @@ s.close()
 print(f'--- 共收到 {len(got)} 字节 ---', flush=True)
 if got:
     txt = got.decode('utf-8', 'replace')
+    printable = sum(1 for c in txt if 32 <= ord(c) < 127 or c in '\r\n')
+    zeros = sum(1 for b in got if b == 0)
     print('内容预览：', txt[:600].replace('\r', ' ').replace('\n', ' | '), flush=True)
-    print('✅ 有字节 ⇒ 模块→PC 这条 RF 链路是通的（那问题就只在"PC→模块"或者波特率）', flush=True)
+    print(f'（可打印字符 {printable}/{len(got)}，0x00 {zeros}/{len(got)}）', flush=True)
+    if zeros > len(got) * 0.9:
+        print('⚠️ 几乎全是 0x00 ⇒ **不是数据**：对端没上电（或只靠烧录器的 3.3 V 半供电）时', flush=True)
+        print('   TX 线被拉低，接收端就一直读到 0x00。先确认车**电池开着**、模块/串口线接对。', flush=True)
+    elif printable > len(got) * 0.7:
+        print('✅ 是可读文本 ⇒ 这条线（对端 TX → 本口 RX）是通的，方向/波特率都对', flush=True)
+    else:
+        print('🟡 有字节但不是可读文本 ⇒ 多半是**波特率不匹配**（车端 USART1 默认 9600）', flush=True)
 else:
-    print('❌ 一个字节都没收到 ⇒ 模块根本没在跟 PC 说话（未配对 / 连到别的设备 / 没在广播）', flush=True)
+    print('❌ 一个字节都没收到 ⇒ 对端根本没在发（没上电 / TX 没接上 / 没在广播）', flush=True)

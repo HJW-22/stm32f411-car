@@ -22,7 +22,8 @@
 
 用法：
     python tools\\bt_probe.py            # 先扫出蓝牙是哪个 COM 口、哪个波特率
-    python tools\\bt_drive.py --port COM5 --baud 9600
+    python tools\\bt_drive.py --port COM7 --baud 115200   # 有线（烧录器串口，已实测可用）
+    # 蓝牙 SPP 用：--port COM10 --baud 115200（模块要插回座上）
     python tools\\bt_drive.py --port COM5 --speed 0.5      # 键盘速度（占空比，默认 0.6）
 
 按键：
@@ -267,9 +268,9 @@ def pick_port() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description='JDY-31 蓝牙键盘遥控（带心跳 + 原子双轮 + 中性优先）')
     ap.add_argument('--port', default=None, help='COM 口，例 COM5')
-    ap.add_argument('--baud', type=int, default=9600,
-                    help='波特率，默认 9600（JDY-31 出厂默认；车的默认是 115200，'
-                         '用 Q B 0/1 切）')
+    ap.add_argument('--baud', type=int, default=115200,
+                    help='波特率，默认 115200（2026-10-05 定：固件 board.h 的 BT_BAUD 已改成 115200，'
+                         '与 硬件手册 5.7 的"模块 115200"一致；两边不一致时一个字节都过不去）')
     ap.add_argument('--speed', type=float, default=0.60,
                     help='键盘速度（占空比），默认 0.60；原地转夹在 [0.50,0.70]')
     ap.add_argument('--hb', type=int, default=100,
