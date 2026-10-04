@@ -22,6 +22,18 @@ extern uint8_t  g_tune;          /* 1 = 调参模式（每 20 ms 一行，M 1）
 extern const uint16_t g_pwm_arr; /* TIM2 的 ARR，固定 20 kHz（🔴 只读；改了要动 board.h）*/
 extern uint32_t g_buzz_until;    /* 蜂鸣器到期时刻（0 = 没在响）；由 task_enc 负责关 */
 
+/* ---- 🔴 2026-10-05 指令看门狗（"信号没了必须停"）----
+ *  背景：`link_guard_stop()` 只在 ESP 模块吐出 `CLOSED` 时才触发；
+ *        WiFi 干扰 / 模块沉默 / 桥接被杀 / 上位机崩溃时它**不动作** —— 而开环
+ *        `L`/`R` 的占空比没人清 ⇒ 车会一直跑（实测三种现象：继续直行 / 自转 / 完全不动）。
+ *  做法：`cmd_handle()` 每收到一条命令就刷新 g_last_cmd_ms；
+ *        `task_enc()`（1 ms）里检查：占空比或速度环目标非零，却超过 g_wd_ms 没收到命令 ⇒ 停车。
+ *  ⚠️ 上位机必须配合：只要占空比非零就要每 200 ms 发一条心跳（网页键盘已如此，滑块已补）。*/
+extern uint32_t g_last_cmd_ms;   /* 最近一次收到上位机命令的时刻（cmd_handle 里刷新）*/
+extern uint32_t g_cmd_count;     /* 收到的命令累计条数（给上位机看链路健康）*/
+extern uint32_t g_wd_ms;         /* 看门狗超时 ms；0 = 关。默认 1000，M W <ms> 可改 */
+extern uint8_t  g_wd_tripped;    /* 1 = 已经因为看门狗停过（收到新命令才复位）*/
+
 /* ---- 谁都要用的小函数 ---- */
 float   clampf(float v, float lo, float hi);
 float   battery_volts(void);     /* 电池电压（V），12V 分压 ×6 */

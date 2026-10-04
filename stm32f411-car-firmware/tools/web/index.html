@@ -307,7 +307,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05e">
+<script data-ver="2026-10-05f">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-05）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -655,6 +655,16 @@ $('sl').oninput = () => { const v = $('sl').value/100; $('v_l').textContent = v.
 $('sr').oninput = () => { const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys();
   clearTimeout(t2); t2 = setTimeout(() => send('R ' + v.toFixed(2)), 80); };
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
+
+/* 🔴 2026-10-05 滑块心跳：车上的"指令看门狗"（默认 1000 ms）会在
+ *    "占空比非零却收不到命令"时停车；键盘有 150 ms 心跳，**滑块是拖一次就不发了** ——
+ *    所以这里每 200 ms 补一对 L/R（复用 sendPair：可取消、成对发），归零/急停/键盘接管时自动停。*/
+setInterval(() => {
+  if (!armed || anyHeld()) return;                 // 键盘在开车时不用补
+  const l = $('sl').value / 100, r = $('sr').value / 100;
+  if (l === 0 && r === 0) return;                  // 已归零，不发
+  sendPair(l, r);
+}, 200);
 
 // ---------------------------------------------------------------- 外设按钮
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, null));

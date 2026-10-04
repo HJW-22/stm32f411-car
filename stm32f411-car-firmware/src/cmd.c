@@ -28,6 +28,12 @@
 #include <stdlib.h>
 #include "app.h"
 
+/* ---- 🔴 2026-10-05 指令看门狗的状态（说明见 app.h）---- */
+uint32_t g_last_cmd_ms = 0;
+uint32_t g_cmd_count   = 0;
+uint32_t g_wd_ms       = 1000U;   /* 默认 1 s */
+uint8_t  g_wd_tripped  = 0U;
+
 /* ---------------------------------------------------------------- 参数解析小工具
  * 🔴 别用 sscanf("%f")！newlib-nano 默认**不支持 scanf 的浮点转换**，
  *    需要链接选项 `-u _scanf_float` 才生效 —— 不加的话它**静默失败**（返回 0 个转换），
@@ -158,6 +164,11 @@ static void cmd_help(void) {
 void cmd_handle(char *s) {
   float v;
   char c;
+
+  /* 🔴 2026-10-05：每收到一条命令就刷新看门狗（USART1 蓝牙 / USART6 WiFi 两条路都走这里）*/
+  g_last_cmd_ms = HAL_GetTick();
+  g_cmd_count++;
+  g_wd_tripped  = 0U;
 
   while ((*s == ' ') || (*s == '\t'))
     s++;
@@ -720,6 +731,15 @@ void cmd_handle(char *s) {
     } else if (sub == 'D') {
       /* 死区自测：轮子会被驱动，必须架空（见 §调参撞墙检查表 ②）*/
       start_deadzone_sweep();
+    } else if (sub == 'W') {
+      /* M W <ms>：指令看门狗超时（0 = 关）。没参数 = 查询 */
+      if (parse_count(s + 1) != 0) {
+        uint32_t ms = (uint32_t)val;
+        if (ms != 0U && ms < 300U) ms = 300U;
+        if (ms > 10000U) ms = 10000U;
+        g_wd_ms = ms;
+      }
+      printf("OK  指令看门狗 = %lu ms（0 = 关；建议 1000，配 200 ms 心跳）\r\n", (unsigned long)g_wd_ms);
     } else if ((sub == 'F') || (sub == 'I') || (sub == 'R')) {
       /* 🔴 2026-10-05 加：速度环那几个"原本是宏"的参数改成运行时可调（省掉重烧）。
        *      M F <前馈>      默认 0.41（死区 0.42 略下方）
@@ -768,6 +788,7 @@ void cmd_handle(char *s) {
       printf("---- 调参模式说明 ----\r\n");
       printf("  M 1 / M 0   调参模式 开/关（每 %u ms 一条）\r\n", (unsigned)TUNE_PERIOD_MS);
       printf("  M D         死区自测（⚠️ 轮子会转，必须先架空！）\r\n");
+      printf("  M W <ms>    指令看门狗超时（默认 1000；占空比非零却没命令就停车）\r\n");
       printf("  ---- 运行时改参数（不用重烧）----\r\n");
       printf("  M F <ff>    速度环前馈（默认 0.41）\r\n");
       printf("  M I <int>   速度环积分限幅（默认 0.85）\r\n");

@@ -29,6 +29,20 @@
 #include "app.h"
 
 static void task_enc(void) {
+  /* 🔴 2026-10-05 指令看门狗：占空比/期望速度非零，却超时没收到任何上位机命令 ⇒ 停车。
+   *    这是"遥控信号丢了必须停"的兜底 —— 覆盖 WiFi 干扰 / 模块沉默 / 桥接被杀 /
+   *    上位机崩溃 / `X` 丢失 / 只到了一半（L 到了 R 没到）。详见 app.h 的说明。*/
+  if (g_wd_ms && !g_wd_tripped) {
+    uint8_t busy = (g_duty_l != 0.0f) || (g_duty_r != 0.0f) ||
+                   (speed_target(0) != 0.0f) || (speed_target(1) != 0.0f);
+    if (busy && ((int32_t)(HAL_GetTick() - g_last_cmd_ms) > (int32_t)g_wd_ms)) {
+      g_wd_tripped = 1U;                    /* 先置位：避免重复触发/刷屏 */
+      link_guard_stop();
+      printf("\r\n[看门狗] 超过 %lu ms 没收到上位机命令 → 已停车（已收命令 %lu 条）\r\n",
+             (unsigned long)g_wd_ms, (unsigned long)g_cmd_count);
+      printf("         发任意命令即可继续；超时用 M W <ms> 调，M W 0 关闭\r\n");
+    }
+  }
   /* 🔴 蜂鸣器到期就关（B 命令改成非阻塞之后，由这里兜底）*/
   if (g_buzz_until && ((int32_t)(HAL_GetTick() - g_buzz_until) >= 0)) {
     HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
