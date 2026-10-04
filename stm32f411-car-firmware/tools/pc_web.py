@@ -86,8 +86,56 @@ _state = {
     'last_telem': None,       # 最近一条解析好的遥测
     'last_line': '',
     'last_rx': 0.0,
+    'car_stale': False,       # 🔴 2026-10-04：TCP 还在、但车已经不吭声了（见 link_liveness）
 }
 _car_sock = None
+
+# ================================================================ 🔴 链路活性（2026-10-04 第五轮）
+#  为什么必须有它 —— 一次实测事故（用户："刚连上就又执行了上一次的命令，转了一会"）：
+#
+#    WiFi 信号时有时无时，**TCP 连接在桥接这边看起来还是活的**（socket 没报错），
+#    而命令写进去也不会立刻失败 ⇒ 全被 ESP 模块**积压在 TCP 缓冲里**，
+#    等链路恢复后**一次性灌进 MCU 执行**。实测日志：
+#      23:20:02 / 23:20:11  用户按键发 D ±0.60 · X（桥接 log 里 `TX` 有、`RX` 没有）
+#      23:20:32             *** 小车断开 ***（TCP 自己超时，WinError 10060）
+#      23:23:00             *** 小车已连接 ***
+#      23:23:00.968         OK 急停                ← 2 分 49 秒前的命令，现在才执行
+#      23:23:00.973         OK D L=+0.60 R=-0.60  ← 于是车原地转了一下
+#
+#  ⇒ 关键点：**命令和遥测走的是同一条链路** —— 车不吭声了，就说明命令也到不了。
+#    所以判据很简单：**连续 STALE_MS 没收到车的任何一行 ⇒ 判链路不可用**，
+#    此后 `send_to_car()` 直接拒绝（连同停车命令一起拒绝 —— 见那里的注释）。
+#    这样"往积压队列里继续塞命令"这件事从源头被掐断，**回放窗口从 2 分 49 秒缩到 ~0.5 秒**。
+#
+#  ⚠️ 阈值取 500 ms：车空闲时遥测是 1 Hz、命令回执是即时的，
+#     正常抖动不会持续 500 ms 不吭声（实测稳定链路下每 1000 ms 必有遥测）。
+STALE_MS = 500
+STALE_REPROBE_MS = 2000      # 判死后多久允许再"探"一次（否则链路真回来时永远发不出命令）
+_last_stale_probe = 0.0
+
+
+def link_liveness():
+    """链路活性巡检：车不吭声超过 STALE_MS 就判死 + 广播给网页。
+    ⚠️ 只在"TCP 还连着"时判（真断开有 car_thread 的 finally 处理）。"""
+    global _last_stale_probe
+    with _lock:
+        conn = _state['car_connected']
+        last_rx = _state['last_rx']
+        stale = _state['car_stale']
+    if not conn or not last_rx:
+        return
+    dead = (time.time() - last_rx) * 1000.0 > STALE_MS
+    if dead and not stale:
+        with _lock:
+            _state['car_stale'] = True
+        log(f'*** 链路哑了：{STALE_MS} ms 没收到车的任何一行 ⇒ 暂停下发命令 '
+            f'（防命令积压、重连后被回放）***')
+        broadcast({'t': 'car', 'connected': True, 'stale': True})
+    elif not dead and stale:
+        with _lock:
+            _state['car_stale'] = False
+        log('*** 链路恢复：车又开始说话了 ⇒ 恢复下发 ***')
+        broadcast({'t': 'car', 'connected': True, 'stale': False})
 
 
 def now_str():
@@ -139,12 +187,25 @@ def broadcast(obj):
 
 
 def send_to_car(text):
-    """把一行命令发给小车；返回 (ok, 说明)"""
+    """把一行命令发给小车；返回 (ok, 说明)
+
+    🔴 2026-10-04 第五轮：**链路哑了就一条都不发**（包括停车命令）。
+       为什么不"至少把 X 发出去"：链路已经不可用时，TCP 写**不会立刻报错**，
+       命令只会被模块**积压**，等重连后回放 —— 那次实测里回放的第一条恰好是 X，
+       它反而**把我加的保护锁解开了**，紧接着的 D 就让车转了起来。
+       ⇒ 链路死了就承认它死了：真正的停车由**车端 1500 ms 看门狗**负责
+          （它这时候必然已经触发并上锁）。桥接这边只负责**不再添乱**。"""
     global _car_sock
     with _lock:
         s = _car_sock
+        stale = _state['car_stale']
+        last_rx = _state['last_rx']
     if s is None:
         return False, '小车未连接'
+    if stale:
+        return False, (f'链路哑了（{(time.time()-last_rx)*1000:.0f} ms 没收到车的回话）'
+                       f'：已暂停下发，防止命令积压后被回放。'
+                       f'车端看门狗会自己停车；等链路恢复再操作')
     try:
         s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
     except OSError as e:
@@ -460,6 +521,17 @@ def probe_car(ip=None, port=None, cmd='AT'):
     return 0
 
 
+def liveness_thread():
+    """每 200 ms 巡检一次链路活性（见 link_liveness 的说明）。
+    ⚠️ 包一层 try：巡检绝不能把桥接带下去（桥接是网页的唯一命脉）。"""
+    while True:
+        try:
+            link_liveness()
+        except Exception:
+            pass
+        time.sleep(0.2)
+
+
 def main():
     # 控制台强制 UTF-8，避免 GBK 编不出 '²' 之类的字符
     try:
@@ -476,6 +548,7 @@ def main():
     log(f'（小车请连到本机 {CAR_PORT} 端口；日志写到 {os.path.basename(LOG_FILE)}）')
     log('=' * 52)
     threading.Thread(target=car_thread, daemon=True).start()
+    threading.Thread(target=liveness_thread, daemon=True).start()
     httpd = ThreadingHTTPServer(('0.0.0.0', WEB_PORT), Handler)
     httpd.daemon_threads = True
     try:

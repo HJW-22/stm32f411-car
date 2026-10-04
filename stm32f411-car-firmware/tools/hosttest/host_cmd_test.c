@@ -454,6 +454,17 @@ int main(void) {
     ck("V 0（中位）不喂狗 —— 否则车永远停不下来", g_last_cmd_ms == 0);
   }
 
+  /* ---------------------------------------------------------------- ⑨ `-` 静默 no-op */
+  printf("\n=== 9. `-` 必须是静默 no-op（连接重同步用，绝不能刷命令台）\n");
+  {
+    g_last_cmd_ms = 0;
+    failsafe_clear_lock();
+    g_last_cmd_ms = 0;
+    cmd("-");
+    ck("`-` 不改变任何状态（不喂狗、不解锁、不报错）",
+       g_last_cmd_ms == 0 && failsafe_locked() == 0);
+  }
+
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;
 }

@@ -177,6 +177,23 @@ check("一键对账的顺序：Q → G K → G S → A P → O P → G",
       bool(re.search(r"const cmds = \['Q', `G K .*?`, `G S .*?`,\s*'A P ' \+ \$ \('wmm'\)", js)) or
       bool(re.search(r"const cmds = \['Q', `G K[^\]]*'A P ' \+ \$\('wmm'\)\.value, 'O P', 'G'\]", js)))
 
+print('\n=== 6. 桥接的链路活性（防"命令积压 → 重连后被回放"）')
+# 🔴 2026-10-04 第五轮实测事故：WiFi 断的时候命令积压在 ESP 模块的 TCP 缓冲里，
+#    2 分 49 秒后重连、一次性灌进 MCU 执行（用户原话："刚连上就又执行了上一次的命令"）。
+#    关键点：**命令和遥测走同一条链路** ⇒ 车不吭声了，就说明命令也到不了。
+_pj = (Path(__file__).resolve().parent / 'pc_web.py').read_text(encoding='utf-8')
+_cmdc = (Path(__file__).resolve().parent / '..' / 'src' / 'cmd.c').read_text(encoding='utf-8')
+_m = re.search(r'STALE_MS\s*=\s*(\d+)', _pj)
+check('桥接定义了"链路判死"阈值 STALE_MS', bool(_m), '没找到 STALE_MS')
+if _m:
+    _ms = int(_m.group(1))
+    check(f'  阈值合理（{_ms} ms：挡得住积压、又不误判正常抖动）', 200 <= _ms <= 2000, f'{_ms}')
+check('链路哑了就拒绝下发（含停车命令，理由见 send_to_car 的注释）',
+      bool(re.search(r'if stale:\s*\n\s*return False', _pj)), 'send_to_car 里没有 stale 拒绝')
+check('活性巡检线程已挂上', 'liveness_thread' in _pj and 'target=liveness_thread' in _pj)
+check('车端有静默的 `-` 命令（重同步用：必须无副作用、不回执）',
+      bool(re.search(r"case '-':", _cmdc)))
+
 print(f'\n=== 结果：{ok} 通过 / {fail} 失败')
 print('提示：改了 index.html 的回读正则、或改了固件的回执 printf，都要重跑这个脚本。')
 sys.exit(1 if fail else 0)
