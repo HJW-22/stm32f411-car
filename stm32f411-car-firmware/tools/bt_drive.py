@@ -28,7 +28,7 @@
 
 按键：
     W / S      前进 / 后退
-    A / D      左转 / 右转（原地转，速度夹在 [0.50, 0.70]）
+    A / D      左转 / 右转（原地转，速度 = --turn，默认 0.45）
     Shift      加速（×1.6）
     Space      急停（发 X，硬停）
     Q          退出（退出时发 3 次 X）
@@ -70,10 +70,13 @@ def down(name: str) -> bool:
 
 # ---------------------------------------------------------------- 主控
 class BtDrive:
-    def __init__(self, port: str, baud: int, speed: float, hb_ms: int):
+    def __init__(self, port: str, baud: int, speed: float, hb_ms: int, turn: float):
         self.port = port
         self.baud = baud
         self.speed = max(0.30, min(1.0, speed))   # 低于 0.30 过不了电机死区 0.42 太多
+        # 🔴 原地转（只按 A/D）单独一个速度：用户实测"用 speed 当转速太快"。
+        #    下限 0.42 是电机死区（低于它轮子不转），上限 0.70 防止原地搓胎。
+        self.turn = max(0.42, min(0.70, turn))
         self.hb_ms = hb_ms
         self.ser = None
         self.tx_count = 0
@@ -149,10 +152,13 @@ class BtDrive:
         st = (1 if down('A') else 0) - (1 if down('D') else 0)   # +1 = 左转
         v = min(1.0, self.speed * (1.6 if down('SHIFT') else 1.0))
         if thr != 0:
-            l = thr * v + 0.4 * st * v
-            r = thr * v - 0.4 * st * v
+            # 🔴 2026-10-05 修正（用户实测："w+d 同时是左转，w+a 同时是右转"）：
+            #    **左轮快 = 车往右转**（巡线也是这个约定：线偏右 ⇒ 左轮加速）。
+            #    原来写的是 +0.4*st / -0.4*st ⇒ 符号反了，按 D 反而左转。
+            l = thr * v - 0.4 * st * v
+            r = thr * v + 0.4 * st * v
         elif st != 0:
-            t = min(0.70, max(0.50, self.speed))   # 原地转：越过死区、别太猛
+            t = self.turn       # 原地转速度（--turn，默认 0.45）
             l, r = -t * st, t * st
         else:
             return None
@@ -271,6 +277,8 @@ def main() -> int:
     ap.add_argument('--baud', type=int, default=115200,
                     help='波特率，默认 115200（2026-10-05 定：固件 board.h 的 BT_BAUD 已改成 115200，'
                          '与 硬件手册 5.7 的"模块 115200"一致；两边不一致时一个字节都过不去）')
+    ap.add_argument('--turn', type=float, default=0.45,
+                    help='原地转（只按 A/D）的占空比，默认 0.45（死区 0.42，别低于它）')
     ap.add_argument('--speed', type=float, default=0.60,
                     help='键盘速度（占空比），默认 0.60；原地转夹在 [0.50,0.70]')
     ap.add_argument('--hb', type=int, default=100,
@@ -283,7 +291,7 @@ def main() -> int:
 
     print('⚠️ 这个工具会让轮子转。先确认：车是架空还是落地？前方净空多少？')
     print('   （固件侧 CMD_DUTY_MAX 现在是 1.0；落地跑之前应改回 0.5）')
-    d = BtDrive(a.port, a.baud, a.speed, a.hb)
+    d = BtDrive(a.port, a.baud, a.speed, a.hb, a.turn)
     if not d.open():
         return 1
     return d.run()
