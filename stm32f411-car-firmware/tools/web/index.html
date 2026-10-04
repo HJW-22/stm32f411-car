@@ -90,6 +90,13 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
 .panel{display:none}
 .panel.active{display:block}   /* ⚠️ 高度**不写死**：面板按内容自适应，切页时卡片高度跟着变 */
+/* 读数：横向一排 8 格；宽度不够时自动减少列数并换行 */
+.ledger{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:10px}
+@media(max-width:1200px){.ledger{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){.ledger{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ledger .kv{padding:5px 8px}
+.ledger .k{font-size:10.5px}
+.ledger .v{font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .kv{background:var(--panel2);border-radius:8px;padding:7px 9px}
 .kv .k{font-size:11px;color:var(--dim);white-space:nowrap}
@@ -186,6 +193,18 @@ table.t th{color:var(--dim);font-weight:400}
       <span id="t_imu" style="display:none"></span>
       <span id="t_odom" style="display:none"></span>
       <canvas id="pose" height="400"></canvas>
+      <!-- 读数：横向一排（宽度够时 8 格，窄了自动换行）
+           ⚠️ id 不能改 —— onTelem 与自测都靠它们 -->
+      <div class="ledger">
+        <div class="kv"><div class="k">左轮</div><div class="v"><span id="t_lrpm">—</span><span class="u">rpm</span></div></div>
+        <div class="kv"><div class="k">右轮</div><div class="v"><span id="t_rrpm">—</span><span class="u">rpm</span></div></div>
+        <div class="kv"><div class="k">速度（估）</div><div class="v"><span id="t_lspd">—</span><span class="u">m/s</span></div></div>
+        <div class="kv"><div class="k">编码器增量</div><div class="v"><span id="t_enc">—</span></div></div>
+        <div class="kv"><div class="k">命令占空比</div><div class="v"><span id="t_duty">—</span></div></div>
+        <div class="kv"><div class="k">测距 TOF</div><div class="v"><span id="t_tof">—</span><span class="u">mm</span></div></div>
+        <div class="kv"><div class="k">航向</div><div class="v"><span id="t_yaw">—</span><span class="u">°</span></div></div>
+        <div class="kv"><div class="k">按键 / WiFi</div><div class="v"><span id="t_key">—</span></div></div>
+      </div>
     </section>
   </div>
 
@@ -200,7 +219,7 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
 </main>
 
-<script data-ver="2026-10-05q">
+<script data-ver="2026-10-05r">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -674,10 +693,10 @@ function drawPose(m){
   if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
   const S = 1.6;                       /* 车体放大（俯视图加高到 400 后留出了空间）*/
-  const cx = w/2, cy = h*0.40;
+  const cx = w/2, cy = h*0.52;
   // TOF 扇形（车头朝上）
   if (m && m.tof){
-    const R = Math.min(h*0.42, 170) * Math.min(1, m.tof/2500);
+    const R = Math.min(h*0.40, 220) * Math.min(1, m.tof/2500);
     const grad = g.createRadialGradient(cx, cy-18*S, 4, cx, cy-18*S, Math.max(R, 6));
     grad.addColorStop(0, 'rgba(88,166,255,.35)'); grad.addColorStop(1, 'rgba(88,166,255,0)');
     g.fillStyle = grad; g.beginPath(); g.moveTo(cx, cy-18*S);
@@ -705,58 +724,23 @@ function drawPose(m){
   const a = (-90 + yaw) * Math.PI/180;
   g.strokeStyle = '#d29922'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy);
   g.lineTo(cx + Math.cos(a)*26*S, cy + Math.sin(a)*26*S); g.stroke();
-  // ---------------- 读数面板：把遥测画在 canvas 上（原来是一张独立的卡片）
-  /* 一个读数格：标题在上、数字在下，**两者都按中线定位** ——
-   * 用默认的 alphabetic 基线时，同一行两个格子的数字会差几个像素（看着就是"没对齐"）。*/
-  function cell(x, y, cw, ch, k, v, hot){
-    g.fillStyle = '#0d1117'; g.strokeStyle = '#232b34'; g.lineWidth = 1;
-    g.beginPath();
-    /* ⚠️ roundRect 要 Chrome 99+；老浏览器没有它会抛异常 ⇒ 退回直角矩形 */
-    if (typeof g.roundRect === 'function') g.roundRect(x, y, cw, ch, 8); else g.rect(x, y, cw, ch);
-    g.fill(); g.stroke();
-    g.textAlign = 'left'; g.textBaseline = 'middle';
-    const avail = cw - 22;                            /* 左右各留 11px */
-    /* 放得下就用原字号，放不下按比例缩到放得下（最小 11px）——
-       否则长值（如 "KEY— • ON"）会被裁掉，看着像"没对齐/缺字"。*/
-    const fit = (text, font, base, min) => {
-      let px = base;
-      g.font = font(px);
-      while (px > min && g.measureText(text).width > avail){ px -= 1; g.font = font(px); }
-    };
-    g.fillStyle = '#8b949e';
-    fit(k, (px) => px + 'px sans-serif', 12, 10);
-    g.fillText(k, x + 11, y + 16);                    /* 标题中线：距顶 16 */
-    g.fillStyle = hot ? '#58a6ff' : '#e6edf3';
-    fit(v, (px) => 'bold ' + px + 'px monospace', 21, 11);
-    g.fillText(v, x + 11, y + ch - 16);               /* 数字中线：距底 16（上下对称）*/
-  }
+  // 读数已经不画在这里了（用户："参数横向摆放,不要在下面"）
+  /* 2026-10-05：读数搬到 canvas 下面的 **HTML 格子**（一排 8 格）。
+     为什么搬：画在 canvas 里时格子宽度是均分的，长值（如 "KEY— • ON"）
+     要缩字号才放得下；改成 HTML 后宽度自适应、字号正常、还能选中复制。
+     ⚠️ 这里只保留"状态条"（速度环/巡线/避障/IMU/里程），它本来就该跟图在一起。*/
   {
     const txt = (id, d) => { const e = $(id); return e ? (e.textContent || d) : d; };
-    const ch = 44, gap = 8, top = h - (4 * (ch + gap) + 34);   /* 高度按内容算，不写死 */
-    const cw = (w - 12*2 - gap) / 2;
-    const rows = [
-      ['左轮', txt('t_lrpm', '—') + ' rpm', '右轮', txt('t_rrpm', '—') + ' rpm'],
-      ['速度（估）', txt('t_lspd', '—') + ' m/s', '编码器增量', txt('t_enc', '—')],
-      ['命令占空比', txt('t_duty', '—'), '测距 TOF', txt('t_tof', '—') + ' mm'],
-      ['航向', txt('t_yaw', '—') + '°', '按键 / WiFi', txt('t_key', '—')],
-    ];
-    rows.forEach((r, i) => {
-      const y = top + i * (ch + gap);
-      cell(12, y, cw, ch, r[0], r[1], false);
-      cell(12 + cw + gap, y, cw, ch, r[2], r[3], false);
-    });
-    /* 状态条：速度环 / 巡线 / 避障 / IMU / 里程 */
-    const y2 = top + 4*(ch + gap) + 6;
-    const pills = [['速度环', 't_spd'], ['巡线', 't_trk'], ['避障', 't_auto'], ['IMU', 't_imu'], ['里程', 't_odom']];
-    /* 药丸：**统一宽度**（按最长那一格量），否则一排宽窄不一，看着乱。
-       键与值分两段画：键用灰色、值用亮色，键列宽度也统一 ⇒ 值都在同一条竖线上。*/
+    const y2 = h - 34;
+    const pills = [['速度环', 't_spd'], ['巡线', 't_trk'], ['避障', 't_auto'],
+                   ['IMU', 't_imu'], ['里程', 't_odom']];
     g.font = '13px monospace';
     g.textAlign = 'left'; g.textBaseline = 'middle';
     const keyW = Math.max(...pills.map(([k]) => g.measureText(k).width));
     const valW = Math.max(...pills.map(([, id]) => g.measureText(txt(id, '—')).width));
     const cw2 = keyW + 6 + valW + 20;
     let x2 = 12;
-    const cy2 = y2 + 13;                       /* 药丸中线 */
+    const cy2 = y2 + 13;
     pills.forEach(([k, id]) => {
       const v = txt(id, '—');
       if (x2 + cw2 > w - 12) return;
@@ -768,7 +752,7 @@ function drawPose(m){
       g.fillStyle = '#e6edf3'; g.fillText(v, x2 + 10 + keyW + 6, cy2);
       x2 += cw2 + 6;
     });
-    g.textBaseline = 'alphabetic';             /* 还原，别影响别处 */
+    g.textBaseline = 'alphabetic';
   }
 
   // 速度条

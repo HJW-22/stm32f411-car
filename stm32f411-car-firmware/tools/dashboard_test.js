@@ -41,10 +41,11 @@ check('仪表盘有 3 张卡：外设 / 俯视图 / 命令台',
       ['外设', '俯视图', '命令台'].every(k => dCards.some(c => c.includes(k))),
       dCards.join(' | '));
 /* 2026-10-05：防撞/避障 从标签页里独立成卡（原来长文案会顶出去）*/
-check('调参台有 6 张卡：调参 / 防撞·避障 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 命令台',
-      tCards.length === 6 && tCards[0].includes('调参') &&
-      ['防撞', '闭环', '黑匣子', '转速曲线', '命令台']
-        .every(k => tCards.some(c => c.includes(k))), tCards.join(' | '));
+/* 2026-10-05：黑匣子/扫参 与 闭环/里程 搬到 audit.html */
+check('调参台有 4 张卡：调参 / 防撞·避障 / 转速曲线 / 命令台',
+      tCards.length === 4 && tCards[0].includes('调参') &&
+      ['防撞', '转速曲线', '命令台'].every(k => tCards.some(c => c.includes(k))),
+      tCards.join(' | '));
 /* 防撞已经独立成卡 ⇒ 标签页只剩 3 个（速度环/巡迹环/转向环）*/
 check('调参标签剩 3 个（防撞已独立成卡）',
       ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"'].every(k => tune.includes(k)) &&
@@ -75,17 +76,23 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
                   'ydeg', 'y_go', 'y_read', 'y_cal', 'y_zero',
                   'wmm', 'w_set', 'w_read', 'w_clr', 'acr', 'a_on', 'a_off',
                   'chart', 'chart_clr', 'free', 'btn_free', 'log',
-                  'mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read', 'ack_close',
-                  'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep']) {
+                  ]) {
   check(`  ${id}`, tune.includes(id));
 }
 
 console.log('\n=== 4b. 一键对账已独立成第三页 audit.html');
 {
   const aCards = cards(audit);
-  check('audit.html 有 2 张卡：一键对账 / 命令台',
-        aCards.length === 2 && aCards[0].includes('一键对账') && aCards[1].includes('命令台'),
+  check('audit.html 有 4 张卡：一键对账 / 黑匣子·扫参 / 闭环·里程 / 命令台',
+        aCards.length === 4 && aCards[0].includes('一键对账') &&
+        ['黑匣子', '闭环', '命令台'].every(k => aCards.some(c => c.includes(k))),
         aCards.join(' | '));
+  check('黑匣子控件在 audit.html', ['id="bb_on"', 'id="bb_off"', 'id="bb_stat"',
+        'id="bb_dump"', 'id="sweep"'].every(k => audit.includes(k)));
+  check('闭环/里程控件在 audit.html', ['id="mps"', 'id="btn_go"', 'id="btn_z"',
+        'id="odom_clr"', 'id="odom_read"', 'id="ack_close"'].every(k => audit.includes(k)));
+  check('这两张卡已从调参台移走',
+        !tune.includes('id="bb_dump"') && !tune.includes('id="mps"'));
   check('对账控件都在 audit.html（btn_audit / audit_box / audit_raw / audit_st）',
         ['id="btn_audit"', 'id="audit_box"', 'id="audit_raw"', 'id="audit_st"']
           .every(k => audit.includes(k)));
@@ -119,6 +126,16 @@ console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，�
         tune.includes('<h2>防撞 / 避障') && tune.includes('id="ack_wall"'));
 }
 
+console.log('\n=== 4e. 读数横向一排（用户："这些参数横向摆放,不要在下面"）');
+check('读数用 HTML 格子（.ledger），不再画在 canvas 下部',
+      dash.includes('class="ledger"') && dash.includes("['左轮', 't_lrpm'") === false);
+check('.ledger 是 8 列网格（窄屏自动 4 / 2 列）',
+      dash.includes('grid-template-columns:repeat(8,minmax(0,1fr))') &&
+      dash.includes('repeat(4,minmax(0,1fr))'));
+check('8 个读数 id 都在（左轮/右轮/速度/编码器/占空比/TOF/航向/按键）',
+      ['t_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key']
+        .every(i => dash.includes(`id="${i}"`)));
+
 console.log('\n=== 4d. 三页都要有隐藏遥测暂存 span（共用 JS 的落脚点）');
 {
   /* 🔴 这个坑踩了三次：每次重建 <main> 都会把挂在卡片外的 span 丢掉，
@@ -136,14 +153,17 @@ check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"
 check('调参台顶部有回仪表盘的链接', tune.includes('href="index.html"'));
 check('仪表盘 /ver 不带参数（默认 index.html）', dash.includes("fetch('/ver', {cache:'no-store'})"));
 check('调参台 /ver 指定 tune.html', tune.includes("fetch('/ver?p=tune.html'"));
-/* 俯视图读数对齐（2026-10-05 用户："参数没有对齐"）——
-   画布里的文字必须显式设中线基线，否则同一行两个格子的数字会差几像素。*/
-check('俯视图读数用统一中线基线（textBaseline=middle）',
-      dash.includes("g.textBaseline = 'middle'"), '');
-check('读数格上下留白对称（标题距顶 16 / 数字距底 16）',
-      dash.includes('g.fillText(k, x + 11, y + 16)') && dash.includes('y + ch - 16'));
+/* 俯视图读数对齐（2026-10-05 用户："参数没有对齐"）
+   —— 读数后来搬到了 HTML（.ledger），所以这里只留还成立的检查：
+      ① canvas 里剩下的文字（状态药丸）仍必须显式设中线基线
+      ② 药丸宽度统一（按最长一格量）
+      ③ 读数格子改用 HTML 后，靠 CSS 的 overflow/ellipsis 防溢出 */
+check('canvas 里的文字用统一中线基线（textBaseline=middle）',
+      dash.includes("g.textBaseline = 'middle'"));
 check('状态药丸宽度统一（按最长一格量，不再逐个变宽）',
       dash.includes('const cw2 = keyW + 6 + valW + 20'));
+check('读数格子防溢出（nowrap + 省略号）',
+      dash.includes('.ledger .v{') && dash.includes('text-overflow:ellipsis'));
 check('三页版本号一致',
       new Set([dash, tune, audit].map(x => (x.match(/data-ver="([^"]+)"/) || [])[1])).size === 1,
       [dash, tune, audit].map(x => (x.match(/data-ver="([^"]+)"/) || [])[1]).join(' / '));
