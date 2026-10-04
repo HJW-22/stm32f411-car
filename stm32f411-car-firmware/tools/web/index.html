@@ -47,6 +47,10 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) m
 @media(max-width:1400px){main{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){main{grid-template-columns:1fr}}
 .col{min-width:0}
+.btn2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btn2 button{width:100%;text-align:left;padding:7px 10px}
+.btn2 .full{grid-column:1 / -1}
+.btn2 .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .tabs button{padding:5px 12px;font-size:13px;border-radius:8px}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
@@ -239,41 +243,43 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
 
     <section class="card">
-      <h2>黑匣子 / 扫参 <span class="cmd">O 1 · O D · G W</span></h2>
-      <div class="row tight">
+      <h2>黑匣子 / 扫参 <span class="cmd">100 Hz 记录 · 事后分析</span></h2>
+      <div class="btn2">
+        <span class="sep">黑匣子</span>
         <button id="bb_on">O 1 开始记</button>
-        <button id="bb_off">O 0 停</button>
+        <button id="bb_off">O 0 停止</button>
         <button id="bb_stat">O S 状态</button>
         <button id="bb_dump" class="p">O D 倾倒并分析</button>
+
+        <span class="sep">上车扫参</span>
+        <button id="sweep" class="full">G W 扫参（5 组 × 4 s，车会自己跑）</button>
       </div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="sweep">G W 上车扫参（5 组 × 4 s）</button>
-        <span class="small dim">⚠️ 会覆盖手改的 kp/kd/基础速度，且没有 OK 回执</span>
-      </div>
+      <div class="hint" id="sweep_warn">⚠️ G W 会<b>覆盖</b>手改的 kp/kd/基础速度，结束时停在最后一组，而且<b>没有 OK 回执</b>。</div>
       <div class="ack" id="tuneinfo">—</div>
       <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
     </section>
 
     <section class="card">
-      <h2>外设 / 系统 <span class="cmd">T · E · D · K · S · B · C · F P</span></h2>
-      <div class="row tight">
-        <input type="color" id="led" value="#00ff00" style="width:44px;height:32px;padding:1px">
+      <h2>外设 / 系统 <span class="cmd">灯 · 屏 · 按键 · 诊断 · 链路</span></h2>
+      <div class="btn2">
+        <span class="sep">LED / 屏幕 / 蜂鸣</span>
+        <input type="color" id="led" value="#00ff00" style="width:100%;height:32px;padding:1px">
         <button id="btn_led">C 设灯</button>
-        <button data-cmd="S">TFT 测试 S</button>
-        <button data-cmd="B 150">蜂鸣 B 150</button>
-        <button data-cmd="K">读键 K</button>
-        <button data-cmd="E">体检 E</button>
+        <button data-cmd="S">TFT 测试</button>
+        <button data-cmd="B 150">蜂鸣 150 ms</button>
+
+        <span class="sep">传感器 / IMU</span>
         <button data-cmd="D">测距 D</button>
-        <button data-cmd="D R">重init I2C D R</button>
-        <button data-cmd="I">IMU 姿态 I</button>
-        <button data-cmd="T">遥测开关 T</button>
+        <button data-cmd="D R">重 init I2C</button>
+        <button data-cmd="I">IMU 姿态</button>
+        <button data-cmd="K">读按键 K</button>
+
+        <span class="sep">诊断 / 链路</span>
+        <button data-cmd="E">体检 E</button>
         <button data-cmd="E R">E R 清零统计</button>
-      </div>
-      <div class="row tight" style="margin-top:8px">
-        <span class="small dim">PWM 固定 20 kHz</span>
+        <button data-cmd="T">遥测开关 T</button>
         <button data-cmd="?">帮助 ?</button>
-        <button data-cmd="W 2">W 2 退透传</button>
-        <span class="small dim">⚠️ 别发无参 <span class="mono">F P</span>：会把 PWM 打到 1525 Hz</span>
+        <button data-cmd="W 2" class="full">W 2 退出 ESP 透传（烧录后救链路）</button>
       </div>
     </section>
 
@@ -293,7 +299,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04p">
+<script data-ver="2026-10-04q">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
