@@ -47,6 +47,11 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) m
 @media(max-width:1400px){main{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){main{grid-template-columns:1fr}}
 .col{min-width:0}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{padding:5px 12px;font-size:13px;border-radius:8px}
+.tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
+.panel{display:none}
+.panel.active{display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .kv{background:var(--panel2);border-radius:8px;padding:7px 9px}
 .kv .k{font-size:11px;color:var(--dim);white-space:nowrap}
@@ -90,81 +95,84 @@ table.t th{color:var(--dim);font-weight:400}
 </header>
 
 <main>
-  <!-- ============================ 左列：三个环 + 防撞 ============================ -->
+  <!-- ============================ 左列：调参（4 个标签页）============================ -->
   <div class="col">
     <section class="card">
-      <h2>速度环 <span class="cmd">P &lt;kp&gt; &lt;ki&gt; [kd] · 回读用 Q</span></h2>
-      <div class="rb unknown" id="rb_spd">固件当前值：未回读（点"回读"或"一键对账"）</div>
-      <div class="row tight">
-        <label class="small dim">kp</label><input type="number" id="skp" value="0.00012" step="0.00001" min="0">
-        <label class="small dim">ki</label><input type="number" id="ski" value="0.002" step="0.0001" min="0">
-        <label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0">
+      <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环 · 防撞避障</span></h2>
+      <div class="tabs">
+        <button class="active" data-ltab="spd">速度环</button>
+        <button data-ltab="trk">巡迹环</button>
+        <button data-ltab="turn">转向环</button>
+        <button data-ltab="wall">防撞 / 避障</button>
       </div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="apply_spd" class="p">✓ 应用</button>
-        <button id="read_spd">↻ 回读 Q</button>
-        <span class="dim small">🔴 顺序是 kp <b>ki</b> kd —— 别和巡迹的 "kp kd" 搞混</span>
-      </div>
-      <div class="ack" id="ack_spd">—</div>
-    </section>
 
-    <section class="card">
-      <h2>巡迹环 <span class="cmd">G K &lt;kp&gt; &lt;kd&gt; · G S &lt;m/s&gt;</span></h2>
-      <div class="rb unknown" id="rb_trk">固件当前值：未回读（固件没有纯查询，回读＝把现值写回一次再看回显）</div>
-      <div class="row tight">
-        <label class="small dim">kp</label><input type="number" id="tkp" value="0.13" step="0.01" min="0" max="0.6">
-        <label class="small dim">kd</label><input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.6">
-        <label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2">
+      <div class="panel active" data-lpanel="spd">
+        <div class="rb unknown" id="rb_spd">固件当前值：未回读</div>
+        <div class="row tight">
+          <label class="small dim">kp</label><input type="number" id="skp" value="0.00012" step="0.00001" min="0">
+          <label class="small dim">ki</label><input type="number" id="ski" value="0.002" step="0.0001" min="0">
+          <label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0">
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <button id="apply_spd" class="p">✓ 应用</button>
+          <button id="read_spd">↻ 回读 Q</button>
+          <span class="dim small">顺序是 kp <b>ki</b> kd，别和巡迹的 "kp kd" 搞混</span>
+        </div>
+        <div class="ack" id="ack_spd">—</div>
       </div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="apply_trk" class="p">✓ 应用</button>
-        <button id="read_trk">↻ 回读（原值回写）</button>
-        <button id="track_on" class="g">▶ 开始巡线 G 1</button>
-        <button id="track_off">■ 停 G 0</button>
-      </div>
-      <div class="hint">⚠️ 无参 <span class="mono">G K</span> 会把 kp/kd <b>清零</b>、<span class="mono">G S</span> 会把速度改成 0.05 —— 页面已屏蔽这两个写法。<br>
-        🔴 <b>回读＝把页面上这三个值原样写回车上一次</b>，再看固件回显。所以<b>页面上的值必须已经是车上真实的值</b>；
-        若不确定，先用 <span class="mono">G 1</span> 跑起来看遥测里的 <span class="mono">SPD tgt</span>（≈ 基础速度 × 7130）反推基础速度。</div>
-      <div class="ack" id="ack_trk">—</div>
-    </section>
 
-    <section class="card">
-      <h2>转向环（定角转弯）<span class="cmd">Y &lt;度&gt;</span></h2>
-      <div class="rb unknown" id="rb_turn">固件当前值：❌ 读不到 —— 转向环参数（CPS/容差/超时/预测系数）全是<b>编译期宏</b>，只能在代码里改</div>
-      <div class="row tight">
-        <label class="small dim">目标角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360">
-        <button id="y_go" class="p">↻ 转弯（正=左转）</button>
+      <div class="panel" data-lpanel="trk">
+        <div class="rb unknown" id="rb_trk">固件当前值：未回读（巡迹没有纯查询，回读＝把现值写回一次再看回显）</div>
+        <div class="row tight">
+          <label class="small dim">kp</label><input type="number" id="tkp" value="0.13" step="0.01" min="0" max="0.6">
+          <label class="small dim">kd</label><input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.6">
+          <label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2">
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <button id="apply_trk" class="p">✓ 应用</button>
+          <button id="read_trk">↻ 回读</button>
+          <button id="track_on" class="g">▶ 开始巡线 G 1</button>
+          <button id="track_off">■ 停 G 0</button>
+        </div>
+        <div class="hint">⚠️ 回读＝把这三个值<b>原样写回车上一次</b>再看回显 ⇒ 页面上的值必须已是车上的真实值。</div>
+        <div class="ack" id="ack_trk">—</div>
       </div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="y_read">读航向 Y</button>
-        <button id="y_cal">零偏标定 J C</button>
-        <button id="y_zero">航向清零 J R</button>
-      </div>
-      <div class="hint">🔴 转弯必须<b>落地 + 原地净空</b>（架空时轮子空转、车体不转，测出来全是假的）。<br>⚠️ 每次 <span class="mono">Y</span> 都会<b>清空黑匣子</b>；标定要车静止。</div>
-      <div class="ack" id="ack_turn">—</div>
-    </section>
 
-    <section class="card">
-      <h2>防撞 / 避障 <span class="cmd">A ...</span></h2>
-      <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
-      <div class="row tight">
-        <label class="small dim">防撞阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000">
-        <button id="w_set" class="p">✓ 应用 A P</button>
-        <button id="w_read">↻ 回读（原值回写）</button>
+      <div class="panel" data-lpanel="turn">
+        <div class="rb unknown" id="rb_turn">固件当前值：未回读（转向环参数能用 M C/T/O/P 在线改，回读走 Q）</div>
+        <div class="row tight">
+          <label class="small dim">目标角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360">
+          <button id="y_go" class="p">↻ 转弯（正=左转）</button>
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <button id="y_read">读航向 Y</button>
+          <button id="y_cal">零偏标定 J C</button>
+          <button id="y_zero">航向清零 J R</button>
+        </div>
+        <div class="hint">🔴 转弯必须<b>落地 + 原地净空</b>；每次 Y 会<b>清空黑匣子</b>；标定时车要静止。</div>
+        <div class="ack" id="ack_turn">—</div>
       </div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="w_on" class="g">防撞 ON</button>
-        <button id="w_off">防撞 OFF</button>
-        <button id="w_clr" class="p">清防撞标志 A C</button>
+
+      <div class="panel" data-lpanel="wall">
+        <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
+        <div class="row tight">
+          <label class="small dim">防撞阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000">
+          <button id="w_set" class="p">✓ 应用 A P</button>
+          <button id="w_read">↻ 回读</button>
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <button id="w_on" class="g">防撞 ON</button>
+          <button id="w_off">防撞 OFF</button>
+          <button id="w_clr" class="p">清防撞标志 A C</button>
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <label class="small dim">避障巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2">
+          <button id="a_set">A S 应用</button>
+          <button id="a_on">避障 A 1</button>
+          <button id="a_off">避障 A 0</button>
+        </div>
+        <div class="ack" id="ack_wall">—</div>
       </div>
-      <div class="row tight" style="margin-top:8px">
-        <label class="small dim">避障巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2">
-        <button id="a_set">A S 应用</button>
-        <button id="a_on">避障 A 1</button>
-        <button id="a_off">避障 A 0</button>
-      </div>
-      <div class="hint">⚠️ 无参 <span class="mono">A W</span> = <b>关掉防撞</b>、<span class="mono">A P/A T</span> = 阈值变 50 mm —— 页面已屏蔽。</div>
-      <div class="ack" id="ack_wall">—</div>
     </section>
   </div>
 
@@ -292,7 +300,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04n">
+<script data-ver="2026-10-04o">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -321,13 +329,9 @@ $('btn_clear').onclick = () => { logEl.innerHTML = ''; logLine('sys','日志已�
 
 // ---------------------------------------------------------------- 状态
 let armed = false, carUp = false, lastTelemAt = 0;
-/* 🔴 2026-10-04 第二轮：**车端的"保护锁"**（neutral-first）。
- *    和 `armed`（本机软件锁）是两回事，必须分开：
- *      armed   = "这个页面允不允许发运动命令"（本机 UI 状态）
- *      carLock = "车上真的锁着吗"（车端状态，来自 Q 的"保护 锁=ON"）
- *    为什么必须向上采样：车端被看门狗/链路守护锁上之后，**所有动力命令都会被拒**。
- *    页面不知道的话就会一直发、一直没反应，用户看到的是"网页按了没反应"，
- *    然后开始怀疑车坏了 —— 实测就是这么误判的。 */
+/* 车端"保护锁"（neutral-first）与页面自己的 `armed` 是两回事：
+ *  armed = 本页允不允许发运动命令；carLock = 车上真的锁着（来自 Q）。
+ *  不采样它的话，车锁着时页面会一直发、一直没反应 —— 看着像车坏了。*/
 let carLock = false, carLockPoll = null;
 function setCarLock(v){
   v = !!v;
@@ -358,17 +362,12 @@ const DANGER = [
   [/^A\s+S\s*$/i, '无参 A S 会**把避障巡航速度改成 0.05 m/s**'],
   [/^A\s+T\s*$/i, '无参 A T 会**把避障阈值改成 50 mm**'],
 ];
-/* 🔴 2026-10-04 第六轮：**停车命令永远放行**。
- *    为什么单列出来：车端上锁后"只认中位解锁"，而中位就是靠 X / D 0 0 发过去的。
- *    如果这些也被"锁着就不发动力命令"挡住，就变成**把解锁的钥匙锁在门里**（死锁）。
- *    实测现场：carLock=1、两滑块=0、定时器在跑，却一条都发不出去。*/
+/* 停车命令永远放行 —— 车端靠中位解锁，把它一起拦了就是"把钥匙锁在门里"。*/
 const STOP_CMD = (c) => /^X$/i.test(c) || /^L\s*0*(\.0+)?$/i.test(c) ||
                        /^R\s*0*(\.0+)?$/i.test(c) || /^D\s*0*(\.0+)?\s+0*(\.0+)?$/i.test(c);
 const MOTION = (c) => /^(L|R|V|U|Y|N)\b/i.test(c) || /^G\s+1\b/i.test(c) ||
                       /^A\s+1\b/i.test(c) || /^F\s+1\b/i.test(c) || /^M\s+D\b/i.test(c) ||
-                      /* 🔴 2026-10-04 第二轮：`D <l> <r>` 是**原子双轮驾驶**。
-                       *    ⚠️ 只认"两个数字"那种；`D`（测距）与 `D R`（重扫 I2C）不是运动命令，
-                       *    否则每次测距都得先解锁。*/
+                      /* `D <l> <r>` 是运动命令；裸 `D`（测距）/ `D R`（重扫 I2C）不是。*/
                       /^D\s+[+-]?[\d.]+\s+[+-]?[\d.]+\s*$/i.test(c);
 
 // ---------------------------------------------------------------- 发送 + 回执配对
@@ -402,9 +401,7 @@ function send(cmd, ackEl){
     logLine('err', `⛔ 已锁定，忽略运动命令「${cmd}」（先点解锁）`);
     return false;
   }
-  /* 🔴 第二轮：车端锁着时，动力命令**一条都不往车上发**。
-   *    为什么不在页面拦、让车上拒就行：车上拒了会回 ERR，而 ERR 会参与
-   *    "回执配对"（FIFO）⇒ 一堆被拒的 ERR 会把后面正常命令的回执挤错位。*/
+  /* 车锁着时不发动力命令：让车上拒会回一堆 ERR，把回执配对准错位。*/
   if (MOTION(cmd) && !STOP_CMD(cmd) && carLock){
     logLine('err', `⛔ 车端保护锁生效中，不发「${cmd}」（回中位后自动解锁）`);
     return false;
@@ -412,10 +409,7 @@ function send(cmd, ackEl){
   const p = { cmd, el: ackEl || null, done:false };
   logLine('tx', '> ' + cmd);
   post(cmd);
-  /* 🔴 只有"卡片命令"参与回执配对（自由输入框发的走日志）。
-     为什么：配对是**按发送顺序 FIFO** 的 —— 如果自由输入的命令也占一个坑，
-     它的回执没来时，后面卡片的回执就会**整体错位一格**（贴到别人的卡上），
-     要等 2.5 s 超时才能自愈。 */
+  /* 只有卡片命令参与回执配对：自由输入也占坑的话，FIFO 会整体错位一格。*/
   if (p.el){
     p.timer = setTimeout(() => finish(p, null), 2500);
     pendings.push(p);
@@ -587,12 +581,7 @@ $('btn_audit').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- 驾驶（已改到蓝牙）
-/* 🔴 2026-10-04 第八轮：**网页不再管驾驶**（用户："驾驶这块全部删了…使用蓝牙代替"）。
- *
- *  网页现在只管：调参 · 对账 · 遥测 · 日志 · 命令台（打单条命令/查询）· 急停。
- *  真正的遥控 → `tools/bt_drive.py`（蓝牙，9600，100 ms 心跳，原子 `D <l> <r>`）。
- *
- *  这里只留三条与"安全"有关、跟界面无关的逻辑：*/
+/* 网页不管驾驶（遥控走蓝牙 `tools/bt_drive.py`）。这里只留三条安全逻辑：*/
 
 /* ① 停车 = 发 X。安全命令**永远立刻发**，不受任何闸门/锁影响。*/
 function stopNow(){
@@ -609,6 +598,13 @@ function releaseNeutral(){
 function onCarLocked(){
   logLine('err', '⚠️ 车端进入保护锁：已补一条中位（X）。回中位后可继续操作。');
 }
+
+// ---------------------------------------------------------------- 左列标签页
+document.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => {
+  const k = b.dataset.ltab;
+  document.querySelectorAll('[data-ltab]').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('[data-lpanel]').forEach(p => p.classList.toggle('active', p.dataset.lpanel === k));
+});
 
 // ---------------------------------------------------------------- 外设按钮
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, null));
@@ -634,23 +630,13 @@ function setCar(v, addr){
   if (down) onCarDown();
   else if (v) startCarLockPoll(); /* 一上线就开始问"车锁着没有" */
 }
-/* 🔴 2026-10-04 第二轮：车掉线/保护触发 ⇒ **滑块归零**并明确提示。
- *    为什么必须清：车端的看门狗/链路守护已经把车停住并上锁了，
- *    页面如果还留着"滑块 60%"，一旦链路恢复，这个残留状态会立刻把车重新点着 ——
- *    用户根本没再操作过（这正是"松开还在前进"的同类问题）。*/
+/* 车掉线 ⇒ 提示重新操作（车端看门狗已停车并上锁）。*/
 function onCarDown(){
   setCarLock(false);             /* 链路断了就不知道车端状态了，等它自己报 */
   logLine('err', '⚠️ 小车失联：车端看门狗会停车并上锁。恢复后再操作。');
 }
-/* 🔴 车端锁状态怎么知道：问 `Q`（最后一行是"保护 锁=ON/OFF …"）。
- *    ⚠️ 为什么不塞进遥测：遥测格式和 pc_web.py 的 TELEM_RE 是**强耦合**的
- *    （历史上插字段让 TOF 丢过一整轮），而 Q 是纯回读。
- *
- *    🔴🔴 2026-10-04 复盘：**原来这里是每 1 s 定时发一条 Q，把命令台刷爆了。**
- *    Q 一次回 **8 行**（三环参数 + 防撞/避障 + 里程 + 保护）⇒ 每秒 8 行、每分钟 480 行。
- *    教训：`Q` 不是心跳命令，**它是"给人看的一次性对账"**，不能拿来当状态轮询用。
- *    ⇒ 现在改成**按需**：只在"用户真的要开车了"和"开车过程中"各问一次，
- *      空闲时一条都不发。一次操作最多多 2~3 条 Q，而不是每秒 1 条。*/
+/* 车端锁状态：从 `Q` 的回读里解析（末行 `保护 锁=ON/OFF`）。
+ *  ⚠️ 只按需问，绝不周期性发 —— `Q` 一次回 8 行，轮询一次就能刷爆命令台。*/
 function startCarLockPoll(){ /* 保留函数名（proto_check 会检查它在不在），不再起定时器 */ }
 let lastLockAsk = 0;
 function askCarLock(force){
