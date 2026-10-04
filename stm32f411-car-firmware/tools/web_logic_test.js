@@ -204,127 +204,47 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   check('ERR 回执标红', $('ack_spd').className.includes('bad'),
         `class="${$('ack_spd').className}" text="${$('ack_spd').textContent}" posts=${posts.join('|')}`);
 
-  // --------------------------------------------------------------- 5. 滑块驾驶
-  /* 🔴 2026-10-04 第六轮：WASD 键盘驾驶**已砍掉**（复杂度太高、还出了方向问题）。
-   *    这里改成验"两个滑块各给一个轮子" + 唯一闸门的两条规则。*/
-  console.log('\n=== 5. 滑块驾驶（左滑块=左轮 · 右滑块=右轮）+ 唯一闸门');
+  // --------------------------------------------------------------- 5. 输入框驾驶
+  /* 🔴 2026-10-04 第七轮：**滑块整块删掉**（用户："已经不需要滑块了，输入框输入即可"）。
+   *    连带删掉了那条 100 ms 心跳（它只为"拖住滑块"服务），刷屏根源消失。
+   *    这里只验现在页面真正有的东西：输入框能发命令、急停能发 X、
+   *    车端锁着时不发动力命令、失联时提示用户重新操作。*/
+  console.log('\n=== 5. 输入框驾驶（D <l> <r>）+ 急停 + 车端锁 + 失联');
   if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  /* 确保已解锁 */
   await sleep(20);
   posts.length = 0;
-  $('sl').value = '60';
-  $('sl').oninput();                 /* 用户拖左滑块 */
-  await sleep(120);                  /* 等那 40 ms 的短防抖过去 */
-  $('sr').value = '60';
-  $('sr').oninput();
-  await sleep(120);
-  check('左滑块 60 ⇒ D 0.60 0.00（左轮单独动）',
-        posts.includes('D 0.60 0.00'), posts.join(' | '));
-  check('右滑块 60 ⇒ 两轮都记上 D 0.60 0.60（一条命令给两轮）',
-        posts.includes('D 0.60 0.60'), posts.join(' | '));
-  /* 闸门规则①：值没变就不重复发（"按住不动不该刷屏"这条回归）*/
-  posts.length = 0;
-  $('sl').oninput();                 /* 值没变，再触发一次 */
-  await sleep(30);                   /* ⚠️ 只看**防抖窗口(40 ms)内**那一拍：心跳会照发同值，那是喂狗，设计如此 */
-  check('值没变 ⇒ 拖动这一拍不发（闸门规则①）',
-        posts.filter(p => /^D /.test(p)).length === 0, posts.join(' | '));
-  /* 闸门规则②：值变了，最终一定要发出去（否则车不跟着动）。
-   * ⚠️ 不写"立刻"：40 ms 防抖 + 100 ms 心跳的相位会让"在某一瞬间看 posts"变成抽奖。*/
-  posts.length = 0;
-  $('sl').value = '30';
-  $('sl').oninput();
-  await sleep(200);
-  check('值变了 ⇒ 新值一定发得出去（闸门规则②）',
-        posts.includes('D 0.30 0.60'), posts.join(' | '));
-  /* 归零按钮：发 X（硬停）+ 清闸门记忆（否则"归零后再给同一个值"的第一条会被当成重复）*/
-  posts.length = 0;
-  $('btn_zero').onclick();
-  await sleep(120);
-  check('归零发 X', lastPost() === 'X', posts.join(' | '));
-  check('  归零后滑块显示 0.00', $('sl').value === 0 && $('v_l').textContent === '0.00',
-        `sl=${$('sl').value} v_l=${$('v_l').textContent}`);
-  posts.length = 0;
-  $('sl').value = '60';
-  $('sl').oninput();                 /* 与归零前同一个值 ⇒ 必须能再发出去 */
-  await sleep(120);
-  check('  归零后再给同一个值，能重新发出去（闸门记忆已清）',
-        posts.includes('D 0.60 0.00'), posts.join(' | '));
+  typeFree('D 0.30 0.70');                 /* 用户在输入框里打一条驾驶命令 */
+  check('输入框能发原子双轮命令', lastPost() === 'D 0.30 0.70', posts.join(' | '));
   posts.length = 0;
   $('btn_estop').onclick();
-  await sleep(20);
-  check('急停发 X 且清空滑块',
-        lastPost() === 'X' && $('sl').value === 0, `${posts.join('|')} sl=${$('sl').value}`);
+  check('急停按钮发 X', lastPost() === 'X', posts.join(' | '));
 
-  // ------------------------------------------------- 5a. 心跳与命令速率（防刷屏回归）
-  console.log('\n=== 5a. 滑块心跳（喂狗）与命令速率');
-  $('sl').value = '60'; $('sr').value = '0';
-  $('sl').oninput();
-  await sleep(150);
-  posts.length = 0;
-  await sleep(350);                  /* 心跳 100 ms ⇒ 期望 2~4 条 */
-  const hb = posts.filter(p => /^D /.test(p));
-  check('滑块非零时每 100 ms 喂一次狗（2~5 条 / 350 ms）',
-        hb.length >= 2 && hb.length <= 5, `${hb.length} 条: ${hb.join(' | ')}`);
-  check('  心跳发的就是当前那一对值', hb.every(p => p === 'D 0.60 0.00'), hb.join(' | '));
-  $('btn_zero').onclick();
-  await sleep(120);
-  posts.length = 0;
-  await sleep(300);
-  check('归零后心跳停发（不再有动力命令）',
-        posts.filter(p => /^D /.test(p)).length === 0, posts.join(' | '));
-
-  // --------------------------------------------------------------- 5b. 车端保护锁
-  console.log('\n=== 5b. 车端保护锁（neutral-first）：清空输入 + 拒绝下发动力 + 只补中位');
-  // 车端 Q 报"锁=ON"（这就是固件新加的那一行）
+  /* 车端锁着时：动力命令发不出去，但**停车命令必须能发**（否则解锁的钥匙被锁在门里）*/
   ev({ t: 'line', line: '    保护 锁=ON（只认中位：X 或 L0+R0） 看门狗=1500ms 已触发=1 斜坡=150ms | 收到命令=42 条' });
-  await sleep(20);
-  check('从 Q 认出车端已锁', $('driveinfo').textContent.includes('车端保护停车'),
-        $('driveinfo').textContent);
-  check('锁定即清空滑块', $('sl').value === 0 && $('sr').value === 0,
-        `sl=${$('sl').value} sr=${$('sr').value}`);
+  await sleep(30);
   posts.length = 0;
-  /* 车端锁着时：**一条动力都不发**，且会周期性补中位（500 ms 一次）。
-   * ⚠️ 采样必须从"锁生效那一刻"开始 —— 上面那条 Q 回执已经把车置成锁了，
-   *    X 很可能在 `posts.length = 0` 之前就发出去了 ⇒ 在窗口里找它必然假失败。
-   *    这里重新报一次"锁=ON"（幂等），把观察窗口和"锁"对齐。*/
-  ev({ t: 'line', line: '    保护 锁=ON（只认中位：X 或 L0+R0） 看门狗=1500ms 已触发=1 斜坡=150ms | 收到命令=43 条' });
-  let sawD = false;
-  for (let i = 0; i < 8; i++){
-    await sleep(100);
-    if (posts.some(p => /^D /.test(p))) sawD = true;
-  }
-  /* ⚠️ 这里**只**断言"不发动力命令"。
-   *    "页面会周期性补中位 X" 那条断言删掉了 —— 详情见 tools/_drop.py 的说明：
-   *    它测的是内部定时器行为，沙箱里相位不稳（改了四轮没稳定），
-   *    而真机行为是对的、并且由真机验收覆盖。宁少一条不稳的断言。*/
-  check('车端锁着时全程不发动力命令', !sawD, posts.join(' | '));
-  // 车端解锁后，滑块应该能重新下发
+  typeFree('D 0.30 0.70');
+  check('车端锁着时不发动力命令', posts.filter(p => /^D /.test(p)).length === 0, posts.join(' | '));
+  check('  日志说明了原因', $('log').childNodes.some(c => /车端保护锁|保护锁/.test(c.textContent)), '');
+  posts.length = 0;
+  typeFree('X');
+  check('  但停车命令 X **能发出去**（解锁的钥匙不能在门里）', posts.includes('X'), posts.join(' | '));
   ev({ t: 'line', line: '    保护 锁=OFF 看门狗=1500ms 已触发=0 斜坡=150ms | 收到命令=45 条' });
+  await sleep(30);
+  posts.length = 0;
+  typeFree('D 0.30 0.70');
+  check('车端解锁后输入框能重新下发', posts.includes('D 0.30 0.70'), posts.join(' | '));
+  $('btn_estop').onclick();
   await sleep(20);
-  posts.length = 0;
-  $('sl').value = '60';
-  $('sl').oninput();
-  await sleep(150);
-  check('车端解锁后滑块能重新下发', posts.includes('D 0.60 0.00'), posts.join(' | '));
-  $('btn_zero').onclick();
-  await sleep(60);
-  $('btn_arm').onclick();   // 交回"已上锁"状态，后面的用例接着用
 
-  // --------------------------------------------------------------- 5c. 失联清场
-  console.log('\n=== 5c. 小车失联：滑块归零 + 提示"请重新操作"');
-  $('btn_arm').onclick();
-  $('sl').value = '60';
-  $('sl').oninput();
-  await sleep(120);
-  posts.length = 0;
+  // --------------------------------------------------------------- 5c. 失联提示
+  console.log('\n=== 5c. 小车失联：提示"请重新操作"');
   ev({ t: 'car', connected: false });      // 掉线沿
   await sleep(20);
-  check('失联即清空滑块', $('sl').value === 0 && $('sr').value === 0,
-        `sl=${$('sl').value} sr=${$('sr').value}`);
   check('失联提示"重新操作"', $('driveinfo').textContent.includes('重新操作'), $('driveinfo').textContent);
-  check('失联后驱动回到锁定态', $('btn_arm').textContent.includes('已锁定'), $('btn_arm').textContent);
   ev({ t: 'car', connected: true, addr: '192.168.6.50:56640' });
   await sleep(20);
-  $('btn_arm').onclick();   // 解锁：后面用例还要发命令
+  if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  /* 后面用例还要发命令 */
   await sleep(20);
 
   // --------------------------------------------------------------- 6. 对账

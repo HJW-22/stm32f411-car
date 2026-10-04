@@ -225,16 +225,6 @@ table.t th{color:var(--dim);font-weight:400}
   <div class="col">
     <section class="card" id="drivecard">
       <h2>驾驶 <span class="cmd">左滑块 = 左轮 · 右滑块 = 右轮</span></h2>
-      <div class="row tight"><span class="small dim" style="width:44px">左轮</span>
-        <input type="range" id="sl" min="-100" max="100" value="0" step="5" disabled style="flex:1">
-        <span class="mono" id="v_l" style="width:52px;text-align:right">0.00</span></div>
-      <div class="row tight" style="margin-top:6px"><span class="small dim" style="width:44px">右轮</span>
-        <input type="range" id="sr" min="-100" max="100" value="0" step="5" disabled style="flex:1">
-        <span class="mono" id="v_r" style="width:52px;text-align:right">0.00</span></div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="btn_zero">归零 L/R</button>
-      <div class="hint">拖滑块直接给占空比：左滑块 = 左轮、右滑块 = 右轮（可反号 ⇒ 原地转）。低于 <b>42%</b> 车不会动（死区 0.42）。归零 / 急停 / 失联都会立刻停车。</div>
-      <div class="ack" id="driveinfo">已停车</div>
     </section>
 
     <section class="card">
@@ -303,7 +293,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04l">
+<script data-ver="2026-10-04m">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -597,98 +587,38 @@ $('btn_audit').onclick = async () => {
   logLine('sys', '对账完成');
 };
 
-// ---------------------------------------------------------------- 驾驶（只有两个滑块）
-/* 🔴 2026-10-04 第六轮：**砍掉 WASD 键盘驾驶**。
+// ---------------------------------------------------------------- 驾驶（只用输入框）
+/* 🔴 2026-10-04 第七轮：**滑块整块删掉**（用户："已经不需要滑块了，输入框输入即可"）。
  *
- *  为什么砍：键盘那一套自己长出了一整串复杂度 —— 键盘状态、150 ms 刷新、混控符号、
- *  sliderHold（键盘与滑块互相接管）、progSlider（键盘写滑块显示会触发 input 事件）、
- *  80 ms 去重、失联清场里的键盘部分……而它的手感还出了方向问题
- *  （用户实测 "W+D 往左转"）。用户判定："没必要那么复杂，容易石山代码"。
+ *  顺带消掉了刷屏的根源：那条 **100 ms 心跳**本来只为"拖住滑块时要持续喂狗"而存在，
+ *  滑块没了它就没有服务对象 ⇒ 删掉。命令台从每秒 10 行降到"发一条回一条"。
  *
- *  ⇒ 驾驶只剩：**左滑块给左轮、右滑块给右轮**。所见即所得，零歧义、零耦合。
- *    （两个滑块互相独立，不是"前进 + 转向"混控：想右转就左轮给大、右轮给小。）*/
-let sliderHold = false;      /* 有滑块非零 = 正在保持占空比（心跳要用）*/
+ *  现在怎么开车：在「自由命令」框里打 `D <左> <右>`（例 `D 0.30 0.70`）。
+ *  ⚠️ 车端看门狗（1500 ms）仍在 ⇒ **打一条命令，车跑约 1.5 秒后会自己斜坡停车并上锁**。
+ *     这是"遥控信号丢了必须停"的设计，不是 bug。要连续跑就连续发。
+ *  ⚠️ 上锁之后必须先回中位（打 `X`，或 `L 0` + `R 0`）才能再给动力。*/
 
-/* ================================================================ 驾驶命令的唯一闸门
- *  🔴 所有 `D` 命令都从这里出去。规则两条：
- *    ① **值没变 ⇒ 不发**（拖住不动不需要反复告诉车；车端看门狗只在"有动力在输出"时
- *       计时，占空比是常数时不会因为我们没发而误停）
- *    ② 值变了但距上一条 <80 ms ⇒ 不发（防同一毫秒级的重复）
- *  ⚠️ 松手/归零的 `X` **不走这里**（安全命令永远立刻发）。
- *  ⚠️ 教训：**收敛必须放在唯一出口上** —— 之前让每个调用者各自去重，漏了一路就刷屏。*/
-let lastD = '', lastDAt = 0;
-const D_MIN_GAP_MS = 80;
-function sendDrive(l, r){
-  const cmd = `D ${l.toFixed(2)} ${r.toFixed(2)}`;
-  const now = performance.now();
-  if (cmd === lastD) return;
-  if ((now - lastDAt) < D_MIN_GAP_MS) return;
-  lastD = cmd; lastDAt = now;
-  send(cmd);
-}
-/* 停车 = 发安全命令 + 清掉闸门记忆
- * （否则"归零后再给同一个值"的第一条会被当成重复丢掉）*/
 function stopNow(){
-  lastD = ''; lastDAt = 0;
-  if (carUp) send('X');
+  if (carUp) send('X');      /* 安全命令永远立刻发，不受任何闸门/锁影响 */
 }
 
 function estop(why){
-  sliderHold = false;
-  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
-  $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车' + (why ? '（' + why + '）' : '');
   stopNow();
   setCarLock(false);   /* 刚发了中位 ⇒ 车端会解锁；下一次 Q 会纠正显示 */
+  logLine('sys', '⛔ 急停' + (why ? '（' + why + '）' : ''));
 }
+$('btn_estop').onclick = () => estop('按钮');
 
-/* 🔴 车端保护锁生效时，页面负责把中位补上（neutral-first：车只认中位解锁）。
- *  ⚠️ 守卫：滑块还非零时不补 —— 否则会一边补中位、一边被解锁后的心跳重新点着。*/
+/* 🔴 车端保护锁生效时，页面负责补一条中位（neutral-first：车只认中位解锁）。*/
 function releaseNeutral(){
   if (!carUp || !carLock) return;
-  if ($('sl').value !== '0' || $('sr').value !== '0') return;
   stopNow();
 }
 function onCarLocked(){
-  sliderHold = false;
-  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
+  logLine('err', '⚠️ 车端进入保护锁：已补一条中位（X）。回中位后可继续操作。');
   $('driveinfo').className = 'ack bad';
-  $('driveinfo').textContent = '⚠️ 车端保护停车（看门狗/链路守护）—— 滑块已归零，回中位中…';
-  logLine('err', '⚠️ 车端进入保护锁：滑块已归零，正在补中位（X）。回中位后可继续操作。');
+  $('driveinfo').textContent = '⚠️ 车端保护停车（看门狗/链路守护）—— 正在补中位…';
 }
-
-$('btn_estop').onclick = () => estop('急停');
-$('btn_zero').onclick = () => {
-  stopNow();                       /* 先 X（硬停 + 清闸门）*/
-  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
-  sliderHold = false;
-  releaseNeutral();
-};
-$('sl').oninput = () => {
-  const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2);
-  sliderHold = ($('sl').value !== '0' || $('sr').value !== '0');
-  if (v !== 0) askCarLock(false);  /* 开始驾驶：问一次车端锁状态 */
-  sendDrive(v, $('sr').value/100);   /* 直接发：重复由闸门压（值没变不发 + 80 ms）*/
-  if (v === 0) releaseNeutral();
-};
-$('sr').oninput = () => {
-  const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2);
-  sliderHold = ($('sl').value !== '0' || $('sr').value !== '0');
-  if (v !== 0) askCarLock(false);
-  sendDrive($('sl').value/100, v);
-  if (v === 0) releaseNeutral();
-};
-
-/* 🔴 滑块心跳 100 ms：车端看门狗默认 **1500 ms**（15× 余量）。
- *    只有"有滑块非零"时才发；值没变也照发（这条就是喂狗用的，所以先清 lastD 绕过值去重）。*/
-setInterval(() => {
-  if (!carUp) return;
-  if (carLock) { releaseNeutral(); return; }      /* 锁着：只补中位，绝不发动力 */
-  if (!armed || !sliderHold) return;
-  const l = $('sl').value / 100, r = $('sr').value / 100;
-  if (l === 0 && r === 0) return;
-  lastD = '';
-  sendDrive(l, r);
-}, 100);
 
 // ---------------------------------------------------------------- 外设按钮
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, null));
@@ -719,13 +649,10 @@ function setCar(v, addr){
  *    页面如果还留着"滑块 60%"，一旦链路恢复，这个残留状态会立刻把车重新点着 ——
  *    用户根本没再操作过（这正是"松开还在前进"的同类问题）。*/
 function onCarDown(){
-  sliderHold = false;
-  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   setCarLock(false);             /* 链路断了就不知道车端状态了，等它自己报 */
-  if (armed) setArmed(false);    /* 会走 estop：里面只在 carUp 时发 X */
   $('driveinfo').className = 'ack bad';
-  $('driveinfo').textContent = '⚠️ 小车失联 —— 滑块已归零；车端看门狗会停车并上锁，请重新操作';
-  logLine('err', '⚠️ 小车失联：滑块已归零、驱动已锁。恢复后要点"解锁"再操作。');
+  $('driveinfo').textContent = '⚠️ 小车失联 —— 车端看门狗会停车并上锁，请重新操作';
+  logLine('err', '⚠️ 小车失联：车端看门狗会停车并上锁。恢复后再操作。');
 }
 /* 🔴 车端锁状态怎么知道：问 `Q`（最后一行是"保护 锁=ON/OFF …"）。
  *    ⚠️ 为什么不塞进遥测：遥测格式和 pc_web.py 的 TELEM_RE 是**强耦合**的
