@@ -19,7 +19,7 @@ extern float    g_duty_l;        /* 左轮手动占空比命令 -1.0~+1.0（开�
 extern float    g_duty_r;        /* 右轮手动占空比命令 */
 extern uint8_t  g_telemetry;     /* 1 = 每秒打一行遥测（T 命令切换）*/
 extern uint8_t  g_tune;          /* 1 = 调参模式（每 20 ms 一行，M 1）*/
-extern uint16_t g_pwm_arr;       /* TIM2 的 ARR（PWM 频率 = 100 MHz/(ARR+1)）*/
+extern const uint16_t g_pwm_arr; /* TIM2 的 ARR，固定 20 kHz（🔴 只读；改了要动 board.h）*/
 extern uint32_t g_buzz_until;    /* 蜂鸣器到期时刻（0 = 没在响）；由 task_enc 负责关 */
 
 /* ---- 谁都要用的小函数 ---- */

@@ -136,7 +136,8 @@ void     fin_set_mm(uint16_t mm) { if (mm < 80U) mm = 80U; s_mm = mm; }
 uint16_t fin_mm(void)      { return s_mm; }
 
 /* ---------------------------------------------------------------- 命令处理
- * 命令字母 'F' 已经用满（A~Z 全占），所以把"极少用的 PWM 频率"并进 'F P'，
+ * 🔴 2026-10-05：子命令 `F P <kHz>`（PWM 频率）**已删除** —— PWM 固定 20 kHz，
+ * 要改就改 board.h 的 MOT_PWM_ARR 后重烧。（原先的说明：命令字母 'F' 已经用满，
  * 其余子命令（1/0/T/?）由这里处理，main.c 只管分发。*/
 void finish_cmd(char sub, float val)
 {
@@ -162,7 +163,7 @@ void finish_cmd(char sub, float val)
     printf("  F 1        自动往返 ON（跑到头自动 180° 掉头再往回跑）\r\n");
     printf("  F 0        自动往返 OFF\r\n");
     printf("  F T <mm>   终点判定距离（默认 %u mm）\r\n", (unsigned)FIN_TOF_MM);
-    printf("  F P <kHz>  PWM 频率（原 F 命令，1~30 kHz）\r\n");
+    printf("  PWM 固定 20 kHz（改频率要动 board.h 的 MOT_PWM_ARR 后重烧）\r\n");
     printf("  状态       %s，已掉头 %u 次\r\n", fin_state_name(), (unsigned)fin_laps());
     printf("  ⚠️ 想自动调巡线环就开 F 1：车自己来回跑，人不用搬车\r\n");
     printf("----------------\r\n");

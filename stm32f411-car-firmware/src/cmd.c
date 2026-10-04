@@ -129,7 +129,6 @@ static void cmd_help(void) {
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
-  printf("  F P <kHz> 改电机 PWM 频率（1~30，默认 20）；只发 F P = 查当前频率\r\n");
   printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
   printf("  W 2     强制退出 ESP 透传（模块卡在透传、AT 指令被吞时用）\r\n");
@@ -261,47 +260,17 @@ void cmd_handle(char *s) {
     printf("OK  TFT 测试完成\r\n");
     break;
 
-  case 'F': /* F 1/0 自动往返 · F T <mm> 终点距离 · F P <kHz> PWM 频率
-             *
-             * 🔴 字母已经用满（A~Z 全占），所以把"极少用的 PWM 频率"并进 'F'
-             *    当子命令 F P，把 'F' 这个好记的字母让给"终点自动掉头"。
-             *    PWM 频率原来就是 F 命令，这里保留成 F P，老习惯不受影响。*/
+  case 'F': /* F 1/0 自动往返 · F T <mm> 终点距离 */
+            /* 🔴 2026-10-05：`F P <kHz>`（PWM 频率）已删除 —— PWM **固定 20 kHz**，
+             *    见 main.c 的 g_pwm_arr 与 board.h 的 MOT_PWM_ARR（要改就改它后重烧）。
+             *    20/30 kHz 切换只在排查电机啸叫时用过，而 A4950 的 I_BB 规格是 f_PWM < 30 kHz。
+             *    现在 `F P …` 会落到 finish_cmd()，回一条 F 命令的用法提示。*/
   {
     char sub;
     float val = 0.0f;
     sub = parse_sub(s + 1, &val, 0);
 
-    if (sub == 'P') {
-      /* ---------- PWM 频率（原 F 命令）----------
-       * 🔴 2026-10-05 修：`if (sub == 0)` 嵌在 `if (sub == 'P')` 里 ⇒ **恒假**，
-       *    于是"只发 F P"（想查询）落进 else，把 val=0 当频率 ⇒ PWM 被设成 1525 Hz。
-       *    现在用 parse_count() 判断"到底有没有数字"：没有 = 查询。*/
-      if (parse_count(s + 1) == 0) {
-        printf("OK  当前 PWM = %lu Hz (ARR=%u)\r\n",
-               (unsigned long)(100000000UL / (unsigned long)(g_pwm_arr + 1U)), (unsigned)g_pwm_arr);
-      } else {
-        float f = val;
-        uint32_t arr;
-        if (f < 1.0f)
-          f = 1.0f;
-        if (f > 30.0f)
-          f = 30.0f;
-        arr = (uint32_t)(100000000.0f / (f * 1000.0f));
-        if (arr > 0U)
-          arr -= 1U;
-        if (arr < 100U)
-          arr = 100U;
-        if (arr > 0xFFFEU)
-          arr = 0xFFFEU;
-        g_pwm_arr = (uint16_t)arr;
-        __HAL_TIM_SET_AUTORELOAD(&htim2, g_pwm_arr);
-        motor_apply();
-        printf("OK  PWM = %lu Hz (ARR=%u)\r\n",
-               (unsigned long)(100000000UL / (unsigned long)(g_pwm_arr + 1U)), (unsigned)g_pwm_arr);
-      }
-    } else {
-      finish_cmd(sub, val); /* 1/0/T/? 由 finish.c 处理 */
-    }
+    finish_cmd(sub, val); /* 1/0/T/? 由 finish.c 处理 */
     break;
   }
 

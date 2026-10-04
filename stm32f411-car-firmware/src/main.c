@@ -64,11 +64,13 @@ void wall_guard_set(uint8_t on);
 void wall_guard_set_mm(uint16_t mm);
 void wall_clear(void);
 
-/* 当前 PWM 的 ARR（可用 `F <kHz>` 命令运行时改）
- * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1)
- *   20 kHz → 4999（默认）  25 kHz → 3999  30 kHz → 3332
- * ⚠️ A4950 的 I_BB 规格是按 f_PWM < 30 kHz 给的，别超过 30 kHz。*/
-uint16_t g_pwm_arr = MOT_PWM_ARR;
+/* PWM 的 ARR —— 🔴 2026-10-05 起**固定 20 kHz，只读**。
+ * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1) → MOT_PWM_ARR=4999 ⇒ 20 kHz
+ *
+ *  为什么去掉运行时的 `F P <kHz>`：20/30 kHz 切换只在排查电机啸叫时用过一两次，
+ *  而 A4950 的 I_BB 规格是按 f_PWM < 30 kHz 给的 —— 留一个能把它调超的接口没有收益。
+ *  ⇒ 要改频率就改 `board.h` 的 `MOT_PWM_ARR`（编译期定死）。*/
+const uint16_t g_pwm_arr = MOT_PWM_ARR;
 uint32_t g_buzz_until = 0; /* 🔴 蜂鸣器到期时刻（0 = 没在响）；见 B 命令 */
 
 /* 某个轮子转的方向和命令相反时，把对应那行改成 1
