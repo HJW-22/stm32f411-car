@@ -83,10 +83,19 @@ static void gpio_init(void)
   g.Pin = BUZZER_PIN;
   HAL_GPIO_Init(BUZZER_PORT, &g);
 
-  /* ESP8266 复位：PA15，默认拉高（不复位） */
+  /* ESP8266 复位：PA15，默认拉高（不复位）
+   *
+   * 🔴 PA15 是 STM32F4 的 **JTDI**，芯片复位后处在 JTAG 的复用状态。
+   *    ⚠️ 注意：F4 上 **SWD 是默认开启、且不需要"关 JTAG"**（F1 才有 AFIO 重映射那套，
+   *       `__HAL_AFIO_REMAP_SWJ_NOJTAG` 在 F4 的 HAL 里**不存在** —— 别照抄 F1 的写法）。
+   *    ⇒ F4 上把 PA15 拿来当普通 GPIO 的做法就是**用 HAL_GPIO_Init 重新配置它的 MODER**，
+   *       这里先 `HAL_GPIO_DeInit` 一下，把它从复位默认状态里**明确释放**，
+   *       免得依赖"HAL_GPIO_Init 内部会不会自己 deinit"这种隐含行为。*/
+  HAL_GPIO_DeInit(ESP_GPIO_PORT, ESP_RST_PIN);
   HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_SET);
   g.Pin = ESP_RST_PIN;
   HAL_GPIO_Init(ESP_GPIO_PORT, &g);
+  HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_SET);   /* deinit 后可能变浮空，再钉一次高 */
 
   /* TFT 的 CS / DC / RES：默认拉高 */
   HAL_GPIO_WritePin(LCD_GPIO_PORT, LCD_CS_PIN | LCD_DC_PIN, GPIO_PIN_SET);

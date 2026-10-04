@@ -35,6 +35,11 @@ const char *esp_err_text(void);             /* 错误码对应的中文说明 */
 const char *esp_step_name(uint8_t i);       /* 连接流程第 i 步是哪条 AT 指令 */
 uint8_t     esp_step_index(void);           /* 当前卡在第几步 */
 uint8_t     esp_connecting(void);           /* 1 = 正在连接（非阻塞状态机在跑）*/
+/* 🔴 2026-10-04 补：`esp_last_rsp()` 在 esp8266.c 的"诊断"段**一直就有定义**，
+ *    但头文件从来没声明它 —— 原版就漏了。
+ *    用途：`E` 诊断打"MCU 从 ESP 收到的最后一段原始字节"。
+ *    模块不应答时它是唯一能定性的证据（空=真没回 / 乱码=波特率错 / ERROR=指令错）。*/
+const char *esp_last_rsp(void);
 const char *esp_local_ip(void);
 uint32_t    esp_stat_rx_ovf(void);
 /* ⚠️ 下面两个在 esp8266.c 里**本来就有定义**，只是原版头文件漏了声明。

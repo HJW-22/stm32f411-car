@@ -54,7 +54,9 @@
 #define WIFI_SRV_PORT           "8080"
 
 /* ---------------------------------------------------------------- 行为参数 */
-#define WIFI_UART_BAUD          115200U     /* ATK-MW8266D 出厂 AT 固件默认 115200 */
+#define WIFI_UART_BAUD          115200U     /* ATK-MW8266D 出厂 AT 固件默认 115200。
+                                             * 📌 2026-10-04 判别测试：曾临时改 9600 试过一轮，
+                                             *    **依然"AT 无应答"** ⇒ 排除波特率问题，已改回。*/
 #define WIFI_AUTO_CONNECT       1           /* 1 = 上电自动连 */
 #define WIFI_RETRY_MS           10000U      /* 连不上时每 10 s 重试一次 */
 

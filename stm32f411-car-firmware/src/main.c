@@ -18,6 +18,7 @@
 #include "auto.h"
 #include "bsp.h"
 #include "encoder.h"
+#include "odom.h"       /* 🔴 P1：里程积分（吃双编码器）*/
 #include "esp8266.h"
 #include "esp_diag.h"   /* W 3/4/5：ESP 复位脚电平诊断（驱动主体保持原版）*/
 #include "blackbox.h"   /* O 命令：控制环黑匣子 */
@@ -792,6 +793,14 @@ static void cmd_handle(char *s) {
            esp_connecting() ? esp_step_name(esp_step_index()) : "");
     printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n", (unsigned long)esp_stat_rx_ovf(),
            (unsigned long)esp_stat_busy(), (unsigned long)esp_stat_cmds());
+    /* 🔴 2026-10-04 加：**MCU 从 ESP 收到的最后一段原始字节**。
+     *    为什么必须有它：模块不应答时，"它到底回了什么"是唯一能定性的证据 ——
+     *      · 一片空白     ⇒ 模块真没回 / RX 线不通
+     *      · 回了别的字   ⇒ 波特率不对（乱码）
+     *      · 回了 ERROR   ⇒ 指令本身有问题
+     *    ⚠️ 本函数在老版 esp8266.c 里就有定义、但头文件一直漏声明 ——
+     *       2026-10-04 在 esp8266.h 里补上了，别再往 main.c 塞 extern。*/
+    printf("  最后原始应答: [%s]\r\n", esp_last_rsp());
     /* 🔴 串口发送缓冲丢字节数。>0 说明打印速度快过串口带宽、日志被丢过 ——
      *    诊断"黑匣子倾倒不全"这类问题的关键指标（踩过：307 条只收到 97 条）。*/
     printf("  日志丢字节=%lu\r\n", (unsigned long)bsp_tx_drop());
@@ -885,12 +894,28 @@ static void cmd_handle(char *s) {
     else if (sub == '0') bb_stop();
     else if (sub == 'D' || sub == 'd') bb_dump();
     else if (sub == 'S' || sub == 's') bb_status();
+    /* 🔴 P1 里程（挂在 `O` 下面而不是新建字母 —— 26 个字母已全占满，
+     *    而且黑匣子和里程本来就是配套用的：清零 → 推车 → 倒数据）。*/
+    else if (sub == 'M' || sub == 'm') {
+      odom_reset();
+      printf("OK  里程已清零（L=0 R=0）—— 现在推车，推完发 O S 或 O D\r\n");
+    }
+    else if (sub == 'P' || sub == 'p') {
+      printf("OK  里程 L=%ld mm  R=%ld mm  平均=%ld mm\r\n",
+             (long)odom_left_mm(), (long)odom_right_mm(), (long)odom_avg_mm());
+      printf("    原始 counts  L=%ld  R=%ld\r\n",
+             (long)odom_left_counts(), (long)odom_right_counts());
+      printf("    标称 1 m = %.0f counts（换算 %.4f mm/count）\r\n",
+             (double)SPD_COUNTS_PER_MPS, (double)(1000.0f / SPD_COUNTS_PER_MPS));
+    }
     else {
       printf("---- 黑匣子（控制环 100 Hz 记录）----\r\n");
       printf("  O 1     开始记录（清空，可记 20 秒）\r\n");
       printf("  O 0     停止记录\r\n");
-      printf("  O D     倾倒数据（每行 B,t_ms,tgt,act,out,err,actR,outR）\r\n");
+      printf("  O D     倾倒数据（每行 B,t_ms,tgt,act,out,err,actR,outR,...）\r\n");
       printf("  O S     看状态\r\n");
+      printf("  O M     里程清零（🔴 P1 测距前必须做）\r\n");
+      printf("  O P     看当前里程（mm，不用倒数据）\r\n");
       printf("  用途   抓 10 ms 级的真实波形，避免低采样率混叠\r\n");
       printf("--------------------------------------\r\n");
     }
@@ -1000,7 +1025,10 @@ static void cmd_handle(char *s) {
  * ------------------------------------------------------------------------- */
 static void task_enc(void) {
   enc_poll();
-} /* 编码器增量累加：最频繁，放最前 */
+  odom_tick();          /* 🔴 P1：吃自己那份增量、累计里程。
+                         * ⚠️ 必须紧跟在 enc_poll() 后面 —— 它取走的是本轮刚攒的增量，
+                         *    隔得越久，中间被覆盖的风险越大。*/
+} /* 编码器增量累加 + 里程积分：最频繁，放最前 */
 static void task_esp(void) {
   esp_task();
 } /* WiFi 维护/重连（非阻塞）*/
@@ -1168,6 +1196,11 @@ static void task_telem(void) {
     else
       printf(" | TOF=%umm", (unsigned)mm);
   }
+  /* 🔴 P1 里程：**必须放最后**。
+   *    `tools/pc_web.py` 的 TELEM_RE 是"顺序敏感"的正则（见那里的说明），
+   *    加在中间会让后面所有字段匹配不上（TOF 曾经就这么丢过）。
+   *    加在末尾 + 正则末尾加一个可选组 ⇒ 老解析器照常工作，新解析器能读到 DIST。*/
+  printf(" | DIST=%ld/%ldmm", (long)odom_left_mm(), (long)odom_right_mm());
   printf("\r\n");
 }
 

@@ -71,6 +71,10 @@ TELEM_RE = re.compile(
     r'(?:\s*\|\s*TRK=(?P<trk>[+-][\d.]+)(?:/0x(?P<bm>[0-9A-Fa-f]{2}))?(?P<lost>\(丢线\))?)?'
     # 测距：TOF=123mm 或 TOF=--   ← 固件最后才打这个
     r'(?:\s*\|\s*TOF=(?P<tof>\d+|--))?'
+    # 🔴 2026-10-04 P1 里程：DIST=左mm/右mm   ← **固件里加在 TOF 之后**（末尾）
+    #    为什么放末尾：这个正则是顺序敏感的，插在中间会让后面所有字段失配
+    #    （TOF 就这么丢过一整轮）。加末尾 + 这里是可选组 ⇒ 老固件也照样匹配。
+    r'(?:\s*\|\s*DIST=(?P<distl>-?\d+)/(?P<distr>-?\d+)mm)?'
 )
 KEY_RE = re.compile(r'\[KEY\]\s*(?P<from>\d+)\s*->\s*(?P<to>\d+)\s*\(raw=(?P<raw>\d+),\s*(?P<v>[\d.]+)\s*V\)')
 

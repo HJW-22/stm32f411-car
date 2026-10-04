@@ -37,6 +37,7 @@
 #include "imu.h"        /* imu_heading / imu_yaw_rate（转弯模式要记）*/
 #include "turn.h"       /* turn_busy() */
 #include "track.h"      /* track_raw / track_last_error（巡线模式要记）*/
+#include "odom.h"       /* 🔴 P1：里程（odom_left_mm / odom_right_mm）*/
 #include <stdio.h>
 
 /* 2000 条 × 10 ms = 完整 20 秒 @100 Hz。
@@ -68,6 +69,15 @@ typedef struct {
    *    一次记录里会跑好几组参数，靠这个字段分组 —— 否则事后分不清
    *    "这段数据是哪组参数跑的"。tag = 组号×1000 + kp×100。*/
   int16_t  tag;
+  /* 🔴 2026-10-04 扩展：**P1 里程**。
+   *    为什么放黑匣子里：P1 验收是"手推 1 m，误差 < 3%"。
+   *    推的过程中人没法一边推一边读遥测 —— 黑匣子记下来，推完倒一次就拿到
+   *    **每一刻的累计里程**（不只是终点值：还能看出中途有没有回退/卡顿）。
+   *
+   *    单位 **mm**：1 m = 1000，int16 能到 ±32.7 m，单次测量绰绰有余。
+   *    ⚠️ 这是"从 O M 清零起"的累计值，不是增量 —— 所以最后一行的值就是总里程。*/
+  int16_t  odom_l_mm;
+  int16_t  odom_r_mm;
 } bb_sample_t;
 
 static bb_sample_t s_buf[BB_CAP];
@@ -124,6 +134,9 @@ void bb_record(void)
   b->trk_steer = (int16_t)(track_last_steer() * 1000.0f);
   b->trk_bits  = (int16_t)track_bitmap();
   b->tag       = s_tag;
+  /* P1 里程：累计值（从 O M 清零起），最后一行的值就是总里程 */
+  b->odom_l_mm = (int16_t)odom_left_mm();
+  b->odom_r_mm = (int16_t)odom_right_mm();
 
   s_n++;
 }
@@ -145,7 +158,7 @@ void bb_dump(void)
   }
 
   printf("BB: 共 %u 条\r\n", (unsigned)s_n);
-  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag\r\n");
+  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_mm,odomR_mm\r\n");
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
@@ -157,11 +170,12 @@ void bb_dump(void)
       /* 空转等中断把缓冲发出去（TXE 中断在后台干活）*/
     }
 
-    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
            (unsigned long)b->t_ms, (int)b->tgt, (int)b->act, (int)b->out,
            (int)b->err, (int)b->act_r, (int)b->out_r,
            (int)b->heading, (int)b->yawrate, (int)b->turn,
-           (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag);
+           (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag,
+           (int)b->odom_l_mm, (int)b->odom_r_mm);
   }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
 }
