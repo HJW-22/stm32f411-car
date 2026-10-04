@@ -36,6 +36,9 @@ input[type=number],input[type=text],select{background:#0d1117;color:var(--fg);bo
   border-radius:7px;padding:6px 8px;font:13px var(--mono);width:96px}
 input[type=range]{width:100%;accent-color:var(--acc)}
 input:focus,button:focus{outline:1px solid var(--blue)}
+.navlink{border:1px solid #1f6feb66;border-radius:8px;padding:7px 12px;font-size:13px;
+  color:#cfe4ff;text-decoration:none;background:#1f6feb22;white-space:nowrap}
+.navlink:hover{background:#1f6feb33}
 .pill{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font:12px var(--mono);color:var(--dim)}
 .dot{width:10px;height:10px;border-radius:50%;background:#6e7681;display:inline-block}
 .dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
@@ -99,123 +102,13 @@ table.t th{color:var(--dim);font-weight:400}
   <span class="pill">遥测 <b id="h_age" class="mono">—</b></span>
   <span class="pill" id="h_ver">页面 —</span>
   <div class="hero">
+    <a class="navlink" href="tune.html">⚙ 调参台 / 命令台 →</a>
     <button id="btn_arm" class="g">🔒 已锁定 · 点此解锁</button>
     <button id="btn_estop" class="d big">⛔ 急停 X</button>
   </div>
 </header>
 
 <main>
-  <!-- ============================ 左列：调参（4 个标签页）============================ -->
-  <div class="col">
-    <section class="card">
-      <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环 · 防撞避障</span></h2>
-      <div class="tabs">
-        <button class="active" data-ltab="spd">速度环</button>
-        <button data-ltab="trk">巡迹环</button>
-        <button data-ltab="turn">转向环</button>
-        <button data-ltab="wall">防撞 / 避障</button>
-      </div>
-
-      <div class="panel active" data-lpanel="spd">
-        <div class="rb unknown" id="rb_spd">固件当前值：未回读</div>
-        <div class="row tight">
-          <label class="small dim">kp</label><input type="number" id="skp" value="0.00012" step="0.00001" min="0">
-          <label class="small dim">ki</label><input type="number" id="ski" value="0.002" step="0.0001" min="0">
-          <label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0">
-        </div>
-        <div class="row tight" style="margin-top:8px">
-          <button id="apply_spd" class="p">✓ 应用</button>
-          <button id="read_spd">↻ 回读 Q</button>
-          <span class="dim small">顺序是 kp <b>ki</b> kd，别和巡迹的 "kp kd" 搞混</span>
-        </div>
-        <div class="ack" id="ack_spd">—</div>
-      </div>
-
-      <div class="panel" data-lpanel="trk">
-        <div class="rb unknown" id="rb_trk">固件当前值：未回读（巡迹没有纯查询，回读＝把现值写回一次再看回显）</div>
-        <div class="row tight">
-          <label class="small dim">kp</label><input type="number" id="tkp" value="0.13" step="0.01" min="0" max="0.6">
-          <label class="small dim">kd</label><input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.6">
-          <label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2">
-        </div>
-        <div class="row tight" style="margin-top:8px">
-          <button id="apply_trk" class="p">✓ 应用</button>
-          <button id="read_trk">↻ 回读</button>
-          <button id="track_on" class="g">▶ 开始巡线 G 1</button>
-          <button id="track_off">■ 停 G 0</button>
-        </div>
-        <div class="hint">⚠️ 回读＝把这三个值<b>原样写回车上一次</b>再看回显 ⇒ 页面上的值必须已是车上的真实值。</div>
-        <div class="ack" id="ack_trk">—</div>
-      </div>
-
-      <div class="panel" data-lpanel="turn">
-        <div class="rb unknown" id="rb_turn">固件当前值：未回读（转向环参数能用 M C/T/O/P 在线改，回读走 Q）</div>
-        <div class="row tight">
-          <label class="small dim">目标角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360">
-          <button id="y_go" class="p">↻ 转弯（正=左转）</button>
-        </div>
-        <div class="row tight" style="margin-top:8px">
-          <button id="y_read">读航向 Y</button>
-          <button id="y_cal">零偏标定 J C</button>
-          <button id="y_zero">航向清零 J R</button>
-        </div>
-        <div class="hint">🔴 转弯必须<b>落地 + 原地净空</b>；每次 Y 会<b>清空黑匣子</b>；标定时车要静止。</div>
-        <div class="ack" id="ack_turn">—</div>
-      </div>
-
-      <div class="panel" data-lpanel="wall">
-        <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
-        <div class="row tight">
-          <label class="small dim">防撞阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000">
-          <button id="w_set" class="p">✓ 应用 A P</button>
-          <button id="w_read">↻ 回读</button>
-        </div>
-        <div class="row tight" style="margin-top:8px">
-          <button id="w_on" class="g">防撞 ON</button>
-          <button id="w_off">防撞 OFF</button>
-          <button id="w_clr" class="p">清防撞标志 A C</button>
-        </div>
-        <div class="row tight" style="margin-top:8px">
-          <label class="small dim">避障巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2">
-          <button id="a_set">A S 应用</button>
-          <button id="a_on">避障 A 1</button>
-          <button id="a_off">避障 A 0</button>
-        </div>
-        <div class="ack" id="ack_wall">—</div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>命令台 / 转速曲线 <span class="cmd">直接发一行 · 最近 120 s</span></h2>
-      <div class="tabs">
-        <button class="l2 active" data-t2="log">命令台 / 日志</button>
-        <button class="l2" data-t2="curve">转速曲线</button>
-      </div>
-      <div class="panel active" data-p2="log">
-      <div class="row tight">
-        <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
-        <button id="btn_free">发送</button>
-        <button id="btn_clear">清屏</button>
-      </div>
-      <div class="hint">🔴 会让轮子转的命令必须先解锁；<b>无参查询类</b>命令（<span class="mono">F P / Q B / A W / G K / G S / A P / A S / A T</span>）会被拦下并说明后果。
-        <br>🚗 <b>遥控请用蓝牙</b>（<span class="mono">tools/bt_drive.py</span>）。在这里手打
-        <span class="mono">D 0.3 0.7</span> 也能开，但<b>车端看门狗 1500 ms 后会自动停车并上锁</b> ——
-        想连续跑就连续发，停用 <span class="mono">X</span>，放宽用 <span class="mono">M W &lt;ms&gt;</span>。</div>
-      <div id="log" style="margin-top:8px"></div>
-    </section>
-      </div>
-      <div class="panel" data-p2="curve">
-      <canvas id="chart" height="150"></canvas>
-      <div class="row tight" style="margin-top:6px">
-        <span class="small dim">纵轴自适应</span>
-        <button id="chart_clr" class="small">清空曲线</button>
-      </div>
-    </section>
-      </div>
-    </section>
-
-  </div>
-
   <!-- ============================ 中列：遥测 / 姿态 / 曲线 ============================ -->
   <div class="col">
     <section class="card">
@@ -289,6 +182,21 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
 
     <section class="card">
+      <h2>命令台 / 日志 <span class="cmd">直接发一行 · 遥控走蓝牙</span></h2>
+      <div class="row tight">
+        <input type="text" id="free" placeholder="例如：Q / G / O S / M W 3000" style="flex:1;min-width:120px">
+        <button id="btn_free">发送</button>
+        <button id="btn_clear">清屏</button>
+      </div>
+      <div class="hint">🔴 会让轮子转的命令必须先解锁。<br>
+        🚗 <b>遥控请用蓝牙</b>（<span class="mono">tools/bt_drive.py</span>）：在这里手打
+        <span class="mono">D 0.3 0.7</span> 也能开，但<b>车端看门狗 1500 ms 后会自动停车并上锁</b> ——
+        想连续跑就连续发，停用 <span class="mono">X</span>，放宽用 <span class="mono">M W &lt;ms&gt;</span>。
+        转速曲线在 <a href="tune.html">调参台</a>。</div>
+      <div id="log" style="margin-top:8px"></div>
+    </section>
+
+    <section class="card">
       <h2>外设 / 系统 <span class="cmd">灯 · 屏 · 传感器 · 诊断 · 链路</span></h2>
       <div class="btn2">
         <span class="sep">灯光 / 屏幕 / 蜂鸣</span>
@@ -319,7 +227,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04u">
+<script data-ver="2026-10-04w">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

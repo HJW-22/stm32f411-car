@@ -16,7 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const PAGE = path.join(__dirname, 'web', 'index.html');
+/* 🔴 2026-10-04：页面拆成两个文件（仪表盘 index.html / 调参台 tune.html）。
+ *  这个用例集主要验**调参/回读/命令台**那一套 ⇒ 默认验 tune.html（它保留全部 JS）。
+ *  用法：node tools\web_logic_test.js [index.html|tune.html] */
+const WHICH = process.argv[2] || 'tune.html';
+const PAGE = path.join(__dirname, 'web', WHICH);
 const html = fs.readFileSync(PAGE, 'utf8');
 
 let pass = 0, fail = 0;
@@ -102,11 +106,11 @@ sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 
 // ----------------------------------------------------------------- 加载
-console.log('=== 0. 加载页面脚本');
+console.log('=== 0. 加载页面脚本：' + WHICH);
 const js = html.match(/<script data-ver="[^"]*">([\s\S]*?)<\/script>/)[1];
 try {
   vm.createContext(sandbox);
-  vm.runInContext(js, sandbox, { filename: 'index.html<script>' });
+  vm.runInContext(js, sandbox, { filename: WHICH + '<script>' });
   check('脚本加载无异常', true);
 } catch (e) {
   check('脚本加载无异常', false, `${e.message}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`);

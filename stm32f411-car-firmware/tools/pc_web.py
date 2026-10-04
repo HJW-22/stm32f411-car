@@ -397,24 +397,35 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------- GET
     def do_GET(self):
-        path = self.path.split('?', 1)[0]
+        path, _, query = self.path.partition('?')
 
-        if path in ('/', '/index.html'):
-            fp = os.path.join(WEB_DIR, 'index.html')
+        # 🔴 2026-10-04：页面拆成两个文件（仪表盘 index.html / 调参台 tune.html）。
+        #    ⚠️ 白名单：只服务 WEB_DIR 下的这几个名字，别让它变成任意文件读取。
+        PAGES = ('/', '/index.html', '/tune.html')
+        if path in PAGES:
+            name = 'tune.html' if path == '/tune.html' else 'index.html'
+            fp = os.path.join(WEB_DIR, name)
             try:
                 with open(fp, 'rb') as f:
                     self._send(200, 'text/html; charset=utf-8', f.read())
             except OSError:
                 self._send(500, 'text/plain; charset=utf-8',
-                           '找不到 web/index.html'.encode())
+                           ('找不到 web/' + name).encode())
             return
 
         if path == '/ver':
-            # 🔴 页面版本：把 index.html 里 <script data-ver="..."> 的值抽出来。
+            # 🔴 页面版本：把该页 <script data-ver="..."> 的值抽出来。
             #    网页每 5 秒问一次，不一致就提示刷新 —— 治"改了网页但浏览器跑旧脚本"。
+            #    `?p=tune.html` 指定问哪一页（不传就是仪表盘）。
+            name = 'index.html'
+            for kv in query.split('&'):
+                if kv.startswith('p='):
+                    cand = kv[2:]
+                    if cand in ('index.html', 'tune.html'):
+                        name = cand
             ver = '?'
             try:
-                with open(os.path.join(WEB_DIR, 'index.html'), encoding='utf-8') as f:
+                with open(os.path.join(WEB_DIR, name), encoding='utf-8') as f:
                     m = re.search(r'data-ver="([^"]+)"', f.read())
                     if m:
                         ver = m.group(1)
