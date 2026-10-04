@@ -183,11 +183,17 @@ print('\n=== 6. 桥接的链路活性（防"命令积压 → 重连后被回放"
 #    关键点：**命令和遥测走同一条链路** ⇒ 车不吭声了，就说明命令也到不了。
 _pj = (Path(__file__).resolve().parent / 'pc_web.py').read_text(encoding='utf-8')
 _cmdc = (Path(__file__).resolve().parent / '..' / 'src' / 'cmd.c').read_text(encoding='utf-8')
-_m = re.search(r'STALE_MS\s*=\s*(\d+)', _pj)
-check('桥接定义了"链路判死"阈值 STALE_MS', bool(_m), '没找到 STALE_MS')
-if _m:
-    _ms = int(_m.group(1))
-    check(f'  阈值合理（{_ms} ms：挡得住积压、又不误判正常抖动）', 200 <= _ms <= 2000, f'{_ms}')
+_m = re.search(r'STALE_IDLE_MS\s*=\s*(\d+)', _pj)
+_mb = re.search(r'STALE_BUSY_MS\s*=\s*(\d+)', _pj)
+check('桥接定义了"链路判死"阈值（空闲 / 刚发过命令 两档）', bool(_m) and bool(_mb),
+      f'idle={bool(_m)} busy={bool(_mb)}')
+if _m and _mb:
+    _idle, _busy = int(_m.group(1)), int(_mb.group(1))
+    # 🔴 空闲阈值必须 > 2× 遥测周期（1 Hz）：否则会在两次遥测**正中间**周期性误判。
+    #    我第一版取 500 ms 就是这么错的 —— 实测刷成"哑了/恢复/哑了"。
+    check(f'  空闲阈值 {_idle} ms > 2×遥测周期（1000 ms）⇒ 不会在两次遥测之间误判',
+          2000 <= _idle <= 5000, f'idle={_idle}')
+    check(f'  刚发过命令时更严（{_busy} ms，那时应该有回执）', 300 <= _busy <= _idle, f'busy={_busy}')
 check('链路哑了就拒绝下发（含停车命令，理由见 send_to_car 的注释）',
       bool(re.search(r'if stale:\s*\n\s*return False', _pj)), 'send_to_car 里没有 stale 拒绝')
 check('活性巡检线程已挂上', 'liveness_thread' in _pj and 'target=liveness_thread' in _pj)

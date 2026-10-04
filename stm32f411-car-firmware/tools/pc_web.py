@@ -86,6 +86,7 @@ _state = {
     'last_telem': None,       # 最近一条解析好的遥测
     'last_line': '',
     'last_rx': 0.0,
+    'pending': 0,             # 🔴 已发出、还没收到回执的命令数（链路判死选阈值用）
     'car_stale': False,       # 🔴 2026-10-04：TCP 还在、但车已经不吭声了（见 link_liveness）
 }
 _car_sock = None
@@ -103,33 +104,51 @@ _car_sock = None
 #      23:23:00.973         OK D L=+0.60 R=-0.60  ← 于是车原地转了一下
 #
 #  ⇒ 关键点：**命令和遥测走的是同一条链路** —— 车不吭声了，就说明命令也到不了。
-#    所以判据很简单：**连续 STALE_MS 没收到车的任何一行 ⇒ 判链路不可用**，
+#    所以判据很简单：**连续一段时间没收到车的任何一行 ⇒ 判链路不可用**，
 #    此后 `send_to_car()` 直接拒绝（连同停车命令一起拒绝 —— 见那里的注释）。
-#    这样"往积压队列里继续塞命令"这件事从源头被掐断，**回放窗口从 2 分 49 秒缩到 ~0.5 秒**。
+#    这样"往积压队列里继续塞命令"这件事从源头被掐断。
 #
-#  ⚠️ 阈值取 500 ms：车空闲时遥测是 1 Hz、命令回执是即时的，
-#     正常抖动不会持续 500 ms 不吭声（实测稳定链路下每 1000 ms 必有遥测）。
-STALE_MS = 500
-STALE_REPROBE_MS = 2000      # 判死后多久允许再"探"一次（否则链路真回来时永远发不出命令）
+#  ⚠️⚠️ 阈值不能拍一个 500 ms 就完事 —— **这个坑我第一次就踩了**：
+#     车**空闲**时遥测是 **1 Hz**，也就是每 1000 ms 才有一行 ⇒
+#     500 ms 的阈值会**周期性地在两次遥测正中间误判**，实测刷成：
+#         23:30:42.021 *** 链路哑了 ***
+#         23:30:42.103 RX 遥测          ← 77 ms 后就来了
+#         23:30:42.222 *** 链路恢复 ***
+#         23:30:42.625 *** 链路哑了 ***   ← 又一轮
+#     而真实链路故障的形状是"**连续好几秒一行都没有**"。
+#  ⇒ 两个阈值（判据按 1 Hz 遥测的节拍来定，留足余量）：
+#     · 空闲（最近没发过命令）：**2.5 s** 一行都没有才算哑 —— 容纳两次遥测全丢
+#     · 刚发过命令（3 s 内）：**0.8 s** —— 那段时间应该马上有回执，可以更严
+#    效果：把"往积压队列里继续塞命令"的窗口压到 0.8~2.5 s（原来 2 分 49 秒）。
+STALE_IDLE_MS = 2500     # 空闲判死阈值
+STALE_BUSY_MS = 800      # 刚发过命令时的判死阈值
+# ⚠️ 判据是"**有没有命令还没被回执**"（_state['pending']），不是"最近发过命令"：
+#    发一条 Q 它 5 ms 就答完了，答完之后车是空闲的（遥测 1 Hz），
+#    那时再用严阈值就会误报（我第二版就是这么错的）。
 _last_stale_probe = 0.0
 
 
 def link_liveness():
-    """链路活性巡检：车不吭声超过 STALE_MS 就判死 + 广播给网页。
+    """链路活性巡检：车不吭声超时 ⇒ 判死 + 广播给网页。
     ⚠️ 只在"TCP 还连着"时判（真断开有 car_thread 的 finally 处理）。"""
     global _last_stale_probe
+    now = time.time()
     with _lock:
         conn = _state['car_connected']
         last_rx = _state['last_rx']
         stale = _state['car_stale']
+        pending = _state.get('pending', 0)
     if not conn or not last_rx:
         return
-    dead = (time.time() - last_rx) * 1000.0 > STALE_MS
+    threshold = STALE_BUSY_MS if pending > 0 else STALE_IDLE_MS
+    silence_ms = (now - last_rx) * 1000.0
+    dead = silence_ms > threshold
     if dead and not stale:
         with _lock:
             _state['car_stale'] = True
-        log(f'*** 链路哑了：{STALE_MS} ms 没收到车的任何一行 ⇒ 暂停下发命令 '
-            f'（防命令积压、重连后被回放）***')
+        log(f'*** 链路哑了：{silence_ms:.0f} ms 没收到车的任何一行'
+            f'（阈值 {threshold} ms，未回执命令 {pending} 条）'
+            f'⇒ 暂停下发命令（防命令积压、重连后被回放）***')
         broadcast({'t': 'car', 'connected': True, 'stale': True})
     elif not dead and stale:
         with _lock:
@@ -210,6 +229,8 @@ def send_to_car(text):
         s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
     except OSError as e:
         return False, f'发送失败: {e}'
+    with _lock:
+        _state['pending'] = _state.get('pending', 0) + 1   # 等它的回执
     log(f'TX  {text.strip()}')
     broadcast({'t': 'tx', 'line': text.strip(), 'ts': now_str()})
     return True, 'ok'
@@ -304,6 +325,10 @@ def handle_car_line(line):
         return
     _state['last_line'] = line
     _state['last_rx'] = time.time()
+    # 🔴 收到车的任何一行 ⇒ 之前发的命令就算有了回话（回到宽松阈值）。
+    #    不精确匹配"哪条命令对哪行" —— 这里只要判"车还在不在"。
+    if _state.get('pending', 0) > 0:
+        _state['pending'] -= 1
 
     m = TELEM_RE.search(line)
     if m:
