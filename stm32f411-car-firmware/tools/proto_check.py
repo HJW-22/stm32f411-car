@@ -175,18 +175,40 @@ print(f'  桥接发了但页面没用的：{dead if dead else "（无）"}')
 for f in ['distl', 'distr']:
     check(f'里程 {f} 已接通（DIST= 那个坑）', f in sent and f in used, f'sent={f in sent} used={f in used}')
 
+# 🔴 2026-10-05：上面两条是"代码里有没有这个词"的**静态**检查 —— 它们抓不到正则失配。
+#    真实踩过：TOF 组没吃掉单位 `mm`，正则停在 "TOF=248"，紧跟的 "DIST=..." 永远匹配不上，
+#    页面"里程"一直空着，而静态检查**全绿**（还以为重启桥接就好了）。
+#    ⇒ 这里拿一条和固件真实输出同格式的**满字段**遥测行，直接跑 TELEM_RE，逐字段点名。
+_src = pj[pj.index('TELEM_RE = re.compile('):]
+_src = _src[:_src.index('\n)\n') + 3]
+_ns = {}
+exec(_src, {'re': re}, _ns)
+_line = ('[5762107 ms] VBAT=11.62 V L=+0.35 R=+0.35 | encL=   +1435 encR=   +1482'
+         ' | KEY=0 | W=ON | SPD tgt=+3500/+3500 act=+3400/+3450 d=+0.610/+0.620'
+         ' | YAW=+87\u00b0 | AUTO=\u5de1\u822a | TRK=+0.12/0x1F | TOF=248mm | DIST=6467/16899mm')
+_g = _ns['TELEM_RE'].search(_line)
+check('满字段遥测行能被 TELEM_RE 整条匹配（含尾部 DIST）', bool(_g), '没匹配上')
+if _g:
+    _d = _g.groupdict()
+    _must = ['ms', 'vbat', 'l', 'r', 'encl', 'encr', 'key', 'wifi',
+             'stl', 'str', 'sal', 'sar', 'sdl', 'sdr', 'yaw', 'auto', 'trk', 'bm',
+             'tof', 'distl', 'distr']
+    _miss = [k for k in _must if _d.get(k) is None]
+    check(f'  21 个字段全部捕获（DIST 紧跟 TOF 的 mm 之后）', not _miss, f'没抓到 {_miss}')
+
 print('\n=== 5. 三个环的命令字串顺序（写反 = 增益差 1000 倍且照样回 OK）')
 check("速度环用 P <kp> <ki> <kd>（顺序）",
-      "`P ${$('skp').value} ${$('ski').value} ${$('skd').value}`" in js)
+      "`P ${pv('skp')} ${pv('ski')} ${pv('skd')}`" in js)
 check("巡迹用 G K <kp> <kd>（顺序）", 'send(`G K ${kp} ${kd}`' in js)
 check("巡迹基础速度用 G S <m/s>", 'send(`G S ${v}`' in js)
-check("防撞阈值用 A P <mm>", 'send(`A P ${$(\'wmm\').value}`' in js)
+check("防撞阈值用 A P <mm>", "send(`A P ${pv('wmm')}`" in js)
 check("避障巡航用 A S <m/s>", 'send(`A S ${$(\'acr\').value}`' in js)
 check("闭环用 V <m/s>", 'send(`V ${$(\'mps\').value}`' in js)
 check("定角转弯用 Y <度>", 'send(`Y ${d}`' in js)
 check("一键对账的顺序：Q → G K → G S → A P → O P → G",
-      bool(re.search(r"const cmds = \['Q', `G K .*?`, `G S .*?`,\s*'A P ' \+ \$ \('wmm'\)", js)) or
-      bool(re.search(r"const cmds = \['Q', `G K[^\]]*'A P ' \+ \$\('wmm'\)\.value, 'O P', 'G'\]", js)))
+      bool(re.search(r"const cmds = \['Q', `G K[^\]]*'A P ' \+ pv\('wmm'\), 'O P', 'G'\]", js)))
+check('对账/应用都用 pv() 取值（本页没有输入框时退回默认值，不会发 undefined）',
+      "function pv(" in js and "TUNE_DEF" in js and "G K ${$('tkp').value}" not in js)
 
 print('\n=== 6. 桥接的链路活性（防"命令积压 → 重连后被回放"）')
 # 🔴 2026-10-04 第五轮实测事故：WiFi 断的时候命令积压在 ESP 模块的 TCP 缓冲里，

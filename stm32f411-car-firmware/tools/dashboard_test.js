@@ -129,9 +129,13 @@ console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，�
 console.log('\n=== 4e. 读数横向一排（用户："这些参数横向摆放,不要在下面"）');
 check('读数用 HTML 格子（.ledger），不再画在 canvas 下部',
       dash.includes('class="ledger"') && dash.includes("['左轮', 't_lrpm'") === false);
-check('.ledger 是 8 列网格（窄屏自动 4 / 2 列）',
-      dash.includes('grid-template-columns:repeat(8,minmax(0,1fr))') &&
-      dash.includes('repeat(4,minmax(0,1fr))'));
+check('.posebody 把 canvas 和读数并排（读数在图**右侧**）',
+      dash.includes('<div class="posebody">') &&
+      dash.indexOf('<div class="posebody">') < dash.indexOf('<canvas id="pose"') &&
+      dash.indexOf('class="ledger"') > dash.indexOf('<canvas id="pose"'));
+check('.ledger 是 2 列网格（窄屏堆叠到图下面，4 / 2 列）',
+      dash.includes('.ledger{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))') &&
+      dash.includes('.posebody{grid-template-columns:1fr}'));
 check('8 个读数 id 都在（左轮/右轮/速度/编码器/占空比/TOF/航向/按键）',
       ['t_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key']
         .every(i => dash.includes(`id="${i}"`)));
@@ -167,6 +171,72 @@ check('读数格子防溢出（nowrap + 省略号）',
 check('三页版本号一致',
       new Set([dash, tune, audit].map(x => (x.match(/data-ver="([^"]+)"/) || [])[1])).size === 1,
       [dash, tune, audit].map(x => (x.match(/data-ver="([^"]+)"/) || [])[1]).join(' / '));
+
+// ================================================================ 5b. 结构健康（栈式嵌套）
+/* 🔴 教训：标签**数量相等 ≠ 嵌套正确**。audit.html 里"一键对账"卡少写了一个
+   </div> + </section>，于是把后面两张卡吞进它肚子里 —— 数量检查照样全绿，
+   浏览器里却是"一张大卡套着两张卡"（用户："没实现我的要求"）。
+   ⇒ 这里做栈式解析：剥掉注释 / `<script>` / `<style>`（里面的 JS 有 `a<b`），
+     跳过 void 元素，任何错配都算失败。*/
+const VOID_TAGS = new Set(['input', 'br', 'img', 'meta', 'link', 'hr', 'source', 'col']);
+function nestingErrors(html){
+  const t = html.replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '<script></script>')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '<style></style>');
+  const stack = [], errs = [];
+  for (const m of t.matchAll(/<(\/?)([a-zA-Z][\w]*)\b[^>]*?(\/?)>/g)) {
+    const tag = m[2].toLowerCase();
+    if (VOID_TAGS.has(tag) || m[3]) continue;
+    if (!m[1]) { stack.push(tag); continue; }
+    if (!stack.length) errs.push(`多余的 </${tag}>`);
+    else if (stack[stack.length - 1] !== tag) {
+      errs.push(`</${tag}> 对不上（当前开着 <${stack[stack.length - 1]}>）`); stack.pop();
+    } else stack.pop();
+  }
+  if (stack.length) errs.push(`这些没闭合：${stack.join(',')}`);
+  return errs;
+}
+
+console.log('\n=== 5b. 结构健康（栈式嵌套 / 每页 2 列 / 铺满一屏）');
+for (const [name, html] of [['仪表盘', dash], ['调参台', tune], ['对账页', audit]]) {
+  const errs = nestingErrors(html);
+  check(`${name}：标签嵌套正确`, errs.length === 0, errs.join('; '));
+  const ncol = (html.match(/class="col"/g) || []).length;
+  check(`${name}：正好 2 列（.col）`, ncol === 2, `${ncol} 列`);
+  check(`${name}：命令台在列里（不是 <main> 下的散块）`,
+        /class="col"[^>]*>[\s\S]*card console/.test(html));
+}
+check('三页都有"铺满一屏"机制（main 吃掉剩余高度 + 列里卡片等分长高）',
+      [dash, tune, audit].every(h => h.includes('grid-template-rows:minmax(0,1fr)')
+        && h.includes('.col > .card{flex:1 1 0;min-height:0') && h.includes('flex:1 1 auto;min-height:0')));
+
+console.log('\n=== 5c. 高度稳定（切标签 / 对账展开都不许把别的卡顶走）');
+/* 用户原话："点巡迹环会把防撞/避障挤下去""对账完会展开，也会把闭环/里程、黑匣子/扫参挤下去" */
+check('卡片高度 = 列高的等分（flex:1 1 0 + min-height:0，与内容多少无关）',
+      [dash, tune, audit].every(h => h.includes('.col > .card{flex:1 1 0;min-height:0;margin-bottom:0;display:flex;flex-direction:column')));
+check('调参面板只占剩余空间并**内部滚动**（切环不改变卡片高度）',
+      tune.includes('.panel.active{display:block;flex:1 1 0;min-height:0;overflow:auto}'));
+check('对账结果 / 黑匣子倾倒：占剩余高度 + 内部滚动（展开不顶走下面的卡）',
+      audit.includes('#audit_box{flex:1 1 auto;min-height:0;overflow:auto')
+      && audit.includes('#tuneresult{flex:1 1 auto'));
+check('按钮组在卡片里均匀铺开（用户："按键都聚集在上面"）',
+      [dash, tune, audit].every(h => h.includes('.col > .card > .btnrow{flex:1 1 auto;min-height:0;overflow:auto;align-content:space-evenly}')));
+check('外设按钮统一 2 列网格（以后加按钮只多一行，不溢出）',
+      dash.includes('.btnrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
+      && !dash.includes('auto-fill,minmax(118px'));
+check('灯光行只占一格（色块 + 色号），不再通栏突出',
+      dash.includes('<div class="ledrow">') && !dash.includes('class="ledrow full"'));
+check('对账用 pv() 取值（跨页/缺失都有兜底 ⇒ 不会再发 "G K undefined undefined"）',
+      audit.includes("pv('tkp')") && !audit.includes("G K ${$('tkp').value}"));
+check('调参台的输入会存 localStorage（对账页据此对照"你填的值"）',
+      tune.includes("LS.setItem('car_' + id"));
+check('.card.view 是 flex 列 + canvas flex:1 1 0（否则高度被内在 300×N 比例拉疯）',
+      [dash, tune].every(h => h.includes('.card.view{display:flex')
+        && h.includes('.card.view > canvas{flex:1 1 0')));
+check('canvas 带 width 属性（没 width 时内在尺寸是 300×N —— 俯视图曾被拉成 1666px）',
+      /<canvas id="pose" width="\d+"/.test(dash) && /<canvas id="chart" width="\d+"/.test(tune));
+check('日志区吃掉命令台剩余高度（#log flex:1 + .card.console 是 flex 列）',
+      dash.includes('#log{flex:1 1 0') && dash.includes('.card.console{display:flex'));
 
 // ================================================================ 6. 真跑一遍页面脚本
 /* 第 6/7 节要真跑脚本、喂遥测、等定时器 ⇒ 包进 async main

@@ -12,6 +12,12 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
+/* 🔴 2026-10-05：**整页铺满一屏**。body 作纵向 flex，main 吃掉表头以外的高度；
+   每列里的卡片 flex:1 一起长高 ⇒ 列底不留空洞（用户："填的满满的，不要缺块"）。
+   内容真比一屏高时（调参台）body 照常出滚动条，不裁切。*/
+html{height:100%}
+body{min-height:100vh;display:flex;flex-direction:column}
+header{flex:none}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif}
 h1{font-size:16px;margin:0;font-weight:600}
 h2{font-size:13px;margin:0 0 8px;font-weight:600;color:var(--fg);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -59,17 +65,31 @@ header{position:sticky;top:0;z-index:9;background:#0e1116ee;backdrop-filter:blur
      左列跨两行（放按钮区），右列上=主视图/曲线、下=命令台。
      grid-auto-rows:min-content ⇒ 行高按内容，不写死。*/
 main{display:grid;grid-template-columns:minmax(320px,360px) minmax(0,1fr);
-  gap:12px;padding:12px;align-items:start}
+  grid-template-rows:minmax(0,1fr);gap:12px;padding:12px;
+  flex:1 1 auto;min-height:0;align-items:stretch}
 @media(max-width:1200px){main{grid-template-columns:1fr 1fr}
   /* 窄屏清掉显式列号，否则会空出格子 */
   main > .col{grid-column:auto !important;grid-row:auto !important}}
-@media(max-width:980px){main{grid-template-columns:1fr}}
-.col{min-width:0;overflow:hidden}                 /* 允许列收缩（网格默认 min-width:auto 会撑破）*/
+@media(max-width:980px){main{grid-template-columns:1fr;grid-template-rows:auto}
+  /* 单列时**不要**等分高度：卡片按内容长，页面正常滚动（等分会把内容压扁）*/
+  main > .col > .card{flex:0 0 auto}
+  main > .col > .card > .btnrow{align-content:start;overflow:visible}}
+.col{min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;min-height:0}
+/* 🔴 2026-10-05：卡片高度 = **列高的等分**，内容超出时在卡片**内部**滚动。
+     以前是 flex:1 1 auto（按内容长）⇒ "切到巡迹环标签""对账跑完展开表格"都会把下面那张卡
+     顶下去（用户："点巡迹环会把防撞/避障挤下去"）。改成 flex:1 1 0 + min-height:0 后，
+     每张卡的高度只由列高决定，跟内容多少无关；超出部分各自滚动，页面永不跳动。*/
+.col > .card{flex:1 1 0;min-height:0;margin-bottom:0;display:flex;flex-direction:column}
+.col > .card > h2,.col > .card > .tabs,.col > .card > .row,.col > .card > .ack{flex:none}
+/* 按钮组吃掉卡片的剩余高度，并在里面均匀铺开（用户："按键都聚集在上面"）*/
+.col > .card > .btnrow{flex:1 1 auto;min-height:0;overflow:auto;align-content:space-evenly}
 .card{min-width:0;overflow:hidden}                /* 同上：卡片也不许被内容撑破 */
 .card > *{max-width:100%}                         /* 卡片里的东西不许超出卡片 */
 canvas{max-width:100%;box-sizing:border-box;display:block}
 /* 卡片里的按钮排成网格：列宽固定，窄了自动少一列 ⇒ 长文案不会"突出来" */
-.btnrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+/* 统一 **2 列**、横向自适应（用户："都整成 2×X 2列，后面肯定会加东西，不要超出页面"）。
+   以后加按钮 = 多一行，绝不会溢出；文字过长用省略号，全文在悬停提示里。*/
+.btnrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .btnrow > button{width:100%;min-width:0;text-align:center;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
 .btnrow > .full{grid-column:1 / -1}
@@ -79,20 +99,28 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
   padding:0 10px;border-radius:7px;border:1px solid var(--line);font-size:13px}
 .btn2 button{background:var(--panel2)}
 .btn2 input[type=color]{cursor:pointer;background:var(--panel2)}
-.btnrow .ledrow{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-.btnrow .ledrow input[type=color]{width:64px;height:34px;flex:none;padding:1px}
-.btnrow .ledrow #led_hex{flex:none;min-width:72px}
-.btnrow .ledrow button{flex:1;min-width:0;white-space:nowrap}
+/* 灯光行只占**一格**（色块 + 色号），"设置灯颜色"是隔壁那格 ⇒ 和其它按钮同宽同高，不再突出 */
+.btnrow .ledrow{display:flex;gap:6px;align-items:center;min-width:0}
+.btnrow .ledrow input[type=color]{width:38px;height:34px;flex:none;padding:1px}
+.btnrow .ledrow #led_hex{flex:none;font-size:11px;min-width:0}
 .btn2 .full{grid-column:1 / -1}
 .btn2 .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .tabs button{padding:5px 12px;font-size:13px;border-radius:8px}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
 .panel{display:none}
-.panel.active{display:block}   /* ⚠️ 高度**不写死**：面板按内容自适应，切页时卡片高度跟着变 */
+.panel.active{display:block;flex:1 1 0;min-height:0;overflow:auto}
+/* ⚠️ 卡片高度由列决定（等分），面板只占剩余空间并**自己滚动** ⇒
+   切"速度环/巡迹环/转向环"不会再改变卡片高度、也就不会把下面那张卡挤走。*/
 /* 读数：横向一排 8 格；宽度不够时自动减少列数并换行 */
-.ledger{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:10px}
-@media(max-width:1200px){.ledger{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* 🔴 2026-10-05：读数从"图下面一排 8 格"改成 **图右侧 2 列 × 4 行**（用户要求），
+     所以俯视图卡片是 [canvas | 读数] 两格；窄屏自动堆叠成上下。*/
+.posebody{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;flex:1 1 0;min-height:0}
+.posebody > canvas{height:100%;min-height:200px}
+.ledger{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  align-content:start;overflow:auto;min-height:0}
+@media(max-width:1200px){.posebody{grid-template-columns:1fr}
+  .ledger{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:700px){.ledger{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ledger .kv{padding:5px 8px}
 .ledger .k{font-size:10.5px}
@@ -105,16 +133,32 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .ack{font:12px var(--mono);margin-top:8px;padding:6px 8px;border-radius:7px;background:#0d1117;
   border:1px solid var(--line);color:var(--dim);white-space:pre-wrap;word-break:break-all;min-height:30px}
 .ack.ok{color:#98e6a8;border-color:#3fb95055}
+/* 对账结果 / 黑匣子倾倒：占卡片剩余高度并内部滚动（展开不再顶走下面的卡）*/
+#audit_box{flex:1 1 auto;min-height:0;overflow:auto;margin-top:8px}
+#tuneresult{flex:1 1 auto;min-height:0}
+/* 对账结果 / 黑匣子倾倒：占卡片剩余高度并内部滚动（展开不再顶走下面的卡）*/
+#audit_box{flex:1 1 auto;min-height:0;overflow:auto;margin-top:8px}
+#tuneresult{flex:1 1 auto;min-height:0}
+/* 对账结果 / 黑匣子倾倒：占卡片剩余高度并内部滚动（展开不再顶走下面的卡）*/
+#audit_box{flex:1 1 auto;min-height:0;overflow:auto;margin-top:8px}
+#tuneresult{flex:1 1 auto;min-height:0}
 .ack.bad{color:#ffb3ae;border-color:#f8514966}
 .rb{font:12px var(--mono);color:var(--blue);margin-bottom:8px}
 .rb.unknown{color:var(--dim)}
 canvas{width:100%;display:block;background:#0d1117;border:1px solid var(--line);border-radius:8px}
-#log{height:240px;overflow:auto;background:#0d1117;border:1px solid var(--line);border-radius:8px;
+/* ⚠️ canvas 没有 width 属性时内在尺寸是 300×N —— 只写 width:100% 会按那个比例把高度拉疯
+   （俯视图被拉到过 1666px，整屏一大片空白）。所以装 canvas 的卡片必须是 flex 列，
+   且 canvas 用 flex:1 1 0（基准 0 ⇒ 永不回退到内在比例）。*/
+.card.view{display:flex;flex-direction:column;min-height:0}
+.card.view > canvas{flex:1 1 0;min-height:220px}   /* 转速曲线（页面二）用这条 */
+.card.view > .row{flex:none}
+.card.console{display:flex;flex-direction:column;min-height:0}
+#log{flex:1 1 0;min-height:150px;overflow:auto;background:#0d1117;border:1px solid var(--line);border-radius:8px;
   padding:8px;font:12px/1.45 var(--mono)}
 #log div{white-space:pre-wrap;word-break:break-all}
 .tx{color:#9dc6ff}.rx{color:var(--fg)}.ok{color:#98e6a8}.err{color:#ffb3ae}.sys{color:var(--dim)}.warn{color:#ffd479}
 pre.out{margin:0;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:8px;
-  font:11.5px/1.45 var(--mono);max-height:340px;overflow-y:auto;overflow-x:hidden;color:var(--fg);
+  font:11.5px/1.45 var(--mono);max-height:none;overflow:auto;color:var(--fg);
   white-space:pre-wrap;word-break:break-all}   /* 长行必须换行，否则撑出横向滚动条 */
 .bar{height:8px;border-radius:4px;background:#0d1117;border:1px solid var(--line);overflow:hidden;flex:1}
 .bar>i{display:block;height:100%;background:var(--acc)}
@@ -144,16 +188,16 @@ table.t th{color:var(--dim);font-weight:400}
 
 <main>
   <!-- 第 1 列（跨两行）：外设 -->
-  <div class="col" style="grid-column:1;grid-row:1 / 3;align-self:start">
+  <div class="col" style="grid-column:1">
     <section class="card">
       <h2>外设 / 系统 <span class="cmd">灯 · 屏 · 传感器 · 诊断 · 链路</span></h2>
       <div class="btnrow">
         <span class="sep">灯光 / 屏幕 / 蜂鸣</span>
-        <div class="ledrow full">
+        <div class="ledrow">
           <input type="color" id="led" value="#00ff00" title="点这里选颜色">
           <span class="mono dim" id="led_hex">#00FF00</span>
-          <button id="btn_led" class="primary" title="发 C r g b（把左边选的颜色下发到车上的灯）">设置灯颜色</button>
         </div>
+        <button id="btn_led" class="primary" title="发 C r g b（把上面选的颜色下发到车上的灯）">设置灯颜色</button>
         <button data-cmd="S" title="发 S（阻塞约 1.6 s）">屏幕测试图样</button>
         <button data-cmd="B 150" title="发 B 150">蜂鸣器响一下</button>
 
@@ -174,8 +218,8 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 
   <!-- 第 2 列（上：俯视图 · 下：命令台）-->
-  <div class="col" style="grid-column:2;grid-row:1 / 3;display:flex;flex-direction:column;gap:12px">
-    <section class="card">
+  <div class="col" style="grid-column:2">
+    <section class="card view">
       <h2>俯视图 · 遥测 <span class="cmd">1 Hz 刷新</span></h2>
       <!-- 这些 span 只做"数据暂存"：值由 onTelem 写进去，再由 drawPose 画到 canvas 上。
            ⚠️ 不要删 id —— onTelem / 自测都靠它们。 -->
@@ -192,34 +236,37 @@ table.t th{color:var(--dim);font-weight:400}
       <span id="t_auto" style="display:none"></span>
       <span id="t_imu" style="display:none"></span>
       <span id="t_odom" style="display:none"></span>
-      <canvas id="pose" height="400"></canvas>
-      <!-- 读数：横向一排（宽度够时 8 格，窄了自动换行）
-           ⚠️ id 不能改 —— onTelem 与自测都靠它们 -->
-      <div class="ledger">
-        <div class="kv"><div class="k">左轮</div><div class="v"><span id="t_lrpm">—</span><span class="u">rpm</span></div></div>
-        <div class="kv"><div class="k">右轮</div><div class="v"><span id="t_rrpm">—</span><span class="u">rpm</span></div></div>
-        <div class="kv"><div class="k">速度（估）</div><div class="v"><span id="t_lspd">—</span><span class="u">m/s</span></div></div>
-        <div class="kv"><div class="k">编码器增量</div><div class="v"><span id="t_enc">—</span></div></div>
-        <div class="kv"><div class="k">命令占空比</div><div class="v"><span id="t_duty">—</span></div></div>
-        <div class="kv"><div class="k">测距 TOF</div><div class="v"><span id="t_tof">—</span><span class="u">mm</span></div></div>
-        <div class="kv"><div class="k">航向</div><div class="v"><span id="t_yaw">—</span><span class="u">°</span></div></div>
-        <div class="kv"><div class="k">按键 / WiFi</div><div class="v"><span id="t_key">—</span></div></div>
+      <div class="posebody">
+        <canvas id="pose" width="1200" height="520"></canvas>
+        <!-- 读数：横向一排（宽度够时 8 格，窄了自动换行）
+             ⚠️ id 不能改 —— onTelem 与自测都靠它们 -->
+        <div class="ledger">
+          <div class="kv"><div class="k">左轮</div><div class="v"><span id="t_lrpm">—</span><span class="u">rpm</span></div></div>
+          <div class="kv"><div class="k">右轮</div><div class="v"><span id="t_rrpm">—</span><span class="u">rpm</span></div></div>
+          <div class="kv"><div class="k">速度（估）</div><div class="v"><span id="t_lspd">—</span><span class="u">m/s</span></div></div>
+          <div class="kv"><div class="k">编码器增量</div><div class="v"><span id="t_enc">—</span></div></div>
+          <div class="kv"><div class="k">命令占空比</div><div class="v"><span id="t_duty">—</span></div></div>
+          <div class="kv"><div class="k">测距 TOF</div><div class="v"><span id="t_tof">—</span><span class="u">mm</span></div></div>
+          <div class="kv"><div class="k">航向</div><div class="v"><span id="t_yaw">—</span><span class="u">°</span></div></div>
+          <div class="kv"><div class="k">按键 / WiFi</div><div class="v"><span id="t_key">—</span></div></div>
+        </div>
       </div>
     </section>
+
+    <section class="card console">
+    <h2>命令台 / 日志 <span class="cmd">直接发一行 · 遥控走蓝牙</span></h2>
+    <div class="row tight">
+      <input type="text" id="free" placeholder="例如：Q / G / O S / M W 3000" style="flex:1;min-width:120px">
+      <button id="btn_free" class="primary">发送</button>
+      <button id="btn_clear">清屏</button>
+    </div>
+    <div id="log" style="margin-top:8px"></div>
+  </section>
   </div>
 
-      <section class="card">
-      <h2>命令台 / 日志 <span class="cmd">直接发一行 · 遥控走蓝牙</span></h2>
-      <div class="row tight">
-        <input type="text" id="free" placeholder="例如：Q / G / O S / M W 3000" style="flex:1;min-width:120px">
-        <button id="btn_free" class="primary">发送</button>
-        <button id="btn_clear">清屏</button>
-      </div>
-      <div id="log" style="margin-top:8px"></div>
-    </section>
 </main>
 
-<script data-ver="2026-10-05r">
+<script data-ver="2026-10-05w">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -400,7 +447,7 @@ $('read_spd').onclick = () => {
   send('Q', 'ack_spd');
 };
 $('apply_spd').onclick = () => {
-  const c = `P ${$('skp').value} ${$('ski').value} ${$('skd').value}`;
+  const c = `P ${pv('skp')} ${pv('ski')} ${pv('skd')}`;
   if (!send(c, 'ack_spd')) return;
   expectRb('spd', /kp=([\d.\-]+)\s+ki=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
     rbText('rb_spd', `固件当前值：kp=${m[1]}  ki=${m[2]}  kd=${m[3]}`, true);
@@ -410,7 +457,7 @@ $('apply_spd').onclick = () => {
 
 // ---- 巡迹环：没有纯查询 ⇒ 原值回写一次，读回显
 function readTrack(){
-  const kp = $('tkp').value, kd = $('tkd').value, v = $('tbase').value;
+  const kp = pv('tkp'), kd = pv('tkd'), v = pv('tbase');
   window.__rbKp = window.__rbKp || null; window.__rbKd = window.__rbKd || null;
   const paint = () => rbText('rb_trk',
     `固件当前值：kp=${window.__rbKp ?? '?'}  kd=${window.__rbKd ?? '?'}  基础速度=${window.__rbBase ?? '?'} m/s`, true);
@@ -430,7 +477,7 @@ $('read_trk').onclick = () => {
   readTrack();
 };
 $('apply_trk').onclick = readTrack;      // "应用"就是明确要写，不再确认
-$('track_on').onclick = () => { if (confirm(`开始巡线：基础速度 ${$('tbase').value} m/s。车会立刻跑！`)) send('G 1', 'ack_trk'); };
+$('track_on').onclick = () => { if (confirm(`开始巡线：基础速度 ${pv('tbase')} m/s。车会立刻跑！`)) send('G 1', 'ack_trk'); };
 $('track_off').onclick = () => send('G 0', 'ack_trk');
 
 // ---- 防撞
@@ -439,7 +486,7 @@ function readWall(){
     rbText('rb_wall', `固件当前值：阈值 ${m[1]} mm`, true);
     $('wmm').value = (+m[1]);
   });
-  send(`A P ${$('wmm').value}`, 'ack_wall');
+  send(`A P ${pv('wmm')}`, 'ack_wall');
 }
 $('w_read').onclick = () => {
   if (!confirm('回读＝把页面上的防撞阈值原样写回车上一次，只为拿固件的回显。继续？')) return;
@@ -492,14 +539,14 @@ function renderAudit(){
   const bas = f(/基础速度\s*=\s*([\d.]+)/);
   const wal = f(/防撞阈值\s*=\s*(\d+)\s*mm/);
   const odo = f(/里程\s*L=(-?\d+)\s*mm\s*R=(-?\d+)\s*mm/);
-  let html = '<table class="t"><tr><th>参数</th><th>页面填的</th><th>固件回读</th><th>一致</th></tr>';
-  html += auditRow('速度环 kp', $('skp').value, spd?.[1]);
-  html += auditRow('速度环 ki', $('ski').value, spd?.[2]);
-  html += auditRow('速度环 kd', $('skd').value, spd?.[3]);
-  html += auditRow('巡迹 kp', $('tkp').value, trk?.[1]);
-  html += auditRow('巡迹 kd', $('tkd').value, trk?.[2]);
-  html += auditRow('巡迹基础速度', $('tbase').value, bas?.[1], ' m/s');
-  html += auditRow('防撞阈值', $('wmm').value, wal?.[1], ' mm');
+  let html = '<table class="t"><tr><th>参数</th><th>页面值</th><th>固件回读</th><th>一致</th></tr>';
+  html += auditRow('速度环 kp', pv('skp'), spd?.[1]);
+  html += auditRow('速度环 ki', pv('ski'), spd?.[2]);
+  html += auditRow('速度环 kd', pv('skd'), spd?.[3]);
+  html += auditRow('巡迹 kp', pv('tkp'), trk?.[1]);
+  html += auditRow('巡迹 kd', pv('tkd'), trk?.[2]);
+  html += auditRow('巡迹基础速度', pv('tbase'), bas?.[1], ' m/s');
+  html += auditRow('防撞阈值', pv('wmm'), wal?.[1], ' mm');
   html += '</table>';
   html += `<div class="hint">里程回读：${odo ? `L=${odo[1]} mm / R=${odo[2]} mm` : '（没拿到 O P 回执）'}　·　转向环参数是不可读的编译期宏</div>`;
   $('audit_box').innerHTML = html;
@@ -507,14 +554,35 @@ function renderAudit(){
   if (trk || bas) rbText('rb_trk', `固件当前值：kp=${trk?.[1] ?? '?'}  kd=${trk?.[2] ?? '?'}  基础速度=${bas?.[1] ?? '?'} m/s`, true);
   if (wal) rbText('rb_wall', `固件当前值：阈值 ${wal[1]} mm`, true);
 }
+/* 🔴 2026-10-05：对账要用的 kp/kd/基础速度/阈值输入框**长在调参台上**，别的页面没有，
+   于是 `pv('tkp')` 取到空 ⇒ 拼出来是 "G K undefined undefined"（固件靠"解析不动就不改"
+   侥幸没出事，但这是 bug）。规则：
+     输入框有值 → 用它；没输入框 → 用调参台存在 localStorage 的值；都没有 → 写死的默认值。
+   ⚠️ localStorage 可能被浏览器禁用（file:// 或隐私模式）⇒ 全部包在 try 里。*/
+const LS = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.30' };
+const TUNE_IDS = Object.keys(TUNE_DEF);
+function pv(id){
+  const e = $(id), v = e ? e.value : '';
+  if (v !== undefined && v !== null && v !== '') return v;      // 本页有输入框且填了
+  try { const s = LS && LS.getItem('car_' + id); if (s) return s; } catch (_) {}
+  return TUNE_DEF[id];                                          // 兜底：写死的默认值
+}
+/* 调参台上改了值就存一份，供别的页面（对账）对照 */
+TUNE_IDS.forEach((id) => {
+  const e = $(id);
+  if (e && e.addEventListener) e.addEventListener('input', () => {
+    try { LS && LS.setItem('car_' + id, e.value); } catch (_) {}
+  });
+});
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 $('btn_audit').onclick = async () => {
   if (!carUp){ logLine('err','小车没连上，对账发不出去'); return; }
   auditOn = true; auditLines = [];
   $('audit_st').textContent = '进行中…';
   $('audit_raw').textContent = '';
-  const cmds = ['Q', `G K ${$('tkp').value} ${$('tkd').value}`, `G S ${$('tbase').value}`,
-                'A P ' + $('wmm').value, 'O P', 'G'];
+  const cmds = ['Q', `G K ${pv('tkp')} ${pv('tkd')}`, `G S ${pv('tbase')}`,
+                'A P ' + pv('wmm'), 'O P', 'G'];
   for (const c of cmds){ send(c); await sleep(400); }
   await sleep(700);
   auditOn = false;
@@ -692,7 +760,9 @@ function drawPose(m){
   const w = c.clientWidth, h = c.clientHeight;
   if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
-  const S = 1.6;                       /* 车体放大（俯视图加高到 400 后留出了空间）*/
+  /* 车体尺寸随画布走：俯视图现在会随窗口拉伸，写死 1.6 时大屏上车只有一小点。
+     取"高度 40%"与"宽度约束"里小的那个，下限 1.6（小窗口不比原来小）。*/
+  const S = Math.max(1.6, Math.min(h / 165, w / 500));
   const cx = w/2, cy = h*0.52;
   // TOF 扇形（车头朝上）
   if (m && m.tof){
