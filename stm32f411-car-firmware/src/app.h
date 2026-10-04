@@ -39,7 +39,10 @@ extern uint32_t g_buzz_until;    /* 蜂鸣器到期时刻（0 = 没在响）；�
  *       硬停会点头/啃齿轮；`X` 急停**仍然是硬停**，安全动作不变软。*/
 extern uint32_t g_last_cmd_ms;   /* 最近一次"把动力打出去"的时刻（cmd_handle 里刷新）*/
 extern uint32_t g_cmd_count;     /* 收到的命令累计条数（给上位机看链路健康）*/
-extern uint32_t g_wd_ms;         /* 看门狗超时 ms；0 = 关。默认 1500，M W <ms> 可改 */
+extern uint32_t g_wd_ms;         /* 看门狗超时 ms；0 = 关。默认 1500，M W <ms> 可改
+                                  * ⚠️ **自驾模式不看门狗**：巡线 `G 1` / 避障 `A 1` / 定角转弯 `Y`
+                                  *    进行中时由控制环自己喂狗（它们本来就没有命令流，见 task.c）。
+                                  *    手动模式 L/R/D/U/V 照旧严格判死。*/
 extern uint8_t  g_wd_tripped;    /* 1 = 看门狗已经触发过（解锁才复位）*/
 extern uint32_t g_ramp_stop_ms;  /* 保护停车的斜坡时长 ms（默认 150，M Z <ms> 可改）*/
 extern uint32_t g_link_stop_tick;/* 链路守护触发斜坡的时刻（0 = 没有在进行）*/

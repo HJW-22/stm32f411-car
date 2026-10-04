@@ -246,6 +246,19 @@ check('活性巡检线程已挂上', 'liveness_thread' in _pj and 'target=livene
 check('车端有静默的 `-` 命令（重同步用：必须无副作用、不回执）',
       bool(re.search(r"case '-':", _cmdc)))
 
+print('\n=== 7. 看门狗不能误杀"车自己开"的模式（2026-10-05 实测）')
+# 用户实测："G 1 之后 1.5 秒就被停车 + 上锁"。根因：看门狗靠"有没有收到给动力的命令"判活，
+# 而巡线/避障/定角转弯**本来就没有命令流**（轮速目标是车自己算的）⇒ 必然误杀。
+_taskc = (Path(__file__).resolve().parent / '..' / 'src' / 'task.c').read_text(encoding='utf-8')
+check('自驾模式（巡线 / 避障 / 定角转弯）由控制环自己喂狗',
+      bool(re.search(r'track_following\(\)\s*\|\|\s*auto_enabled\(\)\s*\|\|\s*turn_busy\(\)', _taskc)),
+      'task.c 里没有自驾豁免')
+check('手动模式仍严格判死（busy 判据 + 超时停车那一段还在）',
+      'uint8_t busy = (g_duty_l != 0.0f)' in _taskc and 'watchdog_stop();' in _taskc)
+check('豁免写在判死之前（顺序反了就没用）',
+      _taskc.index('track_following() || auto_enabled() || turn_busy()')
+      < _taskc.index('if (g_wd_ms && !g_wd_tripped && !g_safe_lock)'))
+
 print(f'\n=== 结果：{ok} 通过 / {fail} 失败')
 print('提示：改了 index.html 的回读正则、或改了固件的回执 printf，都要重跑这个脚本。')
 sys.exit(1 if fail else 0)

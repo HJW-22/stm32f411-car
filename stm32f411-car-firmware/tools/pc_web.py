@@ -187,9 +187,10 @@ def link_liveness():
     if now - _last_stale_probe >= PROBE_EVERY_S:
         _last_stale_probe = now
         if _raw_send(PROBE_CMD):
-            _probe_misses += 1
+            _probe_misses = min(_probe_misses + 1, PROBE_GIVEUP)   # 封顶：日志别出现"第 7/3 次"
             log(f'?? 静默 {silence_ms:.0f} ms ⇒ 敲链路 "{PROBE_CMD}"'
-                f'（第 {_probe_misses}/{PROBE_GIVEUP} 次）')
+                f'（第 {_probe_misses}/{PROBE_GIVEUP} 次'
+                f'{"，已判死，仍在敲" if _probe_misses >= PROBE_GIVEUP else ""}）')
     if _probe_misses < PROBE_GIVEUP:
         return
     if not stale:
