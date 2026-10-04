@@ -84,6 +84,7 @@
 ```
 Harness/
 ├─ README.md              ★ 你在这里
+├─ doc_lint.py            🔴 文档体检：改完文档跑一次 `python doc_lint.py`，防噪声回流
 │
 ├─ 看板/                  👤【人读 · 每天扫一眼 · 短】
 │   ├─ 进度.md                 现在到哪了、下一步干什么
