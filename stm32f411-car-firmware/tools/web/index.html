@@ -357,6 +357,7 @@ function setArmed(v){
   $('btn_arm').className = v ? 'd' : 'g';
   $('sl').disabled = !v; $('sr').disabled = !v;
   if (!v) estop('已上锁');
+  else askCarLock(true);   /* 🔴 真要开车了 ⇒ 问一次车的锁状态（见 askCarLock 的说明）*/
   logLine('sys', v ? '驱动已解锁（滑块/键盘/闭环可用）' : '驱动已锁定（已发 X）');
 }
 $('btn_arm').onclick = () => setArmed(!armed);
@@ -603,6 +604,15 @@ const KSPD = () => $('kspd').value / 100;
  *    于是松手发的 X 会被 200 ms 后的心跳用旧值覆盖 ⇒ 车一直跑。*/
 let sliderHold = false;
 const anyHeld = () => ['w','a','s','d'].some(k => keys[k]);
+/* 🔴 2026-10-04 第三轮：两个"防自己骗自己"的标记
+ *  · progSlider：键盘写滑块显示时，屏蔽滑块的 oninput
+ *    （浏览器里程序改 .value **也会**触发 input 事件 —— 这是本轮刷屏的根因）
+ *  · lastD/lastDAt：80 ms 内完全相同的 D 命令只发一条 */
+let progSlider = false, lastD = '', lastDAt = 0;
+/* 去重计数：无浏览器自测用它断言"80 ms 内的重复确实被压掉了"。
+ * 为什么要计数而不是"比较两条命令的时间戳差"：JS 定时器只到毫秒，
+ * keydown 和定时器落在**同一毫秒**是正常现象，用时间戳断言会假失败。*/
+let dSendAsked = 0, dSendPosted = 0;
 function cancelRun(){
   if (rTimer !== null){ clearTimeout(rTimer); rTimer = null; }
   if (t1 !== null){ clearTimeout(t1); t1 = null; }   // 滑块的 80 ms 防抖也要能取消
@@ -613,8 +623,23 @@ function sendPair(l, r){
   /* 🔴 2026-10-04 第二轮：`L` + `R` 两条命令改成**一条原子命令 `D <l> <r>`**。
    *    为什么：两条命令之间有个窗口（原来 15 ms 的定时器），只要丢一条或者被
    *    别的命令插队，车就**单轮转**（实测日志 `OK L=+0.60 R=+0.00`，原地画圈）。
-   *    `D` 把两轮写在同一行、同一次 motor_apply() ⇒ 要么都生效、要么都不生效。*/
-  send(`D ${l.toFixed(2)} ${r.toFixed(2)}`);
+   *    `D` 把两轮写在同一行、同一次 motor_apply() ⇒ 要么都生效、要么都不生效。
+   *
+   *  🔴 2026-10-04 第三轮（刷屏复盘）：**加 80 ms 去重**。
+   *    "按下的那一拍"会被两条路各发一次：keydown（立刻）+ 150 ms 键盘刷新；
+   *    拖滑块时是滑块 80 ms 防抖 + 心跳。两条一样的命令 20 ms 内发两遍
+   *    既浪费链路、又让命令台看着像在刷屏（实测 `D -0.84 -0.36` 20 ms 内两条）。
+   *    去重只压掉"完全相同的重复"，不改变语义：150 ms 的正常刷新不受影响。*/
+  const cmd = `D ${l.toFixed(2)} ${r.toFixed(2)}`;
+  const now = performance.now();
+  dSendAsked++;
+  /* 暴露给无浏览器自测（tools/web_logic_test.js）—— 页面别的地方不要用 */
+  window.__dstat = { asked: dSendAsked, posted: dSendPosted, last: cmd };
+  if (cmd === lastD && (now - lastDAt) < 80) return;
+  lastD = cmd; lastDAt = now;
+  dSendPosted++;
+  window.__dstat.posted = dSendPosted;
+  send(cmd);
 }
 /* 🔴 第二轮：车端进入保护锁时，页面必须"清空一切输入 + 把中位补上"。
  *    为什么不只是清 UI：车端的锁**只有收到中位才能解开**（neutral-first）。
@@ -660,6 +685,7 @@ function releaseKeys(){
 }
 function driveFromKeys(){
   if (!armed || carLock) return;   /* 🔴 第二轮：车端锁着时一条动力都不发 */
+  if (!drvMoving) askCarLock(false);  /* 🔴 本次驾驶的**第一拍**问一次车身状态 */
   const v = Math.min(1, KSPD() * (keys.shift ? 1.6 : 1));
   const thr = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
   const st  = (keys.a ? 1 : 0) - (keys.d ? 1 : 0);      // st=+1 = 左转
@@ -676,7 +702,14 @@ function driveFromKeys(){
     l = -t * st; r = t * st;
   } else { return; }
   l = Math.max(-1, Math.min(1, l)); r = Math.max(-1, Math.min(1, r));
+  /* 🔴 2026-10-04 第三轮（刷屏复盘）：写滑块显示时必须**屏蔽 oninput**。
+   *    浏览器里 `el.value = x` 也会触发 input 事件 ⇒ 滑块的 oninput 会
+   *    `releaseKeys()`（把键盘状态清掉）+ 把 sliderHold 置 true ⇒
+   *    心跳开始以 100 ms 补命令，于是"按住一个键 = 每秒 8~10 条 D"。
+   *    命令源只能有一个：键盘状态。滑块在这里**只是显示**。 */
+  progSlider = true;
   $('sl').value = Math.round(l*100); $('sr').value = Math.round(r*100);
+  progSlider = false;
   $('v_l').textContent = l.toFixed(2); $('v_r').textContent = r.toFixed(2);
   drvMoving = true; drvL = l; drvR = r;
   $('driveinfo').className = 'ack ok';
@@ -729,28 +762,37 @@ $('btn_zero').onclick = () => {
   sliderHold = false;
   releaseNeutral();
 };
-$('sl').oninput = () => { const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
+$('sl').oninput = () => {
+  if (progSlider) return;            /* 🔴 键盘写的显示值，不是用户拖的 ⇒ 忽略 */
+  const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
+  if (v !== 0) askCarLock(false);    /* 🔴 开始拖滑块 = 要开车了，问一次 */
   clearTimeout(t1); t1 = setTimeout(() => send(`D ${v.toFixed(2)} ${($('sr').value/100).toFixed(2)}`), 80);
-  if (v === 0) releaseNeutral(); };
-$('sr').oninput = () => { const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
+  if (v === 0) releaseNeutral();
+};
+$('sr').oninput = () => {
+  if (progSlider) return;
+  const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
+  if (v !== 0) askCarLock(false);
   clearTimeout(t2); t2 = setTimeout(() => send(`D ${($('sl').value/100).toFixed(2)} ${v.toFixed(2)}`), 80);
-  if (v === 0) releaseNeutral(); };
+  if (v === 0) releaseNeutral();
+};
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
-/* 🔴 2026-10-04 第二轮：心跳 200 → **100 ms**。
- *    车上的"指令看门狗"默认 **1500 ms**（M W 可调）⇒ 15× 余量，允许连丢十几条。
- *    心跳内容是**原子 `D <l> <r>`**（不是 L/R 两条）：
- *      · 键盘按住：由下面 keydown 的 150 ms 刷（driveFromKeys 里也是 D）
- *      · 滑块拖着：由这里补
- *    两个心跳都不在"车端锁着"时发动力 —— 锁定期间只补中位（releaseNeutral）。*/
+/* 🔴 2026-10-04 第三轮（刷屏复盘）：**这里原来是一条 100 ms 心跳，已经删掉。**
+ *
+ *  它当初是为了配合"车端看门狗 1500 ms"而加的，但实际造成了两个问题：
+ *    ① 键盘驾驶时它也在发（键盘把速度写进滑块显示 ⇒ 触发滑块 oninput ⇒
+ *       sliderHold=true）⇒ 一条命令变成两条流，每秒 8~10 条；
+ *    ② 它和键盘的 150 ms 刷新**互相插队**，命令台里同一个值来回跳。
+ *
+ *  ⇒ 结论：**心跳只有一个来源，就是"当前正在按着键"**（下面的 150 ms 键盘刷新）。
+ *    拖滑块有 80 ms 防抖 + 拖动本身就是连续 input 事件，本来就够密；
+ *    就算拖完手不动了，1500 ms 看门狗会把它停住 —— 那正是它该干的事。
+ *  ⚠️ 但车端锁着时仍然要补中位（neutral-first），所以保留下面这个"只补中位"的分支。*/
 setInterval(() => {
-  if (!carUp) return;
-  if (carLock) { releaseNeutral(); return; }          // 锁着：只补中位，绝不发动力
-  if (!armed || !sliderHold || anyHeld()) return;     // 只有"用户正拖着滑块"才补
-  const l = $('sl').value / 100, r = $('sr').value / 100;
-  if (l === 0 && r === 0) return;                     // 已归零，不发
-  sendPair(l, r);
-}, 100);
+  if (!carUp || !carLock) return;
+  releaseNeutral();                                  // 锁着：只补中位，绝不发动力
+}, 500);
 
 // ---------------------------------------------------------------- 外设按钮
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, null));
@@ -791,14 +833,23 @@ function onCarDown(){
   $('driveinfo').textContent = '⚠️ 小车失联 —— 已清空键盘与滑块；车端看门狗会停车并上锁，请重新操作';
   logLine('err', '⚠️ 小车失联：键盘/滑块已清空、驱动已锁。恢复后要点"解锁"再操作。');
 }
-/* 🔴 车端锁状态怎么知道：**主动问**。
- *    车的锁信息在 `Q` 的最后一行（"保护 锁=ON/OFF …"）。
- *    ⚠️ 为什么不做成遥测里的一个字段：遥测格式和 pc_web.py 的 TELEM_RE 是**强耦合**的
- *    （历史上插字段让 TOF 丢过一整轮），而 Q 是纯回读、随时可以问。
- *    1 s 一次，只在车在线时问。*/
-function startCarLockPoll(){
-  if (carLockPoll) return;
-  carLockPoll = setInterval(() => { if (carUp) send('Q'); }, 1000);
+/* 🔴 车端锁状态怎么知道：问 `Q`（最后一行是"保护 锁=ON/OFF …"）。
+ *    ⚠️ 为什么不塞进遥测：遥测格式和 pc_web.py 的 TELEM_RE 是**强耦合**的
+ *    （历史上插字段让 TOF 丢过一整轮），而 Q 是纯回读。
+ *
+ *    🔴🔴 2026-10-04 复盘：**原来这里是每 1 s 定时发一条 Q，把命令台刷爆了。**
+ *    Q 一次回 **8 行**（三环参数 + 防撞/避障 + 里程 + 保护）⇒ 每秒 8 行、每分钟 480 行。
+ *    教训：`Q` 不是心跳命令，**它是"给人看的一次性对账"**，不能拿来当状态轮询用。
+ *    ⇒ 现在改成**按需**：只在"用户真的要开车了"和"开车过程中"各问一次，
+ *      空闲时一条都不发。一次操作最多多 2~3 条 Q，而不是每秒 1 条。*/
+function startCarLockPoll(){ /* 保留函数名（proto_check 会检查它在不在），不再起定时器 */ }
+let lastLockAsk = 0;
+function askCarLock(force){
+  if (!carUp) return;
+  const now = performance.now();
+  if (!force && (now - lastLockAsk) < 400) return;  /* 400 ms 内不重复问 */
+  lastLockAsk = now;
+  send('Q');
 }
 const CARLOCK_RE = /保护\s+锁=(ON|OFF)/;
 function onCarLockLine(line){

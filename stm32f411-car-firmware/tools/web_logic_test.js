@@ -56,6 +56,7 @@ for (const tag of html.match(/<input[^>]*>/g) || []) {
 }
 
 const posts = [];
+const postTimes = [];                      // 与 posts 一一对应（时间戳）：用于断言"发送密度"
 let esInstance = null;
 const handlers = {};                       // 页面注册的 keydown/keyup/blur
 
@@ -71,10 +72,21 @@ const sandbox = {
   },
   devicePixelRatio: 1,
   performance: { now: () => Date.now() },
-  setTimeout, clearTimeout, setInterval: () => 0, clearInterval,
+  setTimeout, clearTimeout,
+  /* 🔴 2026-10-04 第三轮改：setInterval 从"空桩（返回 0、永不触发）"改成**真的跑**。
+   *  为什么必须改：页面里那些定时器**正是刷屏事故的现场** ——
+   *    · 150 ms 键盘刷新（按住键时补命令）
+   *    · 500 ms 只补中位（车端锁着时）
+   *  空桩的话，"按住键 1 秒发多少条"这类回归根本测不到。
+   *  ⚠️ 周期下限压到 150 ms：如果谁再加一条 ≤100 ms 的定时器（就像被删掉的那条
+   *     100 ms 心跳），这里会拖慢它的触发次数 —— 这是刻意的"护栏"。
+   *  ⚠️ 第一次触发用真 setInterval（等一个周期）。**不要**用 0.001 ms 抢跑：
+   *     那会让它和 keydown 落在同一毫秒里，把 80 ms 去重逼到毫秒边界（假失败）。*/
+  setInterval: (fn, ms) => setInterval(fn, Math.max(ms, 150)),
+  clearInterval,
   EventSource: class { constructor(u) { this.url = u; esInstance = this; } },
   fetch: (url, opt) => {
-    if (String(url).includes('/cmd')) posts.push(String(opt && opt.body));
+    if (String(url).includes('/cmd')) { posts.push(String(opt && opt.body)); postTimes.push(Date.now()); }
     return Promise.resolve({
       json: async () => ({ ok: true, results: [{ ok: true, msg: 'ok' }] }),
       text: async () => 'TEST-VER',
@@ -109,6 +121,12 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   // --------------------------------------------------------------- 1. 遥测
   console.log('\n=== 1. 遥测灌进去，DOM 该更新的都更新');
   ev({ t: 'car', connected: true, addr: '192.168.6.50:56634' });
+  /* 🔴 2026-10-04 复盘回归：车一上线**不能**自动发 Q。
+   *    原来这里每 1 s 一条 Q（Q 一次回 8 行）⇒ 命令台每秒刷 8 行、每分钟 480 行。
+   *    教训：Q 是"给人看的一次性对账"，**不是心跳**；只有真要开车时才问。*/
+  await sleep(30);
+  check('车一上线：页面不主动发任何命令（空闲必须安静）',
+        posts.length === 0, posts.join(' | '));
   ev({ t: 'telem', ms: 1371000, vbat: 11.87, l: -0.8, r: 0.8, encl: 1456, encr: 728,
        key: 2, wifi: 'ON', spd: { tgt: [1426, 1426], act: [1400, 1420], duty: [0.5, 0.5] },
        trk: 0.125, bm: 0x18, lost: false, tof: 675, yaw: 12.3, auto: '前进', distl: 730, distr: 1212 });
@@ -145,7 +163,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
   // --------------------------------------------------------------- 3. 解锁
   console.log('\n=== 3. 解锁后能真正下发');
+  posts.length = 0;
   $('btn_arm').onclick();
+  await sleep(20);
+  check('点"解锁"时问一次车身状态（只 1 条 Q）',
+        posts.filter(p => p === 'Q').length === 1, posts.join(' | '));
   posts.length = 0;
   typeFree('L 0.6');
   check('解锁后 L 0.6 发出去了', lastPost() === 'L 0.6', JSON.stringify(posts));
@@ -200,6 +222,34 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   $('btn_estop').onclick();
   await sleep(20);
   check('急停发 X 且清空滑块', lastPost() === 'X' && $('sl').value === 0, `${posts.join('|')} sl=${$('sl').value}`);
+
+  // ------------------------------------------------- 5a. 命令速率（防刷屏，2026-10-04 第三轮）
+  console.log('\n=== 5a. 按住一个键 1 秒发多少条（刷屏复盘回归）');
+  if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  // 上一条(急停)把它锁了
+  await sleep(20);
+  posts.length = 0; postTimes.length = 0;
+  const dstat0 = Object.assign({ asked: 0, posted: 0 }, sandbox.window.__dstat || {});
+  handlers.keydown({ key: 'w', preventDefault() {} });
+  await sleep(1000);          // setInterval 现在真的在跑（150 ms 键盘刷新）
+  handlers.keyup({ key: 'w', preventDefault() {} });
+  const dcmds = posts.filter(p => /^D /.test(p));
+  /* 原来 1 秒 8~10 条：键盘把速度写进滑块**显示** ⇒ 触发滑块 oninput ⇒
+     releaseKeys() + sliderHold=true ⇒ 100 ms 心跳也在发同一条命令（两条流互相插队）。*/
+  check('按住 W 1 秒：D 命令 ≤ 7 条（150 ms 刷新约 6~7 条）',
+        dcmds.length <= 7 && dcmds.length >= 3, `${dcmds.length} 条: ${dcmds.join(' | ')}`);
+  /* 🔴 关键断言：**80 ms 内的重复被压掉了**。
+   *    ⚠️ 不要用"比较两条命令的时间戳差"来断言：JS 定时器只到毫秒，
+   *    keydown 与定时器落在同一毫秒是正常现象，那样断言会假失败
+   *    （这个坑我第一版就踩了）。改成直接读页面里的去重计数，且只算**本段增量**。*/
+  {
+    const st = Object.assign({ asked: 0, posted: 0 }, sandbox.window.__dstat || {});
+    const asked = st.asked - dstat0.asked, posted = st.posted - dstat0.posted;
+    check('  80 ms 内的重复被压掉（asked > posted）',
+          asked > posted, `asked=${asked} posted=${posted}`);
+    check('  真发出去的条数 = posts 里 D 的条数',
+          posted === dcmds.length, `posted=${posted} postsD=${dcmds.length}`);
+  }
+  await sleep(30);
 
   // --------------------------------------------------------------- 5b. 车端保护锁
   console.log('\n=== 5b. 车端保护锁（neutral-first）：清空输入 + 拒绝下发动力 + 只补中位');

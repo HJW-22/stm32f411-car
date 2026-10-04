@@ -84,8 +84,17 @@ for line, want in [
     check(f'锁定状态解析 -> {want}', bool(m) and m.group(1) == want, f'{line!r} -> {m.group(1) if m else None}')
 # ⚠️ 这一行是**新增在 Q 末尾**的：老固件没有它 ⇒ 解析不到就什么都不做（不能报错、不能当成锁）
 check('老固件没有这一行时不误判为已锁', re.search(lock_re, 'OK  速度环 OFF | kp=0.000120') is None)
-check('页面会周期性主动问 Q（蓝牙那条是只写的）',
-      'startCarLockPoll' in js and bool(re.search(r"if \(carUp\) send\('Q'\)", js)))
+# 🔴 2026-10-04 第三轮改：页面**不再**周期性发 Q。
+#    原来每秒一条 Q（而一条 Q 回 8 行）⇒ 命令台每秒刷 8 行、每分钟 480 行。
+#    Q 是"给人看的一次性对账"，不是心跳 ⇒ 现在只在"真要开车"时按需问 1~2 条。
+check('页面**不再**定时发 Q（刷屏防回归）',
+      not re.search(r"setInterval\([^;]*send\('Q'\)", js) and 'askCarLock' in js)
+check('按需问 Q：解锁时 1 条 + 开始驾驶时 1 条',
+      bool(re.search(r"else askCarLock\(true\)", js)) and
+      bool(re.search(r"if \(!drvMoving\) askCarLock\(false\)", js)))
+check('键盘写滑块显示时屏蔽 oninput（否则触发 heartbeat 造成命令翻倍）',
+      bool(re.search(r"if \(progSlider\) return", js)) and
+      bool(re.search(r"progSlider = true", js)))
 
 print('\n  —— 巡迹/防撞没有纯查询，靠"原值回写看回显"；格式取自固件 printf 原文 ——')
 for key, line, want in [('trk', 'OK  巡线 kp=0.130 kd=0.030', ('0.130', '0.030')),
