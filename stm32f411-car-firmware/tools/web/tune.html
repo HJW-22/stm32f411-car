@@ -231,6 +231,18 @@ table.t th{color:var(--dim);font-weight:400}
 
   <!-- 第 3 列：命令台 -->
   <div class="col" style="grid-column:3">
+  <!-- ⚠️ 与仪表盘上那份是同一张卡（两页各一份）⇒ id 是重复的，
+       这是**刻意**的：同一份 JS 在每页各跑一次，各自找自己那页的元素。 -->
+      <section class="card">
+        <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
+        <div class="row tight" style="margin-top:8px">
+          <button id="btn_audit" class="p">开始对账</button>
+          <span class="small dim" id="audit_st">—</span>
+        </div>
+        <div id="audit_box" style="margin-top:8px"></div>
+        <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
+      </section>
+
     <section class="card">
       <h2>命令台 / 日志 <span class="cmd">直接发一行</span></h2>
         <div class="row tight">
@@ -259,7 +271,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05h">
+<script data-ver="2026-10-05i">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

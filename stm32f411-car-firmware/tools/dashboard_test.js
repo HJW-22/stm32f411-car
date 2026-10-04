@@ -34,14 +34,14 @@ console.log('  仪表盘：' + dCards.join(' | '));
 console.log('  调参台：' + tCards.join(' | '));
 /* 2026-10-05 最终布局：左列=对账/外设，中列=俯视图，右列=命令台
    （闭环/里程 与 黑匣子/扫参 已挪到调参台）*/
-check('仪表盘有 4 张卡：一键对账 / 外设 / 俯视图 / 命令台',
+check('仪表盘有 4 张卡：外设 / 俯视图 / 一键对账 / 命令台',
       dCards.length === 4 &&
-      ['一键对账', '外设', '俯视图', '命令台']
+      ['外设', '俯视图', '一键对账', '命令台']
         .every(k => dCards.some(c => c.includes(k))), dCards.join(' | '));
-check('调参台有 5 张卡：调参 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 命令台',
-      tCards.length === 5 && tCards[0].includes('调参') &&
-      ['闭环', '黑匣子', '转速曲线', '命令台'].every(k => tCards.some(c => c.includes(k))),
-      tCards.join(' | '));
+check('调参台有 6 张卡：调参 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 一键对账 / 命令台',
+      tCards.length === 6 && tCards[0].includes('调参') &&
+      ['闭环', '黑匣子', '转速曲线', '一键对账', '命令台']
+        .every(k => tCards.some(c => c.includes(k))), tCards.join(' | '));
 check('调参台只剩调参那一组标签（4 个）',
       ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="wall"']
         .every(k => tune.includes(k)) && !tune.includes('data-t2'));
@@ -76,6 +76,15 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
                   'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep']) {
   check(`  ${id}`, tune.includes(id));
 }
+
+console.log('\n=== 4b. 一键对账的位置（用户要求：放在命令台/日志正上方，两页各一份）');
+check('页面一：对账在命令台上方',
+      dash.indexOf('id="btn_audit"') > 0 && dash.indexOf('id="btn_audit"') < dash.indexOf('id="log"'));
+check('页面二：对账在命令台上方',
+      tune.indexOf('id="btn_audit"') > 0 && tune.indexOf('id="btn_audit"') < tune.indexOf('id="log"'));
+check('两页各有一份对账（id 重复是刻意的：每页各自找自己那页的元素）',
+      dash.split('id="btn_audit"').length - 1 === 1 &&
+      tune.split('id="btn_audit"').length - 1 === 1);
 
 console.log('\n=== 5. 两页互链 + 版本自检各自的文件');
 check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"'));
