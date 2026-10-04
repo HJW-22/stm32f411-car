@@ -61,7 +61,7 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) m
 .tabs button{padding:5px 12px;font-size:13px;border-radius:8px}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
 .panel{display:none}
-.panel.active{display:block}
+.panel.active{display:block}   /* ⚠️ 高度**不写死**：面板按内容自适应，切页时卡片高度跟着变 */
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .kv{background:var(--panel2);border-radius:8px;padding:7px 9px}
 .kv .k{font-size:11px;color:var(--dim);white-space:nowrap}
@@ -184,6 +184,36 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="ack" id="ack_wall">—</div>
       </div>
     </section>
+
+    <section class="card">
+      <h2>命令台 / 转速曲线 <span class="cmd">直接发一行 · 最近 120 s</span></h2>
+      <div class="tabs">
+        <button class="l2 active" data-t2="log">命令台 / 日志</button>
+        <button class="l2" data-t2="curve">转速曲线</button>
+      </div>
+      <div class="panel active" data-p2="log">
+      <div class="row tight">
+        <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
+        <button id="btn_free">发送</button>
+        <button id="btn_clear">清屏</button>
+      </div>
+      <div class="hint">🔴 会让轮子转的命令必须先解锁；<b>无参查询类</b>命令（<span class="mono">F P / Q B / A W / G K / G S / A P / A S / A T</span>）会被拦下并说明后果。
+        <br>🚗 <b>遥控请用蓝牙</b>（<span class="mono">tools/bt_drive.py</span>）。在这里手打
+        <span class="mono">D 0.3 0.7</span> 也能开，但<b>车端看门狗 1500 ms 后会自动停车并上锁</b> ——
+        想连续跑就连续发，停用 <span class="mono">X</span>，放宽用 <span class="mono">M W &lt;ms&gt;</span>。</div>
+      <div id="log" style="margin-top:8px"></div>
+    </section>
+      </div>
+      <div class="panel" data-p2="curve">
+      <canvas id="chart" height="150"></canvas>
+      <div class="row tight" style="margin-top:6px">
+        <span class="small dim">纵轴自适应</span>
+        <button id="chart_clr" class="small">清空曲线</button>
+      </div>
+    </section>
+      </div>
+    </section>
+
   </div>
 
   <!-- ============================ 中列：遥测 / 姿态 / 曲线 ============================ -->
@@ -208,15 +238,10 @@ table.t th{color:var(--dim);font-weight:400}
       <canvas id="pose" height="400"></canvas>
     </section>
 
-    <section class="card">
-      <h2>转速曲线 <span class="cmd">最近 120 s</span></h2>
-      <canvas id="chart" height="150"></canvas>
-      <div class="row tight" style="margin-top:6px">
-        <span class="small dim">纵轴自适应</span>
-        <button id="chart_clr" class="small">清空曲线</button>
-      </div>
-    </section>
+  </div>
 
+  <!-- ============================ 右列：驾驶 / 对账 / 数据 / 日志 ============================ -->
+  <div class="col">
     <section class="card">
       <h2>闭环 / 里程 <span class="cmd">V · Z · O M / O P</span></h2>
       <div class="row tight">
@@ -230,10 +255,7 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
       <div class="ack" id="ack_close">—</div>
     </section>
-  </div>
 
-  <!-- ============================ 右列：驾驶 / 对账 / 数据 / 日志 ============================ -->
-  <div class="col">
     <section class="card">
       <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
       <div class="hint">按顺序发 <span class="mono">Q → G K → G S → A P → O P → G</span>，
@@ -294,23 +316,10 @@ table.t th{color:var(--dim);font-weight:400}
         鼠标悬停能看到它实际发的是哪条固件命令。</div>
     </section>
 
-    <section class="card">
-      <h2>命令台 / 日志 <span class="cmd">直接发一行</span></h2>
-      <div class="row tight">
-        <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
-        <button id="btn_free">发送</button>
-        <button id="btn_clear">清屏</button>
-      </div>
-      <div class="hint">🔴 会让轮子转的命令必须先解锁；<b>无参查询类</b>命令（<span class="mono">F P / Q B / A W / G K / G S / A P / A S / A T</span>）会被拦下并说明后果。
-        <br>🚗 <b>遥控请用蓝牙</b>（<span class="mono">tools/bt_drive.py</span>）。在这里手打
-        <span class="mono">D 0.3 0.7</span> 也能开，但<b>车端看门狗 1500 ms 后会自动停车并上锁</b> ——
-        想连续跑就连续发，停用 <span class="mono">X</span>，放宽用 <span class="mono">M W &lt;ms&gt;</span>。</div>
-      <div id="log" style="margin-top:8px"></div>
-    </section>
   </div>
 </main>
 
-<script data-ver="2026-10-04t">
+<script data-ver="2026-10-04u">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -610,6 +619,12 @@ function onCarLocked(){
 }
 
 // ---------------------------------------------------------------- 左列标签页
+/* 第二组标签（命令台 / 转速曲线）：按类名选择，不动上面那组 */
+document.querySelectorAll('.l2').forEach(b => b.onclick = () => {
+  const k = b.dataset.t2;
+  document.querySelectorAll('.l2').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('[data-p2]').forEach(p => p.classList.toggle('active', p.dataset.p2 === k));
+});
 document.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => {
   const k = b.dataset.ltab;
   document.querySelectorAll('[data-ltab]').forEach(x => x.classList.toggle('active', x === b));
