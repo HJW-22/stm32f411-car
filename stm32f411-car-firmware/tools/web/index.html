@@ -227,7 +227,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04w">
+<script data-ver="2026-10-04x">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -632,7 +632,12 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- 画曲线
 function drawChart(){
-  const c = $('chart'), dpr = devicePixelRatio || 1;
+  /* 🔴 转速曲线只在调参台；仪表盘没有 #chart ⇒ 直接返回。
+   *    不加这个守卫的话，onTelem() 里 `drawChart(); drawPose(m);` 会在这一句抛异常，
+   *    **后面的俯视图就永远画不出来**（2026-10-04 实测："俯视图·遥测 不显示了"）。*/
+  const c = $('chart');
+  if (!c) return;
+  const dpr = devicePixelRatio || 1;
   const w = c.clientWidth, h = c.clientHeight;
   if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
@@ -649,11 +654,13 @@ function drawChart(){
   g.fillStyle = '#8b949e'; g.font = '11px monospace';
   g.fillText(`±${mx.toFixed(0)} rpm`, 6, 12);
 }
-$('chart_clr').onclick = () => { hist.l = []; hist.r = []; drawChart(); };
+if ($('chart_clr')) $('chart_clr').onclick = () => { hist.l = []; hist.r = []; drawChart(); };
 
 // ---------------------------------------------------------------- 画姿态
 function drawPose(m){
-  const c = $('pose'), dpr = devicePixelRatio || 1;
+  const c = $('pose');
+  if (!c) return;                      /* 俯视图只在仪表盘 */
+  const dpr = devicePixelRatio || 1;
   const w = c.clientWidth, h = c.clientHeight;
   if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
