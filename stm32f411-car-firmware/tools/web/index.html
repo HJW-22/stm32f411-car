@@ -464,8 +464,11 @@ function readTrack(){
   send(`G K ${kp} ${kd}`, 'ack_trk');
   setTimeout(() => send(`G S ${v}`), 200);
 }
-$('read_trk').onclick = readTrack;
-$('apply_trk').onclick = readTrack;      // "应用"和"回读"发的是同一组命令
+$('read_trk').onclick = () => {
+  if (!confirm('回读＝把页面上这三个值原样写回车上一次，只为拿固件的回显。\n\n若页面上的值和车上实际不一致，会以页面为准（等于改参数）。继续？')) return;
+  readTrack();
+};
+$('apply_trk').onclick = readTrack;      // "应用"就是明确要写，不再确认
 $('track_on').onclick = () => { if (confirm(`开始巡线：基础速度 ${$('tbase').value} m/s。车会立刻跑！`)) send('G 1', 'ack_trk'); };
 $('track_off').onclick = () => send('G 0', 'ack_trk');
 
@@ -477,7 +480,10 @@ function readWall(){
   });
   send(`A P ${$('wmm').value}`, 'ack_wall');
 }
-$('w_read').onclick = readWall;
+$('w_read').onclick = () => {
+  if (!confirm('回读＝把页面上的防撞阈值原样写回车上一次，只为拿固件的回显。继续？')) return;
+  readWall();
+};
 $('w_set').onclick = readWall;
 $('w_on').onclick  = () => send('A W 1', 'ack_wall');
 $('w_off').onclick = () => send('A W 0', 'ack_wall');
