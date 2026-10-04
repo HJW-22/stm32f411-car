@@ -260,27 +260,29 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
 
     <section class="card">
-      <h2>外设 / 系统 <span class="cmd">灯 · 屏 · 按键 · 诊断 · 链路</span></h2>
+      <h2>外设 / 系统 <span class="cmd">灯 · 屏 · 传感器 · 诊断 · 链路</span></h2>
       <div class="btn2">
-        <span class="sep">LED / 屏幕 / 蜂鸣</span>
-        <input type="color" id="led" value="#00ff00" style="width:100%;height:32px;padding:1px">
-        <button id="btn_led">C 设灯</button>
-        <button data-cmd="S">TFT 测试</button>
-        <button data-cmd="B 150">蜂鸣 150 ms</button>
+        <span class="sep">灯光 / 屏幕 / 蜂鸣</span>
+        <input type="color" id="led" value="#00ff00" style="width:100%;height:32px;padding:1px" title="选颜色，再点右边按钮下发">
+        <button id="btn_led" title="发 C r g b">设置灯颜色</button>
+        <button data-cmd="S" title="发 S（阻塞约 1.6 s）">屏幕测试图样</button>
+        <button data-cmd="B 150" title="发 B 150">蜂鸣器响一下</button>
 
         <span class="sep">传感器 / IMU</span>
-        <button data-cmd="D">测距 D</button>
-        <button data-cmd="D R">重 init I2C</button>
-        <button data-cmd="I">IMU 姿态</button>
-        <button data-cmd="K">读按键 K</button>
+        <button data-cmd="D" title="发 D">测一次距离</button>
+        <button data-cmd="D R" title="发 D R（IMU 掉线时救命）">重启 I2C 传感器</button>
+        <button data-cmd="I" title="发 I">看 IMU 姿态 / 航向</button>
+        <button data-cmd="K" title="发 K">读一次按键</button>
 
         <span class="sep">诊断 / 链路</span>
-        <button data-cmd="E">体检 E</button>
-        <button data-cmd="E R">E R 清零统计</button>
-        <button data-cmd="T">遥测开关 T</button>
-        <button data-cmd="?">帮助 ?</button>
-        <button data-cmd="W 2" class="full">W 2 退出 ESP 透传（烧录后救链路）</button>
+        <button data-cmd="E" title="发 E">调度器体检</button>
+        <button data-cmd="E R" title="发 E R">清零体检统计</button>
+        <button data-cmd="T" title="发 T">遥测开关</button>
+        <button data-cmd="?" title="发 ?（打印到下面的日志）">打印命令帮助</button>
+        <button data-cmd="W 2" class="full" title="发 W 2">重启 ESP 连接（烧录后连不上时先点这个）</button>
       </div>
+      <div class="hint">上面这些的回执都打在下面的<b>命令台日志</b>里（不占卡片位置）。
+        鼠标悬停能看到它实际发的是哪条固件命令。</div>
     </section>
 
     <section class="card">
@@ -299,7 +301,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04q">
+<script data-ver="2026-10-04r">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
