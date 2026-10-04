@@ -142,8 +142,8 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="row tight" style="margin-top:8px">
           <button id="apply_trk" class="p">✓ 应用</button>
           <button id="read_trk">↻ 回读</button>
-          <button id="track_on" class="g">▶ 开始巡线 G 1</button>
-          <button id="track_off">■ 停 G 0</button>
+          <button id="track_on" class="g" aria-label="G 1 开始巡线" title="发 G 1">▶ 开始巡线（车会立刻跑）</button>
+          <button id="track_off" aria-label="G 0 停巡线" title="发 G 0">■ 停巡线</button>
         </div>
         <div class="hint">⚠️ 回读＝把这三个值<b>原样写回车上一次</b>再看回显 ⇒ 页面上的值必须已是车上的真实值。</div>
         <div class="ack" id="ack_trk">—</div>
@@ -157,8 +157,8 @@ table.t th{color:var(--dim);font-weight:400}
         </div>
         <div class="row tight" style="margin-top:8px">
           <button id="y_read">读航向 Y</button>
-          <button id="y_cal">零偏标定 J C</button>
-          <button id="y_zero">航向清零 J R</button>
+          <button id="y_cal" aria-label="J C 零偏标定" title="发 J C（车要静止）">零偏标定</button>
+          <button id="y_zero" aria-label="J R 航向清零" title="发 J R">航向清零</button>
         </div>
         <div class="hint">🔴 转弯必须<b>落地 + 原地净空</b>；每次 Y 会<b>清空黑匣子</b>；标定时车要静止。</div>
         <div class="ack" id="ack_turn">—</div>
@@ -168,19 +168,19 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
         <div class="row tight">
           <label class="small dim">防撞阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000">
-          <button id="w_set" class="p">✓ 应用 A P</button>
+          <button id="w_set" class="p" aria-label="A P 应用防撞阈值" title="发 A P &lt;mm&gt;">✓ 应用阈值</button>
           <button id="w_read">↻ 回读</button>
         </div>
         <div class="row tight" style="margin-top:8px">
           <button id="w_on" class="g">防撞 ON</button>
           <button id="w_off">防撞 OFF</button>
-          <button id="w_clr" class="p">清防撞标志 A C</button>
+          <button id="w_clr" class="p" aria-label="A C 清防撞标志" title="发 A C">清除防撞标志</button>
         </div>
         <div class="row tight" style="margin-top:8px">
           <label class="small dim">避障巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2">
-          <button id="a_set">A S 应用</button>
-          <button id="a_on">避障 A 1</button>
-          <button id="a_off">避障 A 0</button>
+          <button id="a_set" aria-label="A S 应用巡航速度" title="发 A S &lt;m/s&gt;">应用巡航速度</button>
+          <button id="a_on" aria-label="A 1 开避障" title="发 A 1">避障 开</button>
+          <button id="a_off" aria-label="A 0 关避障" title="发 A 0">避障 关</button>
         </div>
         <div class="ack" id="ack_wall">—</div>
       </div>
@@ -246,7 +246,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05c">
+<script data-ver="2026-10-05d">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

@@ -114,15 +114,15 @@ table.t th{color:var(--dim);font-weight:400}
   <!-- ============================ 中列：遥测 / 姿态 / 曲线 ============================ -->
   <div class="col" style="grid-column:3">
     <section class="card">
-      <h2>闭环 / 里程 <span class="cmd">V · Z · O M / O P</span></h2>
+      <h2>闭环 / 里程 <span class="cmd">按速度跑 · 停 · 里程清零/回读</span></h2>
       <div class="row tight">
         <label class="small dim">目标速度</label><input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
-        <button id="btn_go" class="p">V 闭环跑</button>
-        <button id="btn_z">Z 关速度环</button>
+        <button id="btn_go" class="p" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑（闭环）</button>
+        <button id="btn_z" aria-label="Z 关速度环" title="发 Z">■ 停（关速度环）</button>
       </div>
       <div class="row tight" style="margin-top:8px">
-        <button id="odom_clr">O M 里程清零</button>
-        <button id="odom_read">O P 读里程</button>
+        <button id="odom_clr" aria-label="O M 里程清零" title="发 O M">里程清零</button>
+        <button id="odom_read" aria-label="O P 读里程" title="发 O P">回读里程</button>
       </div>
       <div class="ack" id="ack_close">—</div>
     </section>
@@ -182,7 +182,7 @@ table.t th{color:var(--dim);font-weight:400}
 
   <div class="col" style="grid-column:2">
     <section class="card">
-      <h2>俯视图 · 遥测 <span class="cmd">1 Hz · T 开关</span></h2>
+      <h2>俯视图 · 遥测 <span class="cmd">1 Hz 刷新</span></h2>
       <!-- 这些 span 只做"数据暂存"：值由 onTelem 写进去，再由 drawPose 画到 canvas 上。
            ⚠️ 不要删 id —— onTelem / 自测都靠它们。 -->
       <span id="t_lrpm" style="display:none"></span>
@@ -204,7 +204,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05c">
+<script data-ver="2026-10-05d">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
