@@ -33,8 +33,14 @@ UART_HandleTypeDef huart6;
 
 static volatile uint8_t  s_rx[ESP_RX_SZ];
 static volatile uint16_t s_rx_len;
-static volatile uint32_t s_ovf_cnt;
+static volatile uint32_t s_ovf_cnt;            /* 软件缓冲满，丢了多少字节 */
 static uint16_t          s_rd;
+/* 🔴 2026-10-04 加：把"收不到"和"收到了但丢了"分开统计（见 USART6_IRQHandler 的长注释）。
+ *   · s_err_cnt   = USART 硬件错误次数（ORE/FE/NE/PE）—— **>0 说明字节到了但被丢了**
+ *   · s_rx_total  = 累计收到多少字节 —— **=0 说明 RX 线上真的一个字都没有**
+ *   这两个数一分开，"ESP 到底有没有在发"立刻就能判断，不用再去猜。*/
+static volatile uint32_t s_err_cnt;
+static volatile uint32_t s_rx_total;
 
 /* ================================================================ 状态 */
 static volatile uint8_t  s_state = ESP_ST_OFFLINE;
@@ -63,8 +69,30 @@ void USART6_IRQHandler(void)
   if (sr & USART_SR_TXE) {
     bsp_tx6_isr();
   }
+
+  /* 🔴🔴 2026-10-04 补：**必须有这一段**，否则诊断会说谎。
+   *
+   *   为什么：STM32 的 USART 一旦发生**溢出（ORE）**，硬件会**把 RXNE 清掉**、
+   *   并把后面收到的字节**直接丢弃**。而原来这里只判 `RXNE` ⇒
+   *     · 溢出时一个字节都读不到 ⇒ `s_ovf_cnt`（只统计"软件缓冲满"）永远是 0
+   *     · 于是"模块一个字都没发"和"字节到了但全被硬件丢了"**表现完全一样**
+   *   ⇒ 我因此判断不了 ESP 到底是 TX 没数据、还是 MCU 收不了，
+   *     白查了大半天。
+   *
+   *   修法：显式处理 ORE / FE / NE —— **读一次 SR 再读一次 DR** 即可清除，
+   *   并把溢出单独计数（`err_cnt`），诊断里分开显示。
+   *   ⚠️ 顺序不能反：必须**先读 SR 再读 DR**（先读 DR 会连 ORE 一起清掉，
+   *      就再也统计不到了）。*/
+  if (sr & (USART_SR_ORE | USART_SR_FE | USART_SR_NE | USART_SR_PE)) {
+    volatile uint32_t t = ESP_UART->DR;      /* 读 DR 清标志 */
+    (void)t;
+    s_err_cnt++;
+    sr = ESP_UART->SR;                        /* 重新取，可能同时有 RXNE */
+  }
+
   if (sr & USART_SR_RXNE) {
     uint8_t b = (uint8_t)(ESP_UART->DR & 0xFF);
+    s_rx_total++;                             /* 累计收到多少字节（判断 RX 线活没活）*/
     if (s_rx_len < (ESP_RX_SZ - 1U)) {
       s_rx[s_rx_len++] = b;
       s_rx[s_rx_len]   = 0;
@@ -522,6 +550,25 @@ static int8_t esp_conn_tick(void)
    *     ⚠️ 这一段**必须**存在，删了就会重现那个 bug。*/
   if (s_rst_phase != 0U) {
     if (esp_hw_reset_poll() != 0U) return 0;      /* 还在复位，下一拍再来 */
+
+    /* 🔴🔴 2026-10-04 **关键修复** —— 这一刻是"启动噪声刚结束"的时间点，
+     *    必须把接收缓冲清干净，否则第一条真实应答会被噪声挤掉。
+     *
+     *    实测证据（新诊断）：`收到字节=1104  硬件错误=451(ORE/FE/NE)`
+     *    而 `最后原始应答 = []`：
+     *      · 1104 > 0    ⇒ **模块在发数据、TX 线是好的、MCU 也收得到**
+     *      · 451 帧错误  ⇒ 那批字节的波特率与固件不同 —— ESP8266 复位后
+     *                      bootloader 先按 **74880 bps** 吐启动信息，
+     *                      所以帧错误是**启动噪声的正常特征**，不是故障
+     *      · 应答为空    ⇒ `s_rx` 只有 1023 字节，**被启动噪声填满之后，
+     *                      真正的 `OK` 再也挤不进去** ⇒ 固件永远看不到应答
+     *
+     *    ⇒ 原来的代码只在 `esp_cmd_start()` 里清一次，而那是在**发指令时**；
+     *      启动噪声却在**复位后的 100+1500 ms 等待期**里涌进来，正好落在
+     *      "清完 → 发指令"之间 ⇒ 第一枪就打在噪声里。
+     *    ⇒ 这里（复位刚做完、还没发任何指令）清一次，时间点刚好。*/
+    rx_flush();
+
     s_boot_done = 1U;
     esp_step_begin(ESP_STEP_RESTORE);             /* 复位做完，从头走完整初始化 */
     return 0;
@@ -761,5 +808,40 @@ const char *esp_last_error(void) { return esp_errcode_str(s_errcode); }
 const char *esp_local_ip(void)   { return s_ip; }
 const char *esp_last_rsp(void)   { return s_last_rsp; }
 uint32_t    esp_stat_rx_ovf(void){ return s_ovf_cnt; }
+uint32_t    esp_stat_err(void)   { return s_err_cnt; }    /* USART 硬件错误（ORE/FE/NE/PE）*/
+uint32_t    esp_stat_rx_total(void) { return s_rx_total; } /* 累计收到的字节数 */
+
+/* 🔴 2026-10-04 加：**把接收缓冲的原始字节 dump 出来**，并支持清零。
+ *
+ *   为什么需要：`收到字节=1104` 只说明"RX 线上有数据"，但**不知道是什么**。
+ *   是启动噪声？是 `OK`？是别的波特率的垃圾？—— 只有把原始字节看一眼才能定。
+ *   没有它就只能猜（我已经猜了太久）。
+ *
+ *   `E R` = 清零缓冲和计数 ⇒ 然后保持安静 10 秒，再看一次 dump，
+ *   就能知道"这 10 秒里模块自己发了什么"，完全排除发指令带来的干扰。*/
+void esp_dump_rx(char *out, int maxlen)
+{
+  int i, n;
+  uint16_t len = s_rx_len;
+  if ((out == NULL) || (maxlen < 8)) return;
+  if (len > (uint16_t)(maxlen / 3)) len = (uint16_t)(maxlen / 3);
+  n = 0;
+  for (i = 0; i < (int)len; i++) {
+    n += snprintf(out + n, (size_t)(maxlen - n), "%02X ", (unsigned)s_rx[i]);
+    if (n >= (maxlen - 4)) break;
+  }
+  out[n] = '\0';
+}
+
+void esp_reset_diag(void)
+{
+  s_err_cnt  = 0U;
+  s_rx_total = 0U;
+  s_ovf_cnt  = 0U;
+  s_cmd_cnt  = 0U;
+  s_busy_cnt = 0U;
+  rx_flush();
+  s_last_rsp[0] = '\0';
+}
 uint32_t    esp_stat_busy(void)  { return s_busy_cnt; }
 uint32_t    esp_stat_cmds(void)  { return s_cmd_cnt; }

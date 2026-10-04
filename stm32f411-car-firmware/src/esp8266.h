@@ -42,6 +42,16 @@ uint8_t     esp_connecting(void);           /* 1 = 正在连接（非阻塞状�
 const char *esp_last_rsp(void);
 const char *esp_local_ip(void);
 uint32_t    esp_stat_rx_ovf(void);
+/* 🔴 2026-10-04 加：把"收不到"和"收到了但丢了"分开 —— 见 esp8266.c 的 ISR 注释。
+ *   err_cnt  > 0 ⇒ 字节到了但被硬件丢了（ORE）⇒ 查波特率/中断优先级
+ *   rx_total = 0 ⇒ RX 线上真没数据 ⇒ 查线/模块 */
+uint32_t    esp_stat_err(void);
+uint32_t    esp_stat_rx_total(void);
+/* 🔴 2026-10-04 加：把接收缓冲的原始字节 dump 成 hex（`E R` 用）。
+ *   `收到字节>0` 只说明"线上有数据"，**不知道是什么** —— 启动噪声 / OK / 别的
+ *   波特率的垃圾，只有看一眼原始字节才能定性。 */
+void        esp_dump_rx(char *out, int maxlen);
+void        esp_reset_diag(void);          /* 清零所有诊断计数 + 接收缓冲 */
 /* ⚠️ 下面两个在 esp8266.c 里**本来就有定义**，只是原版头文件漏了声明。
  *    2026-10-02 补上，供 `E` 命令显示；没有改动 .c 的任何逻辑。*/
 uint32_t    esp_stat_busy(void);            /* 模块回 busy 的次数 */

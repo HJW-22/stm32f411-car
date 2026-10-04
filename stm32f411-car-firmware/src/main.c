@@ -778,6 +778,10 @@ static void cmd_handle(char *s) {
       p++;
     if ((*p == 'R') || (*p == 'r')) {
       sched_reset();
+      esp_reset_diag();      /* 🔴 2026-10-04：连 ESP 的接收缓冲和计数一起清。
+                              *    这样 `E R` → 静置 10 秒 → `E`，就能看到
+                              *    "这 10 秒里模块自己发了什么"，不掺杂我们发的指令。*/
+      printf("OK  统计已清零（调度器 + ESP 接收缓冲/计数）—— 静置 10 秒后再发 E\r\n");
       break;
     }
 
@@ -793,6 +797,18 @@ static void cmd_handle(char *s) {
            esp_connecting() ? esp_step_name(esp_step_index()) : "");
     printf("  接收溢出=%lu  busy=%lu  AT 条数=%lu\r\n", (unsigned long)esp_stat_rx_ovf(),
            (unsigned long)esp_stat_busy(), (unsigned long)esp_stat_cmds());
+    /* 🔴 2026-10-04 加：**把"收不到"和"收到了但丢了"分开**。
+     *    原来只有一个 `接收溢出`（只统计"软件缓冲满"），而 USART 的硬件溢出(ORE)
+     *    会让硬件**清掉 RXNE、静默丢弃字节** ⇒ 两种完全不同的故障表现一模一样，
+     *    我因此判断不了 ESP 是"TX 没数据"还是"MCU 收不了"。
+     *    现在：`收到字节=0` ⇒ RX 线上真没有；`硬件错误>0` ⇒ 字节到了但被丢了。*/
+    printf("  收到字节=%lu  硬件错误=%lu（ORE/FE/NE）\r\n",
+           (unsigned long)esp_stat_rx_total(), (unsigned long)esp_stat_err());
+    if (esp_stat_rx_total() == 0UL) {
+      printf("    ⚠️ 一个字节都没收到 ⇒ RX 线上没有数据（模块没发 / TX 线不通）\r\n");
+    } else if (esp_stat_err() > 0UL) {
+      printf("    ⚠️ 收到过字节但有硬件错误 ⇒ 波特率或中断优先级有问题\r\n");
+    }
     /* 🔴 2026-10-04 加：**MCU 从 ESP 收到的最后一段原始字节**。
      *    为什么必须有它：模块不应答时，"它到底回了什么"是唯一能定性的证据 ——
      *      · 一片空白     ⇒ 模块真没回 / RX 线不通
@@ -801,6 +817,15 @@ static void cmd_handle(char *s) {
      *    ⚠️ 本函数在老版 esp8266.c 里就有定义、但头文件一直漏声明 ——
      *       2026-10-04 在 esp8266.h 里补上了，别再往 main.c 塞 extern。*/
     printf("  最后原始应答: [%s]\r\n", esp_last_rsp());
+    /* 🔴 2026-10-04 加：`E R` = 清零诊断 + 缓冲。
+     *    用法：发 `E R`，然后**保持安静 10 秒**，再发 `E` 看下面两行 ——
+     *    就能知道"这 10 秒里模块自己发了什么"，完全排除发指令带来的干扰。
+     *    这是判断"模块到底在不在说话、说的是什么"最直接的办法。*/
+    {
+      static char rxhex[240];
+      esp_dump_rx(rxhex, (int)sizeof(rxhex));
+      printf("  原始字节: %s\r\n", (rxhex[0] != '\0') ? rxhex : "(空)");
+    }
     /* 🔴 串口发送缓冲丢字节数。>0 说明打印速度快过串口带宽、日志被丢过 ——
      *    诊断"黑匣子倾倒不全"这类问题的关键指标（踩过：307 条只收到 97 条）。*/
     printf("  日志丢字节=%lu\r\n", (unsigned long)bsp_tx_drop());
