@@ -307,9 +307,9 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05f">
+<script data-ver="2026-10-04f">
 // =====================================================================
-// 小车控制台 · 重做版（2026-10-05）
+// 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
 //   三处关键设计：
 //     ① 所有"回读"都靠固件回显（Q 是唯一纯查询；循迹/防撞靠"原值回写一次看回显"）
@@ -656,7 +656,7 @@ $('sr').oninput = () => { const v = $('sr').value/100; $('v_r').textContent = v.
   clearTimeout(t2); t2 = setTimeout(() => send('R ' + v.toFixed(2)), 80); };
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
-/* 🔴 2026-10-05 滑块心跳：车上的"指令看门狗"（默认 1000 ms）会在
+/* 🔴 2026-10-04 滑块心跳：车上的"指令看门狗"（默认 1000 ms）会在
  *    "占空比非零却收不到命令"时停车；键盘有 150 ms 心跳，**滑块是拖一次就不发了** ——
  *    所以这里每 200 ms 补一对 L/R（复用 sendPair：可取消、成对发），归零/急停/键盘接管时自动停。*/
 setInterval(() => {

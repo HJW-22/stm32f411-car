@@ -18,7 +18,7 @@
 /* 🔴 2026-10-02 实测：2600 counts/s 时原地转速约 **335 °/s**，太快了 ——
  *    电机停转后车身靠惯性还会续转近 100°（不是陀螺漂移，零偏只有 0.15 dps）。
  *    降到 1200 counts/s ≈ 155 °/s，到位误差和惯性都会明显变小。*/
-/* 🔴 2026-10-05：从编译期宏改成"默认值 + 运行时变量"
+/* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"
    （`M C` / `M T` / `M O` / `M P` 可改、`Q` 可读）—— 原来网页**根本调不了**转向环。*/
 #define TURN_CPS_DEF        1200.0f /* 原地转的轮速（counts/s）≈ 0.17 m/s，约 155°/s */
 #define TURN_TOL_DEG_DEF    2.0f    /* 到位容差 */
@@ -116,7 +116,7 @@ void turn_tick(void)
 
 float turn_last_error(void) { return s_err; }
 
-/* 🔴 2026-10-05 加：转向环参数运行时可变（原来只有宏，网页无从上手）*/
+/* 🔴 2026-10-04 加：转向环参数运行时可变（原来只有宏，网页无从上手）*/
 void turn_set_cfg(float cps, float tol_deg, uint32_t timeout_ms, float pred_k)
 {
   if (cps < 200.0f)    cps = 200.0f;

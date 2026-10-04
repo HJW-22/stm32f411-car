@@ -460,7 +460,7 @@ def report(runs):
             print(f"    里程 odomL/R（cm）   段内 {od['dl']:+d} / {od['dr']:+d} mm"
                   f"   末端累计 {od['l1']} / {od['r1']} mm"
                   f"   （左右差 {od['l1'] - od['r1']:+d} mm）{note}")
-            print(f"                   ⚠️ int16 上限 ±32767 cm ≈ ±327 m，超过才绕回（2026-10-05 起单位是 cm）")
+            print(f"                   ⚠️ int16 上限 ±32767 cm ≈ ±327 m，超过才绕回（2026-10-04 起单位是 cm）")
         else:
             print(f"    里程 odomL/R（cm）   —（这段数据是 8 列老格式，没有 odom 列）")
 

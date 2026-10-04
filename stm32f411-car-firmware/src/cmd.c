@@ -1,6 +1,6 @@
 /**     cmd.c —— 串口/TCP 命令层（解析 + 分发）
  *
- *  🔴 2026-10-05 从 main.c 拆出来的（main.c 原来 1651 行）。
+ *  🔴 2026-10-04 从 main.c 拆出来的（main.c 原来 1651 行）。
  *     拆分原则：**命令层 / 任务层 / 初始化**各归各的文件，
  *     跨文件共享的运行时状态统一放 `app.h`（见那里的说明）。
  *
@@ -28,7 +28,7 @@
 #include <stdlib.h>
 #include "app.h"
 
-/* ---- 🔴 2026-10-05 指令看门狗的状态（说明见 app.h）---- */
+/* ---- 🔴 2026-10-04 指令看门狗的状态（说明见 app.h）---- */
 uint32_t g_last_cmd_ms = 0;
 uint32_t g_cmd_count   = 0;
 uint32_t g_wd_ms       = 1000U;   /* 默认 1 s */
@@ -90,7 +90,7 @@ static int parse_floats(const char *s, float *v, int n) {
   return cnt;
 }
 
-/* 🔴 2026-10-05 加：数一下"子命令字母后面到底有没有数字"。
+/* 🔴 2026-10-04 加：数一下"子命令字母后面到底有没有数字"。
  *
  *  为什么需要：parse_sub() **分不清"参数缺省"和"参数 = 0"** ——
  *  它没解析到数字时把 *a / *b 留成 0.0f，而 0 正好是很多参数的合法值。
@@ -165,7 +165,7 @@ void cmd_handle(char *s) {
   float v;
   char c;
 
-  /* 🔴 2026-10-05：每收到一条命令就刷新看门狗（USART1 蓝牙 / USART6 WiFi 两条路都走这里）*/
+  /* 🔴 2026-10-04：每收到一条命令就刷新看门狗（USART1 蓝牙 / USART6 WiFi 两条路都走这里）*/
   g_last_cmd_ms = HAL_GetTick();
   g_cmd_count++;
   g_wd_tripped  = 0U;
@@ -272,7 +272,7 @@ void cmd_handle(char *s) {
     break;
 
   case 'F': /* F 1/0 自动往返 · F T <mm> 终点距离 */
-            /* 🔴 2026-10-05：`F P <kHz>`（PWM 频率）已删除 —— PWM **固定 20 kHz**，
+            /* 🔴 2026-10-04：`F P <kHz>`（PWM 频率）已删除 —— PWM **固定 20 kHz**，
              *    见 main.c 的 g_pwm_arr 与 board.h 的 MOT_PWM_ARR（要改就改它后重烧）。
              *    20/30 kHz 切换只在排查电机啸叫时用过，而 A4950 的 I_BB 规格是 f_PWM < 30 kHz。
              *    现在 `F P …` 会落到 finish_cmd()，回一条 F 命令的用法提示。*/
@@ -286,7 +286,7 @@ void cmd_handle(char *s) {
   }
 
   case 'B': /* B <ms>  蜂鸣器响一下
-             * 🔴 2026-10-05：改成**非阻塞** —— 原来 `bsp_delay_ms(ms)` 最长把主循环卡 10 秒，
+             * 🔴 2026-10-04：改成**非阻塞** —— 原来 `bsp_delay_ms(ms)` 最长把主循环卡 10 秒，
              *    那期间调度器停摆、黑匣子出现大空洞（调参时最怕这个）。
              *    现在只设一个到期时间，由 `task_enc()`（1 ms）负责关掉。*/
   {
@@ -382,7 +382,7 @@ void cmd_handle(char *s) {
      *    ⚠️ 切之前在 WiFi 上发这条命令，否则你切完就联系不上车了。*/
     if (qsub == 'B') {
       uint32_t cur = bsp_bt_baud();
-      /* 🔴 2026-10-05 修：`Q B` 原来是"无参 = 切成 9600"（把 qval==0 当成参数），
+      /* 🔴 2026-10-04 修：`Q B` 原来是"无参 = 切成 9600"（把 qval==0 当成参数），
        *    想查询反而把蓝牙链路切走 ⇒ 现在无参 = 纯查询，要切必须带 0 / 1。*/
       if (parse_count(s + 1) == 0) {
         printf("OK  蓝牙波特率 = %lu  （Q B 0 = 9600 / Q B 1 = 115200）\r\n", (unsigned long)cur);
@@ -412,7 +412,7 @@ void cmd_handle(char *s) {
     if (turn_busy())
       printf("（当前误差 %+.1f°）", (double)turn_last_error());
     printf(" | 蓝牙 %lu bps\r\n", (unsigned long)bsp_bt_baud());
-    /* 🔴 2026-10-05 加：**一次把三环参数全打出来** —— 网页"一键对账"靠的就是这一段。
+    /* 🔴 2026-10-04 加：**一次把三环参数全打出来** —— 网页"一键对账"靠的就是这一段。
      *    以前这些值散在编译期宏里和各条命令的回显里，网页想确认"我设的生效了吗"只能靠猜。*/
     {
       float kp, kd, base, ff, imax, ramp, dmax, smax, slew, t_cps, t_tol, t_pred;
@@ -440,10 +440,10 @@ void cmd_handle(char *s) {
   }
 
   case 'Z': /* Z 退出速度环（回开环）· Z C 清堵转标志 */
-    /* 🔴 2026-10-05：堵转标志改成"读不清零"，所以要给它一个显式的清法。
+    /* 🔴 2026-10-04：堵转标志改成"读不清零"，所以要给它一个显式的清法。
      * ⚠️ 这里必须用 parse_sub() 取**字母**子命令 —— 不能像别的分支那样用 parse_count()：
      *    `Z C` 后面跟的是字母不是数字，parse_count() 会返回 0，
-     *    结果落进下面"关速度环"的分支（2026-10-05 上车验收时抓到的真 bug）。*/
+     *    结果落进下面"关速度环"的分支（2026-10-04 上车验收时抓到的真 bug）。*/
     if (parse_sub(s + 1, 0, 0) == 'C') {
       speed_stall_clear();
       printf("OK  堵转标志已清除（累计 %lu 次）\r\n", (unsigned long)speed_stall_count());
@@ -499,7 +499,7 @@ void cmd_handle(char *s) {
         printf("OK  自动避障 OFF（已停车）\r\n");
       }
     } else if (sub == 'S') {
-      /* 🔴 2026-10-05：无参 = 查询（原来无参会把巡航速度写成 0.05 m/s）*/
+      /* 🔴 2026-10-04：无参 = 查询（原来无参会把巡航速度写成 0.05 m/s）*/
       if (parse_count(s + 1) != 0)
         auto_set_speed(val);
       printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
@@ -513,7 +513,7 @@ void cmd_handle(char *s) {
     } else if (sub == 'W') {
       /* A W 0/1：防撞保护开关（默认开）。
        * ⚠️ 关掉它车就会一路跑到贴墙 —— 除非明确要测这个，否则别关。
-       * 🔴 2026-10-05：无参 = **查询**（原来无参是把防撞**关掉**，这一条最危险）*/
+       * 🔴 2026-10-04：无参 = **查询**（原来无参是把防撞**关掉**，这一条最危险）*/
       if (parse_count(s + 1) != 0)
         wall_guard_set((val >= 0.5f) ? 1U : 0U);
       printf("OK  防撞保护 %s（阈值 %u mm）\r\n", wall_guard_on() ? "ON" : "OFF", (unsigned)wall_guard_mm());
@@ -555,13 +555,13 @@ void cmd_handle(char *s) {
       track_follow((uint8_t)(sub - '0'));
       printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n", track_following() ? "ON" : "OFF", (double)track_speed());
     } else if (sub == 'S') {
-      /* 🔴 2026-10-05：无参 = 查询（原来无参会把基础速度写成 0.05 m/s）*/
+      /* 🔴 2026-10-04：无参 = 查询（原来无参会把基础速度写成 0.05 m/s）*/
       if (parse_count(s + 1) != 0)
         track_set_speed(a);
       printf("OK  巡线基础速度 = %.2f m/s\r\n", (double)track_speed());
     } else if (sub == 'K') {
       float kp, kd;
-      /* 🔴 2026-10-05：无参 = 查询（原来无参会把 kp/kd **双双清零** —— 历史上真踩过两次）*/
+      /* 🔴 2026-10-04：无参 = 查询（原来无参会把 kp/kd **双双清零** —— 历史上真踩过两次）*/
       if (parse_count(s + 1) != 0)
         track_set_gains(a, b);
       track_get_gains(&kp, &kd);
@@ -741,7 +741,7 @@ void cmd_handle(char *s) {
       }
       printf("OK  指令看门狗 = %lu ms（0 = 关；建议 1000，配 200 ms 心跳）\r\n", (unsigned long)g_wd_ms);
     } else if ((sub == 'F') || (sub == 'I') || (sub == 'R')) {
-      /* 🔴 2026-10-05 加：速度环那几个"原本是宏"的参数改成运行时可调（省掉重烧）。
+      /* 🔴 2026-10-04 加：速度环那几个"原本是宏"的参数改成运行时可调（省掉重烧）。
        *      M F <前馈>      默认 0.41（死区 0.42 略下方）
        *      M I <积分限幅>  默认 0.85
        *      M R <目标斜坡>  默认 20000 counts/s² */
@@ -831,13 +831,13 @@ void cmd_handle(char *s) {
 
     while ((*p == ' ') || (*p == '\t'))
       p++;
-    /* 🔴 2026-10-05 删除 `Y H`（高频航向输出）—— 它的用途已被两样东西完全覆盖：
+    /* 🔴 2026-10-04 删除 `Y H`（高频航向输出）—— 它的用途已被两样东西完全覆盖：
      *    · 事后分析：`Y` 转弯时自动 `bb_start()`，黑匣子 100 Hz 记了
      *      航向/偏航率/转弯中（第 8/9/10 列）+ 目标/实测/输出 → `tools/turntest.py` 分析的是它；
      *    · 实时观察：`M 1` 调参模式每 20 ms 一行，也带航向。
      *  留着这一小段只为给旧习惯一个明确回复（而不是静默变成"转 0 度"）。*/
     if ((*p == 'H') || (*p == 'h')) {
-      printf("ERR Y H 已删除（2026-10-05）：实时看用 M 1；事后分析用黑匣子 O D（转弯会自动记录）\r\n");
+      printf("ERR Y H 已删除（2026-10-04）：实时看用 M 1；事后分析用黑匣子 O D（转弯会自动记录）\r\n");
       break;
     }
     if (*p == '\0') { /* 只发 Y：查当前航向 */

@@ -2,7 +2,7 @@
  * @file    main.c
  * @brief   STM32F411 校赛小车扩展板 —— 启动/初始化 + 电机输出 + 主循环
  *
- *  🔴 2026-10-05：原来 1651 行的 main.c 拆成三份（**行为一字未改**）：
+ *  🔴 2026-10-04：原来 1651 行的 main.c 拆成三份（**行为一字未改**）：
  *      cmd.c  —— 命令解析与分发（cmd_handle / parse_sub·parse_count / 帮助）
  *      task.c —— 全部调度任务（控制环 / 遥测 / 诊断）+ 任务表 g_tasks[]
  *      main.c —— 本文件：运行时状态 / PWM+电机 / 链路守护 / ADC / main()
@@ -64,7 +64,7 @@ void wall_guard_set(uint8_t on);
 void wall_guard_set_mm(uint16_t mm);
 void wall_clear(void);
 
-/* PWM 的 ARR —— 🔴 2026-10-05 起**固定 20 kHz，只读**。
+/* PWM 的 ARR —— 🔴 2026-10-04 起**固定 20 kHz，只读**。
  * TIM2 计数时钟 100 MHz → f_PWM = 100 MHz / (ARR+1) → MOT_PWM_ARR=4999 ⇒ 20 kHz
  *
  *  为什么去掉运行时的 `F P <kHz>`：20/30 kHz 切换只在排查电机啸叫时用过一两次，

@@ -34,7 +34,7 @@
  *      · 取 0.41：差一点点，积分补上那一丝就转，起步平顺
  *      · 取 0.38（旧值）：落在死区**里面**，前馈完全不起作用，全靠积分爬 —— 起步明显迟钝
  *    ⚠️ 重新测死区后，这个值要跟着改（`M D` 测完照抄过来）。*/
-/* 🔴 2026-10-05：这几个原来是**编译期宏**（改一次就得重烧一次）。
+/* 🔴 2026-10-04：这几个原来是**编译期宏**（改一次就得重烧一次）。
    现在改成"默认值宏 + 运行时变量"：`M F` / `M I` / `M R` 可改、`Q` 可读，
    默认值与原来**逐字相同** ⇒ 不改任何控制行为。 */
 #define SPD_FF_DUTY_DEF    0.41f
@@ -98,7 +98,7 @@ static float       s_kp = 0.00012f;    /* 1000 counts/s 误差 -> 0.12 占空比
  *    因为真正起作用的是**积分累积的速度**（见 SPD_INT_RATE_MAX）。*/
 static float       s_ki = 0.00200f;    /* 单位：占空比/(counts/s·s) */
 static float       s_kd = 0.0f;        /* 速度环一般不用 D（编码器噪声会被放大）*/
-/* 🔴 2026-10-05 起可运行时调（默认值 = 原来的宏值，见上面的 *_DEF）*/
+/* 🔴 2026-10-04 起可运行时调（默认值 = 原来的宏值，见上面的 *_DEF）*/
 static float       s_ff_duty   = SPD_FF_DUTY_DEF;
 static float       s_duty_max  = SPD_DUTY_MAX_DEF;
 static float       s_int_max   = SPD_INT_MAX_DEF;
@@ -313,7 +313,7 @@ float speed_target(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].s
 float speed_actual(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].pv  : 0.0f; }
 float speed_output(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].out : 0.0f; }
 
-/* 🔴 2026-10-05 改语义：**读不再清零**。
+/* 🔴 2026-10-04 改语义：**读不再清零**。
    原来"读后自动清"会让 1 Hz 遥测把堵转事件吃掉（`Q` 也会吃）——
    调参时看到"没堵转"，可能只是被读走了，不是真没发生。
    现在：读只看；要清得显式发 `Z C`；另有累计计数 `speed_stall_count()`。 */
@@ -321,7 +321,7 @@ uint8_t  speed_stalled(void)      { return s_stall; }
 void     speed_stall_clear(void)  { s_stall = 0; }
 uint32_t speed_stall_count(void)  { return s_stall_cnt; }
 
-/* 🔴 2026-10-05 加：前馈 / 积分幅度限幅 / 积分变化率 / 目标斜坡 / 输出上限
+/* 🔴 2026-10-04 加：前馈 / 积分幅度限幅 / 积分变化率 / 目标斜坡 / 输出上限
    —— 运行时可变（原来全是宏，改一次要重烧一次）。默认值与宏值逐字相同。*/
 void speed_set_limits(float ff_duty, float int_max, float ramp_cps, float duty_max)
 {

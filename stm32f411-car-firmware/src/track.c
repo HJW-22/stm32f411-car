@@ -68,12 +68,12 @@ static uint8_t  s_lost = 0;
 static uint8_t  s_pressed = 0;
 static uint32_t s_lost_ms = 0;
 
-/* 🔴 2026-10-05：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
+/* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
 #define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— 之前 0.35 太猛，一侧直接归零打转 */
 #define TRK_STEER_SLEW_DEF  2.0f     /* 转向量变化率上限（m/s²）—— 治画龙 */
 #define TRK_LOST_STOP_DEF   700U     /* 丢线超过这么久还找不回来 → 停车 */
 
-/* 🔴 2026-10-05 起，这三个是**运行时变量**（`M L` / `M S` 可改、`Q` 可读）*/
+/* 🔴 2026-10-04 起，这三个是**运行时变量**（`M L` / `M S` 可改、`Q` 可读）*/
 static float    s_steer_max = TRK_STEER_MAX_DEF;
 static float    s_slew      = TRK_STEER_SLEW_DEF;
 static uint32_t s_lost_stop = TRK_LOST_STOP_DEF;
@@ -168,7 +168,7 @@ void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd
                                               s_kp = kp; s_kd = kd; }
 void    track_get_gains(float *kp, float *kd) { if (kp) *kp = s_kp; if (kd) *kd = s_kd; }
 
-/* 🔴 2026-10-05 加：转向限幅 / 斜率 / 丢线停车阈值 —— 运行时可变（原来都是宏）*/
+/* 🔴 2026-10-04 加：转向限幅 / 斜率 / 丢线停车阈值 —— 运行时可变（原来都是宏）*/
 void track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms)
 {
   if (steer_max < 0.02f) steer_max = 0.02f;

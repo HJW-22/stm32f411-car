@@ -201,7 +201,7 @@ void tof_init(void)
 uint8_t tof_online(void) { return s_online; }
 
 /* ---------------------------------------------------------------- 读数
- * 🔴 2026-10-05 重构：**读数走 I2C，取数只读缓存**。
+ * 🔴 2026-10-04 重构：**读数走 I2C，取数只读缓存**。
  *
  *  实测（`E R` → 静置 16 s → `E`）：一次 `tof_poll()` 要 **~2.6 ms**（ULD 的
  *  `GetMeasurementDataReady` + `GetRangingMeasurementData` + `ClearInterrupt`，
@@ -238,7 +238,7 @@ uint16_t tof_read_mm(void)
 
 uint8_t tof_range_status(void) { return s_status; }
 
-/* 🔴 2026-10-05：立刻 poll 一次再取（给 `D` 命令和人工排查用）*/
+/* 🔴 2026-10-04：立刻 poll 一次再取（给 `D` 命令和人工排查用）*/
 uint16_t tof_read_mm_force(void)
 {
   tof_poll();

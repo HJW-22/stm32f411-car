@@ -20,7 +20,7 @@
 
 void     tof_init(void);             /* I2C1 + XSHUT 复位 + ULD 初始化；失败不影响启动 */
 uint8_t  tof_online(void);           /* 1 = 初始化成功 */
-/* 🔴 2026-10-05 拆分：poll 走 I2C（由 50 ms 的 `tof` 任务调），read 只读缓存 */
+/* 🔴 2026-10-04 拆分：poll 走 I2C（由 50 ms 的 `tof` 任务调），read 只读缓存 */
 void     tof_poll(void);
 uint16_t tof_read_mm(void);          /* 取最近一次有效距离（mm）；无效返回 TOF_MM_INVALID */
 uint16_t tof_read_mm_force(void);    /* 立刻 poll 一次再取（D 命令/排查用）*/

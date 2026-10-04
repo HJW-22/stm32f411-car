@@ -136,7 +136,7 @@ void     fin_set_mm(uint16_t mm) { if (mm < 80U) mm = 80U; s_mm = mm; }
 uint16_t fin_mm(void)      { return s_mm; }
 
 /* ---------------------------------------------------------------- 命令处理
- * 🔴 2026-10-05：子命令 `F P <kHz>`（PWM 频率）**已删除** —— PWM 固定 20 kHz，
+ * 🔴 2026-10-04：子命令 `F P <kHz>`（PWM 频率）**已删除** —— PWM 固定 20 kHz，
  * 要改就改 board.h 的 MOT_PWM_ARR 后重烧。（原先的说明：命令字母 'F' 已经用满，
  * 其余子命令（1/0/T/?）由这里处理，main.c 只管分发。*/
 void finish_cmd(char sub, float val)
