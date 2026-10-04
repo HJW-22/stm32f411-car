@@ -56,10 +56,14 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) m
   gap:12px;padding:12px;align-items:start}
 @media(max-width:1400px){main{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){main{grid-template-columns:1fr}}
-.col{min-width:0}
+.col{min-width:0;overflow:hidden}                 /* 允许列收缩（网格默认 min-width:auto 会撑破）*/
+.card{min-width:0;overflow:hidden}                /* 同上：卡片也不许被内容撑破 */
+.card > *{max-width:100%}                         /* 卡片里的东西不许超出卡片 */
+canvas{max-width:100%;box-sizing:border-box;display:block}
 /* 卡片里的按钮排成网格：列宽固定，窄了自动少一列 ⇒ 长文案不会"突出来" */
 .btnrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
-.btnrow > button{width:100%;min-width:0;text-align:center}
+.btnrow > button{width:100%;min-width:0;text-align:center;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
 .btnrow > .full{grid-column:1 / -1}
 .btnrow > .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .btn2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -67,9 +71,10 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) m
   padding:0 10px;border-radius:7px;border:1px solid var(--line);font-size:13px}
 .btn2 button{background:var(--panel2)}
 .btn2 input[type=color]{cursor:pointer;background:var(--panel2)}
-.btn2 .ledrow{grid-column:1 / -1;display:flex;gap:6px;align-items:center}
-.btn2 .ledrow input[type=color]{width:56px;flex:none}
-.btn2 .ledrow button{flex:1}
+.btnrow .ledrow{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+.btnrow .ledrow input[type=color]{width:64px;height:34px;flex:none;padding:1px}
+.btnrow .ledrow #led_hex{flex:none;min-width:72px}
+.btnrow .ledrow button{flex:1;min-width:0;white-space:nowrap}
 .btn2 .full{grid-column:1 / -1}
 .btn2 .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
@@ -94,7 +99,8 @@ canvas{width:100%;display:block;background:#0d1117;border:1px solid var(--line);
 #log div{white-space:pre-wrap;word-break:break-all}
 .tx{color:#9dc6ff}.rx{color:var(--fg)}.ok{color:#98e6a8}.err{color:#ffb3ae}.sys{color:var(--dim)}.warn{color:#ffd479}
 pre.out{margin:0;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:8px;
-  font:11.5px/1.4 var(--mono);max-height:320px;overflow:auto;color:var(--fg)}
+  font:11.5px/1.45 var(--mono);max-height:340px;overflow-y:auto;overflow-x:hidden;color:var(--fg);
+  white-space:pre-wrap;word-break:break-all}   /* 长行必须换行，否则撑出横向滚动条 */
 .bar{height:8px;border-radius:4px;background:#0d1117;border:1px solid var(--line);overflow:hidden;flex:1}
 .bar>i{display:block;height:100%;background:var(--acc)}
 table.t{width:100%;border-collapse:collapse;font:12px var(--mono)}
@@ -283,7 +289,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05m">
+<script data-ver="2026-10-05p">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
