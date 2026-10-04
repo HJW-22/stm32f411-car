@@ -243,7 +243,10 @@ class BtDrive:
 
                 self.held_prev = held
                 self.draw(duty, held)
-                time.sleep(0.02)
+                # 🔴 2026-10-05：20 ms → 5 ms。用户反馈"稍微有点不跟手"；实测
+                #    （tools/lat_cmp.py）有线下行中位 32 ms，其中"车端处理 + 回执上行"
+                #    就占 25~30 ms ⇒ 链路本身只有几 ms，能省的就是这个采样周期。
+                time.sleep(0.005)
         except KeyboardInterrupt:
             pass
         finally:
