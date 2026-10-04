@@ -309,7 +309,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05a">
+<script data-ver="2026-10-05b">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-05）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -394,10 +394,16 @@ function send(cmd, ackEl){
     return false;
   }
   const p = { cmd, el: ackEl || null, done:false };
-  p.timer = setTimeout(() => finish(p, null), 2500);
-  pendings.push(p);
   logLine('tx', '> ' + cmd);
   post(cmd);
+  /* 🔴 只有"卡片命令"参与回执配对（自由输入框发的走日志）。
+     为什么：配对是**按发送顺序 FIFO** 的 —— 如果自由输入的命令也占一个坑，
+     它的回执没来时，后面卡片的回执就会**整体错位一格**（贴到别人的卡上），
+     要等 2.5 s 超时才能自愈。 */
+  if (p.el){
+    p.timer = setTimeout(() => finish(p, null), 2500);
+    pendings.push(p);
+  }
   return true;
 }
 function onCarLine(line){

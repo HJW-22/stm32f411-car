@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+/**
+ * web_logic_test.js —— 网页控制台的"无浏览器"逻辑测试（离线，不用车、不用浏览器）
+ *
+ * 为什么需要它：
+ *   index.html 是单文件、内联脚本，改完只能靠"人肉刷新看有没有报错"。
+ *   这个脚本用最小 DOM 桩把页面的 <script> 真跑起来，然后**点按钮、灌遥测、喂回执**，
+ *   断言页面内部状态（回读值、回执配色、拦截行为、键盘混控、对账流程……）。
+ *   它能抓的是**逻辑错**（抛异常、正则不对、状态没更新）；
+ *   抓不到的是**渲染/样式问题** —— 那部分仍然要人眼看浏览器。
+ *
+ * 用法：node tools\web_logic_test.js      （全过退 0，有失败退 1）
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const PAGE = path.join(__dirname, 'web', 'index.html');
+const html = fs.readFileSync(PAGE, 'utf8');
+
+let pass = 0, fail = 0;
+const check = (name, cond, extra = '') => {
+  if (cond) { pass++; console.log(`  [OK] ${name}`); }
+  else { fail++; console.log(`  [!!] ${name}   ${extra}`); }
+};
+
+// ----------------------------------------------------------------- DOM 桩
+const ids = [...html.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
+const els = new Map();
+const ctx2d = new Proxy({}, {
+  get(t, k) { return (k in t) ? t[k] : (() => new Proxy({}, { get: () => () => {} })); },
+  set(t, k, v) { t[k] = v; return true; },
+});
+function mkEl(id) {
+  return {
+    id, textContent: '', innerHTML: '', className: '', value: '', disabled: false,
+    title: '', style: {}, dataset: {}, childNodes: [], scrollTop: 0, scrollHeight: 0,
+    clientWidth: 400, clientHeight: 200, width: 400, height: 200,
+    onclick: null, oninput: null, onchange: null,
+    appendChild(c) { this.childNodes.push(c); return c; },
+    removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) this.childNodes.splice(i, 1); return c; },
+    get firstChild() { return this.childNodes[0] || null; },
+    addEventListener() {}, focus() {}, blur() {}, closest: () => null,
+    getContext: () => ctx2d,
+  };
+}
+for (const id of ids) els.set(id, mkEl(id));
+// 🔴 桩必须把 HTML 里写死的 value/min/max 也带上 —— 否则输入框是空串，
+//    页面拼出来的命令会变成 "P" / "G K"（真浏览器里当然不是这样）。
+for (const tag of html.match(/<input[^>]*>/g) || []) {
+  const id = (tag.match(/id="([^"]+)"/) || [])[1];
+  if (!id || !els.has(id)) continue;
+  const v = (tag.match(/value="([^"]*)"/) || [])[1];
+  if (v !== undefined) els.get(id).value = v;
+}
+
+const posts = [];
+let esInstance = null;
+const handlers = {};                       // 页面注册的 keydown/keyup/blur
+
+const sandbox = {
+  console,
+  document: {
+    getElementById: (id) => { if (!els.has(id)) els.set(id, mkEl(id)); return els.get(id); },
+    querySelector: (sel) => (String(sel).includes('data-ver') ? { dataset: { ver: 'TEST-VER' } } : mkEl('q')),
+    querySelectorAll: () => [],
+    createElement: (tag) => mkEl('new-' + tag),
+    addEventListener() {},
+    activeElement: { tagName: 'BODY' },
+  },
+  devicePixelRatio: 1,
+  performance: { now: () => Date.now() },
+  setTimeout, clearTimeout, setInterval: () => 0, clearInterval,
+  EventSource: class { constructor(u) { this.url = u; esInstance = this; } },
+  fetch: (url, opt) => {
+    if (String(url).includes('/cmd')) posts.push(String(opt && opt.body));
+    return Promise.resolve({
+      json: async () => ({ ok: true, results: [{ ok: true, msg: 'ok' }] }),
+      text: async () => 'TEST-VER',
+    });
+  },
+  addEventListener: (type, fn) => { handlers[type] = fn; },
+  confirm: () => true,
+  navigator: { sendBeacon() {} },
+  localStorage: { getItem: () => null, setItem() {} },
+  alert: () => {},
+};
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+
+// ----------------------------------------------------------------- 加载
+console.log('=== 0. 加载页面脚本');
+const js = html.match(/<script data-ver="[^"]*">([\s\S]*?)<\/script>/)[1];
+try {
+  vm.createContext(sandbox);
+  vm.runInContext(js, sandbox, { filename: 'index.html<script>' });
+  check('脚本加载无异常', true);
+} catch (e) {
+  check('脚本加载无异常', false, `${e.message}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`);
+  process.exit(1);
+}
+const $ = (id) => els.get(id);
+const ev = (obj) => esInstance.onmessage({ data: JSON.stringify(obj) });
+const lastPost = () => posts[posts.length - 1];
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+(async function main() {
+  // --------------------------------------------------------------- 1. 遥测
+  console.log('\n=== 1. 遥测灌进去，DOM 该更新的都更新');
+  ev({ t: 'car', connected: true, addr: '192.168.6.50:56634' });
+  ev({ t: 'telem', ms: 1371000, vbat: 11.87, l: -0.8, r: 0.8, encl: 1456, encr: 728,
+       key: 2, wifi: 'ON', spd: { tgt: [1426, 1426], act: [1400, 1420], duty: [0.5, 0.5] },
+       trk: 0.125, bm: 0x18, lost: false, tof: 675, yaw: 12.3, auto: '前进', distl: 730, distr: 1212 });
+  check('电压', $('h_vbat').textContent === '11.87', $('h_vbat').textContent);
+  check('右轮 rpm = 728/1456*60 = 30', $('t_rrpm').textContent === '30', $('t_rrpm').textContent);
+  check('左轮 m/s = 1456/7130.3 ≈ 0.20', $('t_lspd').textContent === '0.20', $('t_lspd').textContent);
+  check('命令占空比带符号', $('t_duty').textContent === '-0.80 / 0.80', $('t_duty').textContent);
+  check('速度环 tgt→act', $('t_spd').textContent === '1426/1426 → 1400/1420 cps', $('t_spd').textContent);
+  check('巡线偏差 + 位图', $('t_trk').textContent.includes('0.125') && $('t_trk').textContent.includes('0x18'), $('t_trk').textContent);
+  check('避障状态（旧页面丢掉的字段）', $('t_auto').textContent === '前进', $('t_auto').textContent);
+  check('里程 DIST（pc_web 修好后才有）', $('t_odom').textContent === '730/1212 mm', $('t_odom').textContent);
+  ev({ t: 'telem', ms: 1372000, vbat: 11.8, l: 0, r: 0, encl: 0, encr: 0, key: 0, wifi: 'ON', imerr: -1 });
+  check('IMU 掉线能显示出来', $('t_imu').textContent.includes('掉线'), $('t_imu').textContent);
+
+  // --------------------------------------------------------------- 2. 拦截
+  console.log('\n=== 2. 锁定 / 危险命令拦截（发不出去 = posts 不增长）');
+  const typeFree = (cmd) => { $('free').value = cmd; $('btn_free').onclick(); };
+  posts.length = 0;
+  typeFree('L 0.6');
+  check('锁定时运动命令被拦', posts.length === 0, JSON.stringify(posts));
+  check('日志说明了原因', $('log').childNodes.some(c => c.textContent.includes('已锁定')));
+  for (const [cmd, why] of [['F P', '1525'], ['Q B', '9600'], ['G K', 'kp/kd'], ['G S', '0.05'], ['A W', '防撞'], ['A P', '50']]) {
+    posts.length = 0;
+    typeFree(cmd);
+    check(`无参 ${cmd} 被拦下`, posts.length === 0, JSON.stringify(posts));
+    check(`  └ 日志说明了后果（${why}）`, $('log').childNodes.some(c => c.textContent.includes(why)),
+          $('log').childNodes.slice(-1)[0]?.textContent);
+  }
+  posts.length = 0;
+  typeFree('O P');
+  check('只读的 O P 放行', lastPost() === 'O P', JSON.stringify(posts));
+  typeFree('F P 20');
+  check('带参数的 F P 20 放行', lastPost() === 'F P 20', JSON.stringify(posts));
+
+  // --------------------------------------------------------------- 3. 解锁
+  console.log('\n=== 3. 解锁后能真正下发');
+  $('btn_arm').onclick();
+  posts.length = 0;
+  typeFree('L 0.6');
+  check('解锁后 L 0.6 发出去了', lastPost() === 'L 0.6', JSON.stringify(posts));
+  ev({ t: 'line', line: 'OK  L=+0.60  R=+0.00' });        // 清掉 L 的 pending（页面按 FIFO 配对）
+  posts.length = 0;
+  $('apply_spd').onclick();
+  check('速度环应用 = P <kp> <ki> <kd>（顺序）', lastPost().startsWith('P 0.00012 0.002 0'), lastPost());
+  ev({ t: 'line', line: 'OK  PID  kp=0.000120  ki=0.002000  kd=0.000000' });   // 清掉 P 的 pending
+
+  // --------------------------------------------------------------- 4. 回执 + 回读
+  console.log('\n=== 4. 回执配对 + 回读解析（喂实测原文）');
+  posts.length = 0;
+  $('read_spd').onclick();
+  check('回读速度环发的是 Q', lastPost() === 'Q', JSON.stringify(posts));
+  ev({ t: 'line', line: 'OK  速度环 OFF | kp=0.000120 ki=0.002000 kd=0.000000 | 堵转标志=0' });
+  check('回执贴在卡片上并标绿', $('ack_spd').className.includes('ok'),
+        `class="${$('ack_spd').className}" text="${$('ack_spd').textContent}" posts=${posts.join('|')}` +
+        `\n      日志尾部：\n` + $('log').childNodes.slice(-4).map(c => '        ' + c.className + ' | ' + c.textContent).join('\n'));
+  check('回读值解析成 kp/ki/kd', $('rb_spd').textContent.includes('kp=0.000120'), $('rb_spd').textContent);
+  check('回读值回填输入框', String($('skp').value) === '0.00012', String($('skp').value));
+  ev({ t: 'line', line: '    转弯: 空闲 | 蓝牙 9600 bps' });
+  check('Q 第三行解出转弯状态', $('rb_turn').textContent.includes('空闲'), $('rb_turn').textContent);
+  posts.length = 0;
+  $('apply_spd').onclick();
+  ev({ t: 'line', line: 'ERR 用法: P <kp> <ki> [kd]   例: P 0.0002 0.002' });
+  check('ERR 回执标红', $('ack_spd').className.includes('bad'),
+        `class="${$('ack_spd').className}" text="${$('ack_spd').textContent}" posts=${posts.join('|')}`);
+
+  // --------------------------------------------------------------- 5. 键盘
+  console.log('\n=== 5. 键盘混控（W/A/S/D + 松手只补一个 X）');
+  posts.length = 0;
+  handlers.keydown({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  check('按住 W：L 0.60 + R 0.60', posts.join(' | ') === 'L 0.60 | R 0.60', posts.join(' | '));
+  posts.length = 0;
+  handlers.keydown({ key: 'a', preventDefault() {} });
+  await sleep(30);
+  check('W+A：内轮降速不归零（0.84 / 0.36）', posts.join(' | ') === 'L 0.84 | R 0.36', posts.join(' | '));
+  handlers.keyup({ key: 'a', preventDefault() {} });
+  handlers.keyup({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  check('全松开：最后一条是 X', lastPost() === 'X', posts.join(' | '));
+  posts.length = 0;
+  $('btn_estop').onclick();
+  await sleep(20);
+  check('急停发 X 且清空滑块', lastPost() === 'X' && $('sl').value === 0, `${posts.join('|')} sl=${$('sl').value}`);
+
+  // --------------------------------------------------------------- 6. 对账
+  console.log('\n=== 6. 一键对账（命令序列 + 回读表）');
+  await sleep(450);                      // 等前面 apply_spd 排的那条延时 Q 落地，别混进序列
+  posts.length = 0;
+  $('btn_audit').onclick();
+  await sleep(1200);                     // 对账进行中，把回执喂进去
+  ev({ t: 'line', line: 'OK  巡线 kp=0.130 kd=0.030' });
+  ev({ t: 'line', line: 'OK  巡线基础速度 = 0.20 m/s' });
+  ev({ t: 'line', line: 'OK  防撞阈值 = 250 mm' });
+  ev({ t: 'line', line: 'OK  里程 L=730 mm  R=1212 mm  平均=971 mm' });
+  await sleep(2400);
+  const want = ['Q', 'G K 0.13 0.03', 'G S 0.20', 'A P 250', 'O P', 'G'];
+  check('六条命令按顺序发出', JSON.stringify(posts) === JSON.stringify(want), JSON.stringify(posts));
+  check('对账表渲染出来了', String($('audit_box').innerHTML).includes('<table'), String($('audit_box').innerHTML).slice(0, 60));
+  check('表里出现一致项 ✅', String($('audit_box').innerHTML).includes('✅'));
+  check('回读原文区有内容', $('audit_raw').textContent.includes('kp=0.130'), $('audit_raw').textContent.slice(0, 60));
+
+  console.log(`\n=== 结果：${pass} 通过 / ${fail} 失败`);
+  console.log('提醒：这只证明逻辑对；**样式/布局仍然要在浏览器里看一眼**。');
+  process.exit(fail ? 1 : 0);
+})();
