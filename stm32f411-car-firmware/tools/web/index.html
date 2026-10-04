@@ -149,35 +149,7 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
     </section>
 
-    <section class="card">
-      <h2>黑匣子 / 扫参 <span class="cmd">100 Hz 记录 · 事后分析</span></h2>
-      <div class="btn2">
-        <span class="sep">黑匣子（100 Hz 记录控制环波形）</span>
-        <button id="bb_on" title="发 O 1">开始记录</button>
-        <button id="bb_off" title="发 O 0">停止记录</button>
-        <button id="bb_stat" title="发 O S">看缓冲状态</button>
-        <button id="bb_dump" class="p" title="发 O D，本页自动收集 26 s 并出分析表">倒出数据并分析</button>
 
-        <span class="sep">上车扫参（固件自己跑 5 组参数）</span>
-        <button id="sweep" class="full" title="发 G W">开始扫参（5 组 × 4 秒，车会自己跑）</button>
-      </div>
-      <div class="ack" id="tuneinfo">—</div>
-      <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
-    </section>
-
-    <section class="card">
-      <h2>闭环 / 里程 <span class="cmd">按速度跑 · 停 · 里程清零/回读</span></h2>
-      <div class="row tight">
-        <label class="small dim">目标速度</label><input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
-        <button id="btn_go" class="p" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑（闭环）</button>
-        <button id="btn_z" aria-label="Z 关速度环" title="发 Z">■ 停（关速度环）</button>
-      </div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="odom_clr" aria-label="O M 里程清零" title="发 O M">里程清零</button>
-        <button id="odom_read" aria-label="O P 读里程" title="发 O P">回读里程</button>
-      </div>
-      <div class="ack" id="ack_close">—</div>
-    </section>
   </div>
 
   <!-- 第 2 列 -->
@@ -217,7 +189,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05g">
+<script data-ver="2026-10-05h">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

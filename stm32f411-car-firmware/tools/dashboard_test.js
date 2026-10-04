@@ -32,14 +32,15 @@ console.log('=== 1. 两页各自装了哪些卡片');
 const dCards = cards(dash), tCards = cards(tune);
 console.log('  仪表盘：' + dCards.join(' | '));
 console.log('  调参台：' + tCards.join(' | '));
-/* 2026-10-05 最终布局：左列=对账/外设/黑匣子/闭环，中列=俯视图，右列=命令台 */
-check('仪表盘有 6 张卡：一键对账 / 外设 / 黑匣子 / 闭环 / 俯视图 / 命令台',
-      dCards.length === 6 &&
-      ['一键对账', '外设', '黑匣子', '闭环', '俯视图', '命令台']
+/* 2026-10-05 最终布局：左列=对账/外设，中列=俯视图，右列=命令台
+   （闭环/里程 与 黑匣子/扫参 已挪到调参台）*/
+check('仪表盘有 4 张卡：一键对账 / 外设 / 俯视图 / 命令台',
+      dCards.length === 4 &&
+      ['一键对账', '外设', '俯视图', '命令台']
         .every(k => dCards.some(c => c.includes(k))), dCards.join(' | '));
-check('调参台有 3 张卡：调参 / 转速曲线 / 命令台（已拆成独立卡片）',
-      tCards.length === 3 && tCards[0].includes('调参') &&
-      tCards.some(c => c.includes('转速曲线')) && tCards.some(c => c.includes('命令台')),
+check('调参台有 5 张卡：调参 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 命令台',
+      tCards.length === 5 && tCards[0].includes('调参') &&
+      ['闭环', '黑匣子', '转速曲线', '命令台'].every(k => tCards.some(c => c.includes(k))),
       tCards.join(' | '));
 check('调参台只剩调参那一组标签（4 个）',
       ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="wall"']
@@ -49,9 +50,7 @@ console.log('\n=== 2. 仪表盘该有的控件');
 for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
                   't_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key',
                   't_spd', 't_trk', 't_auto', 't_imu', 't_odom',
-                  'mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read', 'ack_close',
                   'btn_audit', 'audit_box', 'audit_raw', 'audit_st',
-                  'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep',
                   'led', 'led_hex', 'btn_led', 'free', 'btn_free', 'btn_clear', 'log']) {
   check(`  ${id}`, has(dash, id));
 }
@@ -61,6 +60,7 @@ for (const [what, pat] of [
         ['调参卡片', '<h2>调参'], ['命令台/曲线双标签', 'data-t2="log"'],
         ['速度环参数输入框', 'id="skp"'], ['巡迹参数输入框', 'id="tkp"'],
         ['转向角输入框', 'id="ydeg"'], ['防撞阈值输入框', 'id="wmm"'],
+        ['闭环/里程卡', '<h2>闭环 / 里程'], ['黑匣子卡', '<h2>黑匣子'],
         ['转速曲线 canvas', 'id="chart"'],
         ['调参标签页（属性）', 'data-ltab='], ['标签面板（属性）', 'data-lpanel=']]) {
   check(`  没有 ${what}`, !dash.includes(pat));
@@ -72,7 +72,8 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
                   'ydeg', 'y_go', 'y_read', 'y_cal', 'y_zero',
                   'wmm', 'w_set', 'w_read', 'w_clr', 'acr', 'a_on', 'a_off',
                   'chart', 'chart_clr', 'free', 'btn_free', 'log',
-                  ]) {
+                  'mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read', 'ack_close',
+                  'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep']) {
   check(`  ${id}`, tune.includes(id));
 }
 
