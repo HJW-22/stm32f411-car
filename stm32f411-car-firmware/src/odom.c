@@ -6,12 +6,10 @@
 #include "encoder.h"
 #include "speed.h"      /* SPD_COUNTS_PER_MPS —— 全项目唯一的 counts↔米 换算 */
 
-/* ---------------------------------------------------------------- 换算系数
- * 🔴 只用 speed.h 那一个常量，别在这里再写一遍数字。
- *    两处写同一个物理量，迟早会改成不一致（这轮已经在别的地方踩过）。*/
+/* 换算系数 —— 只复用 speed.h 那一个常量，不在这里重写数字 */
 #define ODOM_K_MM_PER_COUNT   (1000.0f / SPD_COUNTS_PER_MPS)   /* ≈ 0.14025 mm/count */
 
-/* 累计（counts）。int32 在 0.14 mm/count 下能到 ±300 km，够用。*/
+/* 累计 counts（int32 在 0.14 mm/count 下能到约 ±300 km）*/
 static int32_t s_cnt_l;
 static int32_t s_cnt_r;
 
@@ -23,8 +21,7 @@ void odom_reset(void)
 
 void odom_tick(void)
 {
-  /* 吃自己那一份增量。encoder.c 的 enc_poll() 已经把所有消费者的累加器都加了，
-   * 这里只是"取走"，不会影响速度环/遥测的读数。*/
+  /* 取走自己那一份增量；enc_poll() 已经给所有消费者都累加过了 */
   s_cnt_l += enc_take(ENC_C_ODOM, 0);
   s_cnt_r += enc_take(ENC_C_ODOM, 1);
 }
