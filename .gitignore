@@ -52,3 +52,8 @@ desktop.ini
 # Python 缓存（tools/ 下有 .py，跑一次就会生成 __pycache__）
 __pycache__/
 *.pyc
+
+# 🔴 主机测试的产物（tools/hosttest/run.py 每次跑都会重建"镜像"和可执行文件）
+#    镜像里是 src/ 的副本 + 两个桩头文件 —— 不进版本库，避免和 src/ 漂移。
+stm32f411-car-firmware/tools/hosttest/_mirror/
+stm32f411-car-firmware/tools/hosttest/*.exe
