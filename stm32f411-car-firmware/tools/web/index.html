@@ -3,1135 +3,833 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STM32F411 小车控制台</title>
+<title>小车控制台</title>
 <style>
-  :root{
-    --bg:#0f1216; --panel:#171c22; --panel2:#1e252d; --line:#2a333d;
-    --fg:#e6edf3; --dim:#8b98a5; --acc:#3fb950; --warn:#d29922; --err:#f85149; --blue:#388bfd;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);
-       font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
-  header{display:flex;align-items:center;gap:16px;padding:12px 18px;
-         background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-  header h1{font-size:16px;margin:0;font-weight:600}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--err);display:inline-block;
-       margin-right:6px;vertical-align:middle}
-  .dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
-  .pill{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
-        padding:3px 12px;font-size:13px;color:var(--dim)}
-  .pill b{color:var(--fg);font-weight:600}
-  main{display:grid;grid-template-columns:1fr 380px;gap:14px;padding:14px;align-items:start}
-  @media(max-width:900px){main{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
-  .card h2{font-size:13px;margin:0 0 10px;color:var(--dim);font-weight:600;letter-spacing:.5px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
-  .kv{background:var(--panel2);border-radius:8px;padding:9px 11px}
-  .kv .k{font-size:11px;color:var(--dim)}
-  .kv .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
-  .kv .u{font-size:11px;color:var(--dim);margin-left:3px}
-  canvas{width:100%;height:130px;display:block;background:var(--panel2);border-radius:8px}
-  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;
-         padding:8px 13px;font-size:13px;cursor:pointer;font-family:inherit}
-  button:hover{border-color:var(--dim)}
-  button:disabled{opacity:.4;cursor:not-allowed}
-  button.estop{background:#3d1518;border-color:#7d2b2f;color:#ff9d95;font-weight:700;font-size:15px;padding:14px}
-  button.estop:hover{background:#5a1c20;border-color:var(--err)}
-  button.go{background:#12301c;border-color:#1f6f3a;color:#7ee2a8}
-  input[type=text],input[type=number]{background:var(--panel2);border:1px solid var(--line);
-       color:var(--fg);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px}
-  input[type=range]{width:100%;accent-color:var(--blue)}
-  .row{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
-  .row label{color:var(--dim);font-size:12px;min-width:56px}
-  .val{font-variant-numeric:tabular-nums;font-weight:600;min-width:56px;text-align:right}
-  .locked{border:1px dashed var(--warn);border-radius:8px;padding:7px 10px;color:var(--warn);
-          font-size:12px;text-align:center;margin-bottom:10px}
-  .unlocked{border:1px solid var(--acc);border-radius:8px;padding:7px 10px;color:var(--acc);
-            font-size:12px;text-align:center;margin-bottom:10px}
-  #log{height:200px;overflow:auto;background:#0b0e11;border:1px solid var(--line);border-radius:8px;
-       padding:8px 10px;font:12px/1.5 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap}
-  #log .tx{color:var(--blue)} #log .rx{color:var(--fg)} #log .sys{color:var(--dim)}
-  .hint{color:var(--dim);font-size:12px}
-  kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;
-      padding:1px 6px;font:12px Consolas,monospace}
+:root{
+  --bg:#0e1116; --panel:#161b22; --panel2:#1c232c; --line:#2a333d;
+  --fg:#e6edf3; --dim:#8b949e; --acc:#3fb950; --warn:#d29922; --err:#f85149; --blue:#58a6ff;
+  --mono:"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+h1{font-size:16px;margin:0;font-weight:600}
+h2{font-size:13px;margin:0 0 8px;font-weight:600;color:var(--fg);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 .cmd{font:11px/1 var(--mono);color:var(--dim);font-weight:400}
+a{color:var(--blue)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.tight{gap:6px}
+.spread{justify-content:space-between}
+.dim{color:var(--dim)}
+.small{font-size:12px}
+.mono{font-family:var(--mono)}
+button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:7px;
+  padding:7px 11px;font-size:13px;cursor:pointer;font-family:inherit}
+button:hover{border-color:#3d4a57;background:#222b35}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.p{background:#1f6feb22;border-color:#1f6feb66;color:#9dc6ff}
+button.d{background:#f8514922;border-color:#f8514966;color:#ffb3ae}
+button.g{background:#3fb95022;border-color:#3fb95066;color:#98e6a8}
+button.big{font-size:15px;padding:10px 18px;font-weight:600}
+input[type=number],input[type=text],select{background:#0d1117;color:var(--fg);border:1px solid var(--line);
+  border-radius:7px;padding:6px 8px;font:13px var(--mono);width:96px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input:focus,button:focus{outline:1px solid var(--blue)}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font:12px var(--mono);color:var(--dim)}
+.dot{width:10px;height:10px;border-radius:50%;background:#6e7681;display:inline-block}
+.dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.dot.car{background:var(--blue);box-shadow:0 0 8px var(--blue)}
+header{position:sticky;top:0;z-index:9;background:#0e1116ee;backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) minmax(340px,1fr);
+  gap:12px;padding:12px;align-items:start}
+@media(max-width:1400px){main{grid-template-columns:1fr 1fr}}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.col{min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.kv{background:var(--panel2);border-radius:8px;padding:7px 9px}
+.kv .k{font-size:11px;color:var(--dim);white-space:nowrap}
+.kv .v{font:16px/1.3 var(--mono)}
+.kv .u{font-size:11px;color:var(--dim);margin-left:2px}
+.ack{font:12px var(--mono);margin-top:8px;padding:6px 8px;border-radius:7px;background:#0d1117;
+  border:1px solid var(--line);color:var(--dim);white-space:pre-wrap;word-break:break-all;min-height:30px}
+.ack.ok{color:#98e6a8;border-color:#3fb95055}
+.ack.bad{color:#ffb3ae;border-color:#f8514966}
+.rb{font:12px var(--mono);color:var(--blue);margin-bottom:8px}
+.rb.unknown{color:var(--dim)}
+canvas{width:100%;display:block;background:#0d1117;border:1px solid var(--line);border-radius:8px}
+#log{height:240px;overflow:auto;background:#0d1117;border:1px solid var(--line);border-radius:8px;
+  padding:8px;font:12px/1.45 var(--mono)}
+#log div{white-space:pre-wrap;word-break:break-all}
+.tx{color:#9dc6ff}.rx{color:var(--fg)}.ok{color:#98e6a8}.err{color:#ffb3ae}.sys{color:var(--dim)}.warn{color:#ffd479}
+pre.out{margin:0;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:8px;
+  font:11.5px/1.4 var(--mono);max-height:320px;overflow:auto;color:var(--fg)}
+.bar{height:8px;border-radius:4px;background:#0d1117;border:1px solid var(--line);overflow:hidden;flex:1}
+.bar>i{display:block;height:100%;background:var(--acc)}
+table.t{width:100%;border-collapse:collapse;font:12px var(--mono)}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+table.t th{color:var(--dim);font-weight:400}
+.hint{font-size:12px;color:var(--dim);margin-top:6px}
+.hero{display:flex;gap:10px;align-items:center;margin-left:auto}
 </style>
 </head>
 <body>
+
 <header>
-  <h1>🚗 STM32F411 小车控制台</h1>
-  <span class="pill"><span id="cardot" class="dot"></span><span id="carstate">小车未连接</span></span>
-  <span class="pill">VBAT <b id="h_vbat">--</b> V</span>
-  <span class="pill">IP <b id="h_ip">--</b></span>
-  <span class="pill" id="h_age">--</span>
-  <!-- 🔴 版本号 + 更新提示：改了网页但没刷新是踩过的坑
-       （改完 JS 后浏览器仍跑旧代码，"改了没用"排查很久）。
-       这里轮询 /ver，发现服务端页面变了就亮红提示刷新。 -->
-  <span class="pill" id="h_ver" title="页面版本（服务端有新版本时会提示刷新）">v--</span>
+  <h1>小车控制台</h1>
+  <span class="pill"><span class="dot" id="dot_web"></span> 桥接</span>
+  <span class="pill"><span class="dot" id="dot_car"></span> <span id="car_txt">小车未连接</span></span>
+  <span class="pill">VBAT <b id="h_vbat" class="mono">—</b> V</span>
+  <span class="pill">遥测 <b id="h_age" class="mono">—</b></span>
+  <span class="pill" id="h_ver">页面 —</span>
+  <div class="hero">
+    <button id="btn_arm" class="g">🔒 已锁定 · 点此解锁</button>
+    <button id="btn_estop" class="d big">⛔ 急停 X</button>
+  </div>
 </header>
 
 <main>
-  <!-- ==================== 左列：遥测 ==================== -->
-  <section>
-    <div class="card">
-      <h2>遥测（每秒一行）</h2>
+  <!-- ============================ 左列：三个环 + 防撞 ============================ -->
+  <div class="col">
+    <section class="card">
+      <h2>速度环 <span class="cmd">P &lt;kp&gt; &lt;ki&gt; [kd] · 回读用 Q</span></h2>
+      <div class="rb unknown" id="rb_spd">固件当前值：未回读（点"回读"或"一键对账"）</div>
+      <div class="row tight">
+        <label class="small dim">kp</label><input type="number" id="skp" value="0.00012" step="0.00001" min="0">
+        <label class="small dim">ki</label><input type="number" id="ski" value="0.002" step="0.0001" min="0">
+        <label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0">
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="apply_spd" class="p">✓ 应用</button>
+        <button id="read_spd">↻ 回读 Q</button>
+        <span class="dim small">🔴 顺序是 kp <b>ki</b> kd —— 别和巡迹的 "kp kd" 搞混</span>
+      </div>
+      <div class="ack" id="ack_spd">—</div>
+    </section>
+
+    <section class="card">
+      <h2>巡迹环 <span class="cmd">G K &lt;kp&gt; &lt;kd&gt; · G S &lt;m/s&gt;</span></h2>
+      <div class="rb unknown" id="rb_trk">固件当前值：未回读（固件没有纯查询，回读＝把现值写回一次再看回显）</div>
+      <div class="row tight">
+        <label class="small dim">kp</label><input type="number" id="tkp" value="0.13" step="0.01" min="0" max="0.6">
+        <label class="small dim">kd</label><input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.6">
+        <label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2">
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="apply_trk" class="p">✓ 应用</button>
+        <button id="read_trk">↻ 回读（原值回写）</button>
+        <button id="track_on" class="g">▶ 开始巡线 G 1</button>
+        <button id="track_off">■ 停 G 0</button>
+      </div>
+      <div class="hint">⚠️ 无参 <span class="mono">G K</span> 会把 kp/kd <b>清零</b>、<span class="mono">G S</span> 会把速度改成 0.05 —— 页面已屏蔽这两个写法。<br>
+        🔴 <b>回读＝把页面上这三个值原样写回车上一次</b>，再看固件回显。所以<b>页面上的值必须已经是车上真实的值</b>；
+        若不确定，先用 <span class="mono">G 1</span> 跑起来看遥测里的 <span class="mono">SPD tgt</span>（≈ 基础速度 × 7130）反推基础速度。</div>
+      <div class="ack" id="ack_trk">—</div>
+    </section>
+
+    <section class="card">
+      <h2>转向环（定角转弯）<span class="cmd">Y &lt;度&gt;</span></h2>
+      <div class="rb unknown" id="rb_turn">固件当前值：❌ 读不到 —— 转向环参数（CPS/容差/超时/预测系数）全是<b>编译期宏</b>，只能在代码里改</div>
+      <div class="row tight">
+        <label class="small dim">目标角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360">
+        <button id="y_go" class="p">↻ 转弯（正=左转）</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="y_read">读航向 Y</button>
+        <button id="y_cal">零偏标定 J C</button>
+        <button id="y_zero">航向清零 J R</button>
+      </div>
+      <div class="hint">🔴 转弯必须<b>落地 + 原地净空</b>（架空时轮子空转、车体不转，测出来全是假的）。<br>⚠️ 每次 <span class="mono">Y</span> 都会<b>清空黑匣子</b>；标定要车静止。</div>
+      <div class="ack" id="ack_turn">—</div>
+    </section>
+
+    <section class="card">
+      <h2>防撞 / 避障 <span class="cmd">A ...</span></h2>
+      <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
+      <div class="row tight">
+        <label class="small dim">防撞阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000">
+        <button id="w_set" class="p">✓ 应用 A P</button>
+        <button id="w_read">↻ 回读（原值回写）</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="w_on" class="g">防撞 ON</button>
+        <button id="w_off">防撞 OFF</button>
+        <button id="w_clr" class="p">清防撞标志 A C</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <label class="small dim">避障巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2">
+        <button id="a_set">A S 应用</button>
+        <button id="a_on">避障 A 1</button>
+        <button id="a_off">避障 A 0</button>
+      </div>
+      <div class="hint">⚠️ 无参 <span class="mono">A W</span> = <b>关掉防撞</b>、<span class="mono">A P/A T</span> = 阈值变 50 mm —— 页面已屏蔽。</div>
+      <div class="ack" id="ack_wall">—</div>
+    </section>
+  </div>
+
+  <!-- ============================ 中列：遥测 / 姿态 / 曲线 ============================ -->
+  <div class="col">
+    <section class="card">
+      <h2>遥测 <span class="cmd">1 Hz · T 开关</span></h2>
       <div class="grid">
-        <div class="kv"><div class="k">电池</div><div class="v"><span id="t_vbat">--</span><span class="u">V</span></div></div>
-        <div class="kv"><div class="k">左轮转速</div><div class="v"><span id="t_lrpm">--</span><span class="u">rpm</span></div></div>
-        <div class="kv"><div class="k">左轮车速</div><div class="v"><span id="t_lspd">--</span><span class="u">m/s</span></div></div>
-        <div class="kv"><div class="k">右轮转速</div><div class="v"><span id="t_rrpm">--</span><span class="u">rpm</span></div></div>
-        <div class="kv"><div class="k">右轮车速</div><div class="v"><span id="t_rspd">--</span><span class="u">m/s</span></div></div>
-        <div class="kv"><div class="k">按键</div><div class="v" id="t_key">--</div></div>
-        <div class="kv"><div class="k">占空比 L / R</div><div class="v"><span id="t_duty">--</span></div></div>
-        <div class="kv"><div class="k">WiFi</div><div class="v" id="t_wifi">--</div></div>
+        <div class="kv"><div class="k">左轮</div><div class="v"><span id="t_lrpm">—</span><span class="u">rpm</span></div></div>
+        <div class="kv"><div class="k">右轮</div><div class="v"><span id="t_rrpm">—</span><span class="u">rpm</span></div></div>
+        <div class="kv"><div class="k">速度（估）</div><div class="v"><span id="t_lspd">—</span><span class="u">m/s</span></div></div>
+        <div class="kv"><div class="k">编码器增量</div><div class="v"><span id="t_enc">—</span></div></div>
+        <div class="kv"><div class="k">命令占空比</div><div class="v"><span id="t_duty">—</span></div></div>
+        <div class="kv"><div class="k">测距 TOF</div><div class="v"><span id="t_tof">—</span><span class="u">mm</span></div></div>
+        <div class="kv"><div class="k">航向</div><div class="v"><span id="t_yaw">—</span><span class="u">°</span></div></div>
+        <div class="kv"><div class="k">按键 / WiFi</div><div class="v"><span id="t_key">—</span></div></div>
       </div>
-    </div>
+      <div class="row tight" style="margin-top:10px">
+        <span class="pill">速度环 <b id="t_spd">—</b></span>
+        <span class="pill">巡线 <b id="t_trk">—</b></span>
+        <span class="pill">避障 <b id="t_auto">—</b></span>
+        <span class="pill">IMU <b id="t_imu">—</b></span>
+        <span class="pill">里程 <b id="t_odom">—</b></span>
+      </div>
+      <div class="hint">🔴 遥测里的 <span class="mono">L= / R=</span> 是<b>命令值</b>，闭环（V/U/G/A/F/Y）跑起来后它<b>不反映实际输出</b>；实际输出看"速度环"那一格或 `M 1`。</div>
+    </section>
 
-    <div class="card">
-      <h2>小车姿态 · 俯视实时</h2>
-      <canvas id="pose" style="height:200px"></canvas>
-      <div class="hint" style="margin-top:6px">
-        <span style="color:#f85149">●</span> 8 路灰度（红 = 压到黑线）&nbsp;
-        <span style="color:#7ee2a8">▮</span> 激光测距扇形 &nbsp;
-        <span style="color:#388bfd">▲</span> 航向
-        <!-- 🔴 2026-10-02：航向加数字显示。
-             原来只把 yaw 喂给画布指针、页面上没有任何数字，
-             结果"指针没动"的时候根本分不清是 ①没标定(航向恒0) ②解析没拿到
-             还是 ③画布没画 —— 白白查了半天。数字一放出来，一眼可辨。-->
-        <b style="color:#388bfd"><span id="yawv">--</span></b>
-        <span id="yawst" style="color:#8b949e"></span>
-      </div>
-    </div>
+    <section class="card">
+      <h2>姿态 / 灰度 / 测距 <span class="cmd">俯视图</span></h2>
+      <canvas id="pose" height="230"></canvas>
+    </section>
 
-    <div class="card">
-      <h2>转速曲线（左轮 / 右轮，最近 60 秒）</h2>
-      <canvas id="chart"></canvas>
-      <div class="hint" style="margin-top:6px">
-        <span style="color:#388bfd">■</span> 左轮 &nbsp; <span style="color:#f0883e">■</span> 右轮 &nbsp;
-        纵轴 0~400 rpm
+    <section class="card">
+      <h2>转速曲线 <span class="cmd">最近 120 s</span></h2>
+      <canvas id="chart" height="150"></canvas>
+      <div class="row tight" style="margin-top:6px">
+        <span class="small dim">纵轴自适应</span>
+        <button id="chart_clr" class="small">清空曲线</button>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h2>外设</h2>
-      <div class="row">
-        <label>RGB 灯</label>
-        <input type="color" id="led" value="#0040ff" style="width:56px;height:34px;padding:2px">
-        <button id="btn_led">设置颜色</button>
-        <button data-cmd="C 0 0 0">关灯</button>
+    <section class="card">
+      <h2>闭环 / 里程 <span class="cmd">V · Z · O M / O P</span></h2>
+      <div class="row tight">
+        <label class="small dim">目标速度</label><input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
+        <button id="btn_go" class="p">V 闭环跑</button>
+        <button id="btn_z">Z 关速度环</button>
       </div>
-      <div class="row">
-        <label>屏幕</label>
-        <button data-cmd="S">TFT 测试图样</button>
+      <div class="row tight" style="margin-top:8px">
+        <button id="odom_clr">O M 里程清零</button>
+        <button id="odom_read">O P 读里程</button>
       </div>
-      <div class="row">
-        <label>蜂鸣器</label>
-        <button data-cmd="B 150">哔 150ms</button>
-        <button data-cmd="B 1000">长响 1s</button>
-      </div>
-      <div class="row">
-        <label>其它</label>
-        <button data-cmd="K">读按键</button>
-        <button data-cmd="T">遥测开关</button>
-        <button data-cmd="F 20">PWM 20kHz</button>
-        <button data-cmd="F 30">PWM 30kHz</button>
-        <button data-cmd="?">帮助</button>
-      </div>
-    </div>
+      <div class="ack" id="ack_close">—</div>
+    </section>
+  </div>
 
-    <div class="card">
-      <h2>输出 / 命令历史</h2>
-      <div id="log"></div>
-      <div class="row" style="margin-top:10px">
-        <input type="text" id="free" placeholder="直接输入命令，例：L 0.3" style="flex:1">
+  <!-- ============================ 右列：驾驶 / 对账 / 数据 / 日志 ============================ -->
+  <div class="col">
+    <section class="card" id="drivecard">
+      <h2>驾驶 <span class="cmd">滑块 / 键盘 WASD</span></h2>
+      <div class="row tight"><span class="small dim" style="width:44px">左轮</span>
+        <input type="range" id="sl" min="-100" max="100" value="0" step="5" disabled style="flex:1">
+        <span class="mono" id="v_l" style="width:52px;text-align:right">0.00</span></div>
+      <div class="row tight" style="margin-top:6px"><span class="small dim" style="width:44px">右轮</span>
+        <input type="range" id="sr" min="-100" max="100" value="0" step="5" disabled style="flex:1">
+        <span class="mono" id="v_r" style="width:52px;text-align:right">0.00</span></div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="btn_zero">归零 L/R</button>
+        <label class="small dim">键盘速度</label>
+        <input type="range" id="kspd" min="10" max="100" value="60" step="5" style="flex:1">
+        <span class="mono" id="kspdv">60</span>
+      </div>
+      <div class="hint">按住 W/S 前后、A/D 转向（可组合）；Shift 加速 ×1.6；空格 = 急停。低于 <b>42%</b> 车不会动（死区 0.42）。</div>
+      <div class="ack" id="driveinfo">已停车</div>
+    </section>
+
+    <section class="card">
+      <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
+      <div class="hint">按顺序发 <span class="mono">Q → G K → G S → A P → O P → G</span>，
+        把固件<b>回显的真实值</b>与页面上填的值逐项对比。
+        ⚠️ 其中 <span class="mono">G K / G S / A P</span> 是"把页面现有的值原样写回一次"——
+        不改变参数，只为拿到固件回显（固件没有纯查询）。</div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="btn_audit" class="p">开始对账</button>
+        <span class="small dim" id="audit_st">—</span>
+      </div>
+      <div id="audit_box" style="margin-top:8px"></div>
+      <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
+    </section>
+
+    <section class="card">
+      <h2>黑匣子 / 扫参 <span class="cmd">O 1 · O D · G W</span></h2>
+      <div class="row tight">
+        <button id="bb_on">O 1 开始记</button>
+        <button id="bb_off">O 0 停</button>
+        <button id="bb_stat">O S 状态</button>
+        <button id="bb_dump" class="p">O D 倾倒并分析</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="sweep">G W 上车扫参（5 组 × 4 s）</button>
+        <span class="small dim">⚠️ 会覆盖手改的 kp/kd/基础速度，且没有 OK 回执</span>
+      </div>
+      <div class="ack" id="tuneinfo">—</div>
+      <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
+    </section>
+
+    <section class="card">
+      <h2>外设 / 系统 <span class="cmd">T · E · D · K · S · B · C · F P</span></h2>
+      <div class="row tight">
+        <input type="color" id="led" value="#00ff00" style="width:44px;height:32px;padding:1px">
+        <button id="btn_led">C 设灯</button>
+        <button data-cmd="S">TFT 测试 S</button>
+        <button data-cmd="B 150">蜂鸣 B 150</button>
+        <button data-cmd="K">读键 K</button>
+        <button data-cmd="E">体检 E</button>
+        <button data-cmd="D">测距 D</button>
+        <button data-cmd="D R">重init I2C D R</button>
+        <button data-cmd="I">IMU 姿态 I</button>
+        <button data-cmd="T">遥测开关 T</button>
+        <button data-cmd="E R">E R 清零统计</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <span class="small dim">PWM</span>
+        <button data-cmd="F P 20">20 kHz</button>
+        <button data-cmd="F P 30">30 kHz</button>
+        <button data-cmd="?">帮助 ?</button>
+        <button data-cmd="W 2">W 2 退透传</button>
+        <span class="small dim">⚠️ 别发无参 <span class="mono">F P</span>：会把 PWM 打到 1525 Hz</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>命令台 / 日志 <span class="cmd">直接发一行</span></h2>
+      <div class="row tight">
+        <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
         <button id="btn_free">发送</button>
         <button id="btn_clear">清屏</button>
       </div>
-      <div class="hint">命令一览：<code>L/R ±1.0</code> 占空比 · <code>X</code> 急停 · <code>F n</code> PWM kHz ·
-        <code>K</code> 读键 · <code>C r g b</code> 灯 · <code>S</code> 屏幕 · <code>B ms</code> 蜂鸣 · <code>T</code> 遥测</div>
-    </div>
-  </section>
-
-  <!-- ==================== 右列：驱动 ==================== -->
-  <section>
-    <div class="card">
-      <h2>驱动（默认锁定）</h2>
-      <div id="lockbar" class="locked">🔒 已锁定 —— 点下面的按钮解锁后才能驱动</div>
-      <div class="row">
-        <button id="btn_arm" class="go" style="flex:1">🔓 解锁驱动</button>
-        <button id="btn_stop" class="estop" style="flex:1">⛔ 急停 X</button>
-      </div>
-
-      <div class="row">
-        <label>左轮</label>
-        <input type="range" id="sl" min="-100" max="100" value="0" step="5" disabled>
-        <span class="val" id="v_l">0.00</span>
-      </div>
-      <div class="row">
-        <label>右轮</label>
-        <input type="range" id="sr" min="-100" max="100" value="0" step="5" disabled>
-        <span class="val" id="v_r">0.00</span>
-      </div>
-      <div class="row">
-        <button id="btn_zero">两轮归零</button>
-      </div>
-
-      <h2 style="margin-top:14px">速度环（闭环，S3）</h2>
-      <div class="row">
-        <label>目标速度</label>
-        <input type="number" id="mps" value="0.30" step="0.05" min="-1.5" max="1.5" style="width:88px">
-        <span class="hint">m/s</span>
-        <button id="btn_go" class="go">▶ 闭环走</button>
-        <button id="btn_stop2">■ 停</button>
-      </div>
-      <div class="hint" id="spdinfo">闭环未启动 —— L/R 滑块直接给占空比（开环）</div>
-      <div class="row" style="margin-top:8px">
-        <button data-cmd="Z">退出闭环</button>
-        <button data-cmd="Q">查闭环状态</button>
-      </div>
-      <div class="hint">闭环开启后 L/R 滑块会被接管（发 L/R 会自动退出闭环）。建议先架空轮子试。</div>
-
-      <h2 style="margin-top:14px">巡线 / 自动避障</h2>
-      <div class="row">
-        <label>巡线速度</label>
-        <input type="number" id="tspd" value="0.25" step="0.05" min="0.05" max="1.0" style="width:88px">
-        <span class="hint">m/s</span>
-      </div>
-      <div class="row">
-        <button id="btn_track" class="go" style="flex:1">▶ 开始巡线</button>
-        <button id="btn_tof" style="flex:1">▶ 自动避障</button>
-      </div>
-      <div class="row">
-        <button id="btn_bothstop" class="estop" style="flex:1">⛔ 全部停止</button>
-      </div>
-      <div class="row">
-        <button data-cmd="G">读 8 路灰度</button>
-        <button data-cmd="D">测一次距离</button>
-      </div>
-      <div class="hint" id="trkinfo">巡线未启动</div>
-
-      <!-- ================================================================
-           调参面板（2026-10-02 新增）
-           🔴 为什么加：调参要开串口手打命令，跟"网页看数据"是两套界面，
-              而且一半参数是编译期常量、必须重烧。用户原话：
-              "这个 pid 调参需要统一…未来肯定要调几百次，会死的，加入网页端"。
-
-           设计：
-             · 所有参数都在**运行时可改**（走固件已有的 G K / G S / P 命令）
-             · 改完立刻生效，不用重烧固件
-             · "抓数据"一键走 黑匣子(O 1/0/D) + 扫参(G W) 流程
-             · 参数组可保存/载入到浏览器本地，方便回退和对比
-           ================================================================ -->
-      <h2 style="margin-top:16px">🎛️ 调参（运行时生效，不用重烧）</h2>
-
-      <div class="row">
-        <label style="width:72px">巡线 kp</label>
-        <input type="range" id="tkp_r" min="5" max="40" value="13" step="1" style="flex:1">
-        <input type="number" id="tkp" value="0.13" step="0.01" min="0.02" max="0.6" style="width:74px">
-      </div>
-      <div class="row">
-        <label style="width:72px">巡线 kd</label>
-        <input type="range" id="tkd_r" min="0" max="20" value="3" step="1" style="flex:1">
-        <input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.3" style="width:74px">
-      </div>
-      <div class="row">
-        <label style="width:72px">基础速度</label>
-        <input type="range" id="tspd_r" min="8" max="60" value="20" step="1" style="flex:1">
-        <input type="number" id="tspd2" value="0.20" step="0.01" min="0.08" max="0.6" style="width:74px">
-        <span class="hint">m/s</span>
-      </div>
-      <div class="row">
-        <button id="btn_apply_t" class="go" style="flex:1">✓ 应用到小车</button>
-        <button id="btn_read_t">↻ 读回</button>
-      </div>
-
-      <div class="row" style="margin-top:6px">
-        <label style="width:72px">速度环</label>
-        <input type="number" id="skp" value="0.00012" step="0.00001" style="width:96px" title="kp">
-        <input type="number" id="ski" value="0.002" step="0.0005" style="width:96px" title="ki">
-        <input type="number" id="skd" value="0" step="0.0005" style="width:96px" title="kd">
-        <button id="btn_apply_s">应用</button>
-      </div>
-
-      <div class="row" style="margin-top:8px">
-        <label style="width:72px">参数组</label>
-        <input type="text" id="pset_name" value="默认" style="width:110px">
-        <button id="btn_pset_save">保存</button>
-        <select id="pset_list" style="flex:1"></select>
-        <button id="btn_pset_load">载入</button>
-      </div>
-
-      <h2 style="margin-top:16px">📦 抓数据 / 上车扫参</h2>
-      <div class="row">
-        <button id="btn_bb_on">● 开黑匣子</button>
-        <button id="btn_bb_off">■ 停</button>
-        <button id="btn_bb_dump" class="go">⬇ 倒数据并分析</button>
-      </div>
-      <div class="row">
-        <button id="btn_sweep" class="go" style="flex:1" title="固件自己跑 5 组参数，20 秒出对比">
-          🚀 上车扫参（5 组 × 4 秒）
-        </button>
-        <button id="btn_finish">🔁 自动往返 F 1</button>
-      </div>
-      <div class="hint" id="tuneinfo">
-        流程：开黑匣子 → 跑 → 停 → 倒数据并分析。扫参不用手动改参数。
-      </div>
-      <pre id="tuneresult" style="display:none;background:var(--panel2);border-radius:8px;
-           padding:10px;font-size:11.5px;line-height:1.5;overflow:auto;max-height:340px"></pre>
-
-      <h2 style="margin-top:16px">键盘驾驶（解锁后可用）</h2>
-      <div class="hint">
-        <kbd>W</kbd> 前进 · <kbd>S</kbd> 后退 · <kbd>A</kbd> 左转 · <kbd>D</kbd> 右转 ·
-        <kbd>Shift</kbd> ⚡加速 · <kbd>空格</kbd> 停车<br>
-        <b>跟打游戏一样：按住走、松开停</b>（不需要按第二下才停）。<br>
-        基础速度用下面的滑块设，按住 <kbd>Shift</kbd> 时 ×1.6 封顶 100%：
-        <input type="range" id="kspd" min="10" max="100" value="60" step="5" style="width:100%;margin-top:6px">
-        <span id="kspdv">60</span>% 占空比
-        <br><b style="color:#f0883e">⚠️ 低于 42% 车不会动</b>（电机死区实测 0.42，不是故障）
-      </div>
-      <div class="row" style="margin-top:8px">
-        <span class="hint" id="driveinfo" style="flex:1;font-weight:700">已停车</span>
-        <button id="btn_kstop">⛔ 停车</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>⚠️ 安全须知</h2>
-      <div class="hint">
-        1. 网页开车前**先架空轮子**试一次；<br>
-        2. <b>急停 ⛔</b> 任何时候都能按（也绑了 <kbd>空格</kbd>）；<br>
-        3. 解锁状态<b>刷新页面/关页面会自动发 X</b>；<br>
-        4. 固件里还有一层上限（<code>CMD_DUTY_MAX</code>），落地前建议调回 0.5。
-      </div>
-    </div>
-  </section>
+      <div class="hint">🔴 会让轮子转的命令必须先解锁；<b>无参查询类</b>命令（<span class="mono">F P / Q B / A W / G K / G S / A P / A S / A T</span>）会被拦下并说明后果。</div>
+      <div id="log" style="margin-top:8px"></div>
+    </section>
+  </div>
 </main>
 
-<script data-ver="2026-10-04i">
-// ============================================================ 常量
-const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
-const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
+<script data-ver="2026-10-05a">
+// =====================================================================
+// 小车控制台 · 重做版（2026-10-05）
+//   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
+//   三处关键设计：
+//     ① 所有"回读"都靠固件回显（Q 是唯一纯查询；循迹/防撞靠"原值回写一次看回显"）
+//     ② 每条命令都有回执配对：OK/ERR 贴在对应卡片上，不再混在日志里
+//     ③ 危险的无参命令在 send() 里就拦掉（F P / Q B / A W / G K / G S / A P / A S / A T）
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+const CPR = 1456;           // 编码器 counts/转（board.h）
+const CPS_PER_MPS = 7130.3; // speed.h SPD_COUNTS_PER_MPS
+const TRK_STEER_MAX = 0.18; // track.c（饱和判定用）
 
-// ============================================================ 状态
-let armed = false;
-let lastTelem = null;
-let hist = [];                   // {t, l, r} 转速历史
-const $ = id => document.getElementById(id);
-
-// ============================================================ 黑匣子数据收集
-// 倾倒时固件会打 2000 行 "B,..."；这里把它们收集起来，在浏览器里直接算指标，
-// 不用再去跑 python 脚本（用户要的是"全流程收进网页"）。
-let bbLines = [];
-let bbCollecting = false;
-
-// 固件倾倒格式（见 blackbox.c）：
-//   B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag
-function parseBB(line) {
-  const m = line.match(/B,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)/);
-  if (!m) return null;
-  const g = m.slice(1).map(Number);
-  return { t:g[0], tgt:g[1], act:g[2], out:g[3], err:g[4], actR:g[5], outR:g[6],
-           hdg:g[7]/10, yaw:g[8]/10, turn:g[9],
-           trk:g[10]/1000, steer:g[11]/1000, bits:g[12], tag:g[13] };
+// ---------------------------------------------------------------- 日志
+const logEl = $('log');
+function logLine(kind, text){
+  const d = document.createElement('div');
+  const t = new Date().toTimeString().slice(0,8);
+  d.className = kind;
+  d.textContent = `[${t}] ${text}`;      // 用 textContent，不用 innerHTML
+  logEl.appendChild(d);
+  while (logEl.childNodes.length > 320) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
 }
+$('btn_clear').onclick = () => { logEl.innerHTML = ''; logLine('sys','日志已清屏'); };
 
-// 单组指标：丢线 / RMS / 峰值 / 饱和 / 振荡
-function metrics(rows) {
-  const seg = rows.filter(r => Math.abs(r.act) > 50 || Math.abs(r.actR) > 50);
-  if (seg.length < 10) return null;
-  const errs = seg.map(r => r.trk), st = seg.map(r => r.steer);
-  const n = seg.length;
-  const rms = Math.sqrt(errs.reduce((s,e)=>s+e*e,0)/n);
-  const peak = Math.max(...errs.map(Math.abs));
-  let lost = 0, lostRuns = 0, inRun = false;
-  for (const r of seg) {
-    if (r.bits === 0) { lost++; if (!inRun) { lostRuns++; inRun = true; } }
-    else inRun = false;
+// ---------------------------------------------------------------- 状态
+let armed = false, carUp = false, lastTelemAt = 0;
+function setArmed(v){
+  armed = v;
+  $('btn_arm').textContent = v ? '🔓 已解锁 · 点此上锁' : '🔒 已锁定 · 点此解锁';
+  $('btn_arm').className = v ? 'd' : 'g';
+  $('sl').disabled = !v; $('sr').disabled = !v;
+  if (!v) estop('已上锁');
+  logLine('sys', v ? '驱动已解锁（滑块/键盘/闭环可用）' : '驱动已锁定（已发 X）');
+}
+$('btn_arm').onclick = () => setArmed(!armed);
+
+// ---------------------------------------------------------------- 危险命令拦截
+const DANGER = [
+  [/^F\s+P\s*$/i, '无参 F P 会**把 PWM 改成 1525 Hz**（不是查询）'],
+  [/^Q\s+B\s*$/i, '无参 Q B 会**把蓝牙波特率切成 9600**、链路立刻失联（要查发 Q B 2）'],
+  [/^A\s+W\s*$/i, '无参 A W 会**关掉防撞保护**'],
+  [/^G\s+K\s*$/i, '无参 G K 会**把巡迹 kp/kd 清零**；只给一个数会把 kd 清零'],
+  [/^G\s+S\s*$/i, '无参 G S 会**把巡迹基础速度改成 0.05 m/s**'],
+  [/^A\s+P\s*$/i, '无参 A P 会**把防撞阈值改成 50 mm**'],
+  [/^A\s+S\s*$/i, '无参 A S 会**把避障巡航速度改成 0.05 m/s**'],
+  [/^A\s+T\s*$/i, '无参 A T 会**把避障阈值改成 50 mm**'],
+];
+const MOTION = (c) => /^(L|R|V|U|Y|N)\b/i.test(c) || /^G\s+1\b/i.test(c) ||
+                      /^A\s+1\b/i.test(c) || /^F\s+1\b/i.test(c) || /^M\s+D\b/i.test(c);
+
+// ---------------------------------------------------------------- 发送 + 回执配对
+let seq = 0;
+const pendings = [];
+const ACK_RE = /^(OK|ERR|SCHED:|IMU:|BB:|SWEEP:|DEADZONE:|DZ |TOF:|\[|----)/;
+function finish(p, res){
+  if (p.done) return;
+  p.done = true;
+  clearTimeout(p.timer);
+  const i = pendings.indexOf(p); if (i >= 0) pendings.splice(i,1);
+  if (!p.el) { if (res) logLine(res.bad ? 'err' : 'rx', res.text); return; }
+  const el = $(p.el);
+  if (!res){ el.className = 'ack'; el.textContent = `⏱ ${p.cmd} —— 2.5 s 内没有回执（固件对少数命令本来就不回执：G W / W 3-5 / 空行）`; return; }
+  el.className = 'ack ' + (res.bad ? 'bad' : 'ok');
+  el.textContent = `${p.cmd}  →  ${res.text}`;
+}
+function post(cmd){
+  return fetch('/cmd', {method:'POST', body: cmd})
+    .then(r => r.json())
+    .then(j => { if (!j.ok) throw new Error((j.results && j.results[0] && j.results[0].msg) || '发送失败'); return true; })
+    .catch(e => { logLine('err', '桥接无响应：' + e.message); return false; });
+}
+function send(cmd, ackEl){
+  cmd = String(cmd).trim();
+  if (!cmd) return false;
+  for (const [re, why] of DANGER){
+    if (re.test(cmd)){ logLine('err', `⛔ 已拦下「${cmd}」：${why.replace(/\*\*/g,'')}`); return false; }
   }
-  const sat = st.filter(s => Math.abs(s) >= 0.17).length / n * 100;
-  let cross = 0;
-  for (let i=1;i<n;i++) if (errs[i-1]*errs[i] < 0) cross++;
-  const dur = (seg[seg.length-1].t - seg[0].t) / 1000;
-  return { n, dur, rms, peak, lost, lostRuns, sat, osc: dur>0 ? cross/dur : 0 };
-}
-
-function analyzeBB(rawLines) {
-  const rows = rawLines.map(parseBB).filter(Boolean);
-  if (!rows.length) return '没有数据（B 行 0 条）。\n检查：黑匣子开了吗？倒数据时车在线吗？';
-
-  // 有 tag 且不止一个不同值 => 扫参结果，按组对比
-  const tags = [...new Set(rows.map(r=>r.tag))];
-  let out = `共 ${rows.length} 条，tag ${tags.length} 种\n`;
-
-  if (tags.length > 1) {
-    out += '\n═══ 上车扫参对比（按 tag 分组）\n';
-    out += '组  tag    kp    周期  丢线 丢线次    RMS    峰值  饱和%  振荡/s\n';
-    out += '─'.repeat(72) + '\n';
-    const scored = [];
-    for (const tag of tags.sort((a,b)=>a-b)) {
-      const g = rows.filter(r=>r.tag===tag);
-      const a = metrics(g);
-      if (!a) { out += `${'?'.padStart(2)} ${String(tag).padStart(5)}  (无有效数据)\n`; continue; }
-      const kp = (tag % 1000) / 100;
-      out += `${String(Math.floor(tag/1000)+1).padStart(2)} ${String(tag).padStart(5)} `
-           + `${kp.toFixed(2).padStart(6)} ${String(a.n).padStart(6)} ${String(a.lost).padStart(5)} `
-           + `${String(a.lostRuns).padStart(6)} ${a.rms.toFixed(4).padStart(8)} `
-           + `${a.peak.toFixed(3).padStart(7)} ${a.sat.toFixed(1).padStart(6)} ${a.osc.toFixed(1).padStart(7)}\n`;
-      scored.push([a.lost*1000 + a.rms*100 + a.sat*0.1, kp, a]);
-    }
-    scored.sort((x,y)=>x[0]-y[0]);
-    if (scored.length) {
-      const [,kp,a] = scored[0];
-      out += '─'.repeat(72) + '\n';
-      out += `✅ 最好一组：kp=${kp.toFixed(2)}（丢线 ${a.lost}、RMS ${a.rms.toFixed(4)}、`
-           + `饱和 ${a.sat.toFixed(1)}%、振荡 ${a.osc.toFixed(1)}/s）\n`;
-    }
-    out += '\n⚠️ 扫参有**顺序偏见**：一次 20 秒里车越跑越靠赛道末端，\n'
-         + '   而数据质量随位置下降 —— 某组特别好/差时先怀疑位置，再怀疑参数。\n'
-         + '   每轮扫参前把车放回**同一个起点**。\n';
-  } else {
-    const a = metrics(rows);
-    if (!a) { out += '没有"在跑"的段（轮速全 0）—— 车没动？'; return out; }
-    out += `\n═══ 巡线指标（${a.n} 周期 / ${a.dur.toFixed(2)} s）\n`;
-    out += `  丢线          ${a.lost} 周期 / ${a.lostRuns} 次`
-         + (a.lost ? '   ← ✗ 有脱线\n' : '   ← ✓ 全程没脱线\n');
-    out += `  偏差 RMS      ${a.rms.toFixed(4)}   ← 越小越好\n`;
-    out += `  偏差峰值      ${a.peak.toFixed(3)}   ← 可用范围 ±0.143\n`;
-    out += `  转向饱和      ${a.sat.toFixed(1)}%\n`;
-    out += `  振荡          ${a.osc.toFixed(1)} 次/秒   ← 画龙指标\n`;
-  }
-  return out;
-}
-
-// ============================================================ 日志
-function logLine(cls, text){
-  const el = $('log');
-  const t = new Date().toLocaleTimeString('zh-CN', {hour12:false});
-  el.innerHTML += `<span class="${cls}">[${t}] ${text.replace(/</g,'&lt;')}</span>\n`;
-  el.scrollTop = el.scrollHeight;
-  while (el.childNodes.length > 400) el.removeChild(el.firstChild);
-}
-
-// ============================================================ 发命令
-async function send(cmd){
-  if (!armed && /^[LRMUV]/i.test(cmd.trim())) {
-    logLine('sys', `已锁定，忽略驱动命令: ${cmd}`);
+  if (MOTION(cmd) && !armed){
+    logLine('err', `⛔ 已锁定，忽略运动命令「${cmd}」（先点解锁）`);
     return false;
   }
-  try{
-    const r = await fetch('/cmd', {method:'POST', body: cmd});
-    const j = await r.json();
-    // 🔴 失败日志要节流：车一断线会连续失败，不节流就把日志刷爆
-    //    （2026-10-04 踩过：几百行"发送失败"把关键信息顶掉）
-    // ⚠️ 这里**不再**做"连续失败就急停"那一层 —— 断链停车交给**固件**的
-    //    link_guard_stop()（main.c）去做，它是权威、且不依赖网页还活着。
-    //    两层保险叠着反而互相打架（网页那层会额外灌 X）。
-    if (!j.ok) { if (sendFail < 3) logLine('sys', `发送失败: ${JSON.stringify(j.results)}`); sendFail++; }
-    else sendFail = 0;
-    return j.ok;
-  }catch(e){ if (sendFail < 3) logLine('sys', 'HTTP 出错: '+e); sendFail++; return false; }
+  const p = { cmd, el: ackEl || null, done:false };
+  p.timer = setTimeout(() => finish(p, null), 2500);
+  pendings.push(p);
+  logLine('tx', '> ' + cmd);
+  post(cmd);
+  return true;
+}
+function onCarLine(line){
+  // 有排队中的命令 ⇒ 当成它的回执；否则当异步消息记日志
+  const p = pendings.find(x => !x.done);
+  if (p && ACK_RE.test(line)){ finish(p, { text: line, bad: /^ERR|不认识的命令/.test(line) }); }
+  else logLine(/^ERR/.test(line) ? 'err' : 'rx', line);
+  captureReadback(line);
 }
 
-// ============================================================ SSE
-function connect(){
-  const es = new EventSource('/events');
-  es.onmessage = ev => {
-    let m; try{ m = JSON.parse(ev.data); }catch{ return; }
-    if (m.t === 'telem')  onTelem(m);
-    else if (m.t === 'key')  { logLine('rx', `[KEY] ${m.from} -> ${m.to} (raw=${m.raw}, ${m.v}V)`); }
-    else if (m.t === 'line') {
-    // 🔴 黑匣子倾倒的行（B,...）不写进日志（2000 行会把日志刷爆），
-    //    改成收集到 bbLines，等"倒数据并分析"算完指标再显示结果。
-    if (bbCollecting && /(^|\s)B,-?\d+,/.test(m.line)) {
-      bbLines.push(m.line);
-      if (bbLines.length % 200 === 0) {
-        $('tuneresult').textContent = `正在倾倒…已收到 ${bbLines.length} 条`;
-      }
-      return;
-    }
-    logLine('rx', m.line);
+// ---------------------------------------------------------------- 回读（固件回显）
+const RB = {};           // 期待中的回读：{re, apply}
+function expectRb(key, re, apply){ RB[key] = { re, apply, at: Date.now() }; }
+function captureReadback(line){
+  for (const k in RB){
+    const it = RB[k];
+    if (Date.now() - it.at > 3000){ delete RB[k]; continue; }
+    const m = it.re.exec(line);
+    if (m){ it.apply(m); delete RB[k]; }
   }
-    else if (m.t === 'tx')   logLine('tx', '> ' + m.line);
-    else if (m.t === 'car')  onCar(m);
-    else if (m.t === 'state'){ onCar({connected:m.car_connected, addr:m.car_addr}); }
-  };
-  es.onerror = () => { setCar(false); };
+}
+function rbText(id, txt, known){
+  const el = $(id);
+  el.className = 'rb' + (known ? '' : ' unknown');
+  el.textContent = txt;
 }
 
-function onCar(m){
-  setCar(m.connected);
-  if (m.addr) $('h_ip').textContent = m.addr.split(':')[0];
+// ---- 速度环：Q 是唯一纯查询
+$('read_spd').onclick = () => {
+  expectRb('spd', /kp=([\d.\-]+)\s+ki=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
+    rbText('rb_spd', `固件当前值：kp=${m[1]}  ki=${m[2]}  kd=${m[3]}`, true);
+    $('skp').value = (+m[1]); $('ski').value = (+m[2]); $('skd').value = (+m[3]);
+  });
+  // Q 的第二、三行还带目标/实测/输出 + 转弯状态 + 蓝牙波特率（实测格式见下）
+  expectRb('spdturn', /转弯[:：]\s*([^\s|]+)/, (m) => {
+    rbText('rb_turn', `固件状态：转弯 ${m[1]}　（CPS/容差/超时/预测系数是编译期宏，读不到也改不了）`, true);
+  });
+  expectRb('spdbaud', /蓝牙\s*(\d+)\s*bps/, (m) => { $('t_key').title = '蓝牙 ' + m[1] + ' bps'; });
+  send('Q', 'ack_spd');
+};
+$('apply_spd').onclick = () => {
+  const c = `P ${$('skp').value} ${$('ski').value} ${$('skd').value}`;
+  if (!send(c, 'ack_spd')) return;
+  expectRb('spd', /kp=([\d.\-]+)\s+ki=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
+    rbText('rb_spd', `固件当前值：kp=${m[1]}  ki=${m[2]}  kd=${m[3]}`, true);
+  });
+  setTimeout(() => send('Q'), 250);   // P 的回执是"请求值"，再发 Q 拿真实值
+};
+
+// ---- 巡迹环：没有纯查询 ⇒ 原值回写一次，读回显
+function readTrack(){
+  const kp = $('tkp').value, kd = $('tkd').value, v = $('tbase').value;
+  window.__rbKp = window.__rbKp || null; window.__rbKd = window.__rbKd || null;
+  const paint = () => rbText('rb_trk',
+    `固件当前值：kp=${window.__rbKp ?? '?'}  kd=${window.__rbKd ?? '?'}  基础速度=${window.__rbBase ?? '?'} m/s`, true);
+  expectRb('trk', /kp=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
+    window.__rbKp = m[1]; window.__rbKd = m[2];
+    $('tkp').value = (+m[1]); $('tkd').value = (+m[2]);
+    paint();
+  });
+  expectRb('trkbase', /基础速度\s*=\s*([\d.]+)/, (m) => {
+    window.__rbBase = m[1]; $('tbase').value = (+m[1]); paint();
+  });
+  send(`G K ${kp} ${kd}`, 'ack_trk');
+  setTimeout(() => send(`G S ${v}`), 200);
 }
+$('read_trk').onclick = readTrack;
+$('apply_trk').onclick = readTrack;      // "应用"和"回读"发的是同一组命令
+$('track_on').onclick = () => { if (confirm(`开始巡线：基础速度 ${$('tbase').value} m/s。车会立刻跑！`)) send('G 1', 'ack_trk'); };
+$('track_off').onclick = () => send('G 0', 'ack_trk');
 
-function setCar(on){
-  $('cardot').className = 'dot' + (on ? ' on' : '');
-  $('carstate').textContent = on ? '小车在线' : '小车未连接';
+// ---- 防撞
+function readWall(){
+  expectRb('wall', /防撞阈值\s*=\s*(\d+)\s*mm/, (m) => {
+    rbText('rb_wall', `固件当前值：阈值 ${m[1]} mm`, true);
+    $('wmm').value = (+m[1]);
+  });
+  send(`A P ${$('wmm').value}`, 'ack_wall');
 }
+$('w_read').onclick = readWall;
+$('w_set').onclick = readWall;
+$('w_on').onclick  = () => send('A W 1', 'ack_wall');
+$('w_off').onclick = () => send('A W 0', 'ack_wall');
+$('w_clr').onclick = () => send('A C', 'ack_wall');
+$('a_set').onclick = () => {
+  expectRb('cruise', /巡航速度\s*=\s*([\d.]+)/, (m) => { $('acr').value = (+m[1]); });
+  send(`A S ${$('acr').value}`, 'ack_wall');
+};
+$('a_on').onclick  = () => { if (confirm('开自动避障：车会连续跑（前进→遇障停→后退→掉头）')) send('A 1', 'ack_wall'); };
+$('a_off').onclick = () => send('A 0', 'ack_wall');
 
-function onTelem(m){
-  lastTelem = m;
-  $('h_vbat').textContent = m.vbat.toFixed(2);
-  $('t_vbat').textContent = m.vbat.toFixed(2);
-  // counts/s -> rpm -> m/s
-  const lrpm = m.encl / ENC_CPR * 60, rrpm = m.encr / ENC_CPR * 60;
-  $('t_lrpm').textContent = lrpm.toFixed(0);
-  $('t_rrpm').textContent = rrpm.toFixed(0);
-  $('t_lspd').textContent = (lrpm/60*WHEEL_M).toFixed(2);
-  $('t_rspd').textContent = (rrpm/60*WHEEL_M).toFixed(2);
-  $('t_key').textContent  = m.key ? ('KEY' + m.key) : '—';
-  $('t_duty').textContent = `${m.l>=0?'+':''}${m.l.toFixed(2)} / ${m.r>=0?'+':''}${m.r.toFixed(2)}`;
-  $('t_wifi').textContent = m.wifi;
-  hist.push({t: Date.now(), l: lrpm, r: rrpm});
-  if (hist.length > 120) hist.shift();
-  draw();
+// ---- 转向环
+$('y_go').onclick = () => {
+  const d = $('ydeg').value;
+  if (!confirm(`定角转弯 ${d}°：车必须在【落地 + 原地净空】。继续？`)) return;
+  send(`Y ${d}`, 'ack_turn');
+};
+$('y_read').onclick = () => send('Y', 'ack_turn');
+$('y_cal').onclick  = () => { if (confirm('零偏标定 J C：车必须静止 1 s，会阻塞 500 ms')) send('J C', 'ack_turn'); };
+$('y_zero').onclick = () => send('J R', 'ack_turn');
 
-  // 速度环（闭环）状态
-  if (m.spd) {
-    const f = c => (c / 7130.3).toFixed(2);
-    $('spdinfo').innerHTML = `🔁 闭环中　目标 <b>${f(m.spd.tgt[0])} / ${f(m.spd.tgt[1])}</b> m/s　`
-      + `实际 <b>${f(m.spd.act[0])} / ${f(m.spd.act[1])}</b> m/s　`
-      + `输出 ${m.spd.duty[0].toFixed(2)} / ${m.spd.duty[1].toFixed(2)}`;
-  } else {
-    $('spdinfo').textContent = '闭环未启动 —— L/R 滑块直接给占空比（开环）';
-  }
-  // 巡线状态（遥测里 TRK=... 时显示）
-  if (m.trk !== undefined) {
-    pose.bm = m.bm || 0; pose.trk = m.trk; pose.lost = !!m.lost;
-    $('trkinfo').innerHTML = `🛣️ 巡线中　偏差 <b>${m.trk.toFixed(3)}</b>　压线 ${(m.bm||0).toString(2).padStart(8,'0')}`
-      + (m.lost ? '　<b style="color:#f85149">丢线！</b>' : '');
-  }
-  if (m.tof !== undefined) pose.tof = m.tof;
-  if (m.yaw !== undefined) {
-    pose.ang = m.yaw * Math.PI / 180;   // 真实航向（左转为正）
-    // 数字 + 状态一起显示：航向恒 0 时直接提示"未标定"，省得再猜
-    const yv = $('yawv'); if (yv) yv.textContent = (m.yaw >= 0 ? '+' : '') + m.yaw.toFixed(1) + '°';
-    const ys = $('yawst');
-    if (ys) ys.textContent = (Math.abs(m.yaw) < 0.05 && !pose.yawMoved)
-      ? '（还没转过：未标定就恒为 0，发 J C 标定）' : '';
-    if (Math.abs(m.yaw) > 0.5) pose.yawMoved = true;
-  }
-  pose.spd = Math.max(Math.abs(lrpm), Math.abs(rrpm)) / 350;
-  drawPose();
+// ---- 闭环 / 里程
+$('btn_go').onclick = () => send(`V ${$('mps').value}`, 'ack_close');
+$('btn_z').onclick  = () => send('Z', 'ack_close');
+$('odom_clr').onclick  = () => send('O M', 'ack_close');
+$('odom_read').onclick = () => send('O P', 'ack_close');
+
+// ---------------------------------------------------------------- 一键对账
+let auditOn = false, auditLines = [];
+function auditRow(name, page, fw, unit){
+  const eq = (page === null || fw === null) ? '—' : (Math.abs(parseFloat(page) - parseFloat(fw)) < 1e-6 ? '✅' : '❌');
+  return `<tr><td>${name}</td><td>${page ?? '—'}${unit||''}</td><td>${fw ?? '—'}${unit||''}</td><td>${eq}</td></tr>`;
 }
-
-// ============================================================ 姿态画布（俯视）
-const pose = { bm: 0, trk: 0, tof: null, spd: 0, lost: false, ang: 0 };
-
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r); g.closePath();
+function renderAudit(){
+  const f = (re) => { for (const l of auditLines){ const m = re.exec(l); if (m) return m; } return null; };
+  const spd = f(/kp=([\d.\-]+)\s+ki=([\d.\-]+)\s+kd=([\d.\-]+)/);
+  const trk = f(/kp=([\d.\-]+)\s+kd=([\d.\-]+)/);
+  const bas = f(/基础速度\s*=\s*([\d.]+)/);
+  const wal = f(/防撞阈值\s*=\s*(\d+)\s*mm/);
+  const odo = f(/里程\s*L=(-?\d+)\s*mm\s*R=(-?\d+)\s*mm/);
+  let html = '<table class="t"><tr><th>参数</th><th>页面填的</th><th>固件回读</th><th>一致</th></tr>';
+  html += auditRow('速度环 kp', $('skp').value, spd?.[1]);
+  html += auditRow('速度环 ki', $('ski').value, spd?.[2]);
+  html += auditRow('速度环 kd', $('skd').value, spd?.[3]);
+  html += auditRow('巡迹 kp', $('tkp').value, trk?.[1]);
+  html += auditRow('巡迹 kd', $('tkd').value, trk?.[2]);
+  html += auditRow('巡迹基础速度', $('tbase').value, bas?.[1], ' m/s');
+  html += auditRow('防撞阈值', $('wmm').value, wal?.[1], ' mm');
+  html += '</table>';
+  html += `<div class="hint">里程回读：${odo ? `L=${odo[1]} mm / R=${odo[2]} mm` : '（没拿到 O P 回执）'}　·　转向环参数是不可读的编译期宏</div>`;
+  $('audit_box').innerHTML = html;
+  if (spd) rbText('rb_spd', `固件当前值：kp=${spd[1]}  ki=${spd[2]}  kd=${spd[3]}`, true);
+  if (trk || bas) rbText('rb_trk', `固件当前值：kp=${trk?.[1] ?? '?'}  kd=${trk?.[2] ?? '?'}  基础速度=${bas?.[1] ?? '?'} m/s`, true);
+  if (wal) rbText('rb_wall', `固件当前值：阈值 ${wal[1]} mm`, true);
 }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+$('btn_audit').onclick = async () => {
+  if (!carUp){ logLine('err','小车没连上，对账发不出去'); return; }
+  auditOn = true; auditLines = [];
+  $('audit_st').textContent = '进行中…';
+  $('audit_raw').textContent = '';
+  const cmds = ['Q', `G K ${$('tkp').value} ${$('tkd').value}`, `G S ${$('tbase').value}`,
+                'A P ' + $('wmm').value, 'O P', 'G'];
+  for (const c of cmds){ send(c); await sleep(400); }
+  await sleep(700);
+  auditOn = false;
+  $('audit_st').textContent = '完成（回读原文见下）';
+  $('audit_raw').textContent = auditLines.join('\n') || '（没有收到回执）';
+  renderAudit();
+  logLine('sys', '对账完成');
+};
 
-function drawPose() {
-  const c = $('pose'); if (!c) return;
-  const dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
-  const g = c.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-
-  const cx = w / 2, cy = h * 0.60;
-  /* 实车（整车-三轮小车-俯视图.jpg，单位 mm）：
-   *   长 203.5 · 前宽 110 · 后宽 145 · 后轴两个驱动轮各 49 长 · 车前万向轮（激光测距在其上方）
-   *   画布按 1 mm ≈ 0.60 px 折算 */
-  const K = 0.60;
-  const carL = 203.5 * K, fw = 110 * K, rw = 145 * K;
-  const halfL = carL / 2, halfF = fw / 2, halfR = rw / 2;
-  const trkY = -halfL - 16;                               // 灰度条：外挂在车头之外
-  const off = Math.max(-1, Math.min(1, pose.trk)) * 30;   // 线相对车身中心的偏移
-
-  // 地面 + 黑胶带（用偏差反推线在车下的位置）
-  g.fillStyle = '#20262d'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#0a0d10'; g.lineWidth = 8; g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(cx + off * 3.2, 0);
-  g.quadraticCurveTo(cx + off * 1.6, cy * 0.6, cx + off, h);
-  g.stroke();
-
-  // TOF 扇形（**从万向轮上方的激光模块发出**，不是从灰度条）
-  const tofY = cy - halfL + 8;
-  if (pose.tof !== null && pose.tof !== undefined) {
-    const d = Math.min(pose.tof, 2500) / 2500;
-    const gd = g.createLinearGradient(0, tofY, 0, 0);
-    gd.addColorStop(0, 'rgba(63,185,80,.40)');
-    gd.addColorStop(1, 'rgba(63,185,80,0)');
-    g.fillStyle = gd;
-    g.beginPath();
-    g.moveTo(cx - 6, tofY);
-    g.lineTo(cx - 6 - 50 * d, tofY - 200 * d);
-    g.lineTo(cx + 6 + 50 * d, tofY - 200 * d);
-    g.lineTo(cx + 6, tofY);
-    g.closePath(); g.fill();
-    g.fillStyle = '#7ee2a8'; g.font = '11px Consolas,monospace'; g.textAlign = 'center';
-    g.fillText(pose.tof + ' mm', cx, Math.max(11, tofY - 200 * d - 3));
-  }
-
-  // 车身：**梯形**（前窄后宽）
-  g.save(); g.translate(cx, cy);
-  g.fillStyle = '#2b333d'; g.strokeStyle = '#3fb950'; g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(-halfF, -halfL);                       // 车头左
-  g.lineTo( halfF, -halfL);                       // 车头右
-  g.lineTo( halfR,  halfL - 6);                   // 车尾右
-  g.quadraticCurveTo(halfR, halfL, halfR - 6, halfL);
-  g.lineTo(-halfR + 6, halfL);
-  g.quadraticCurveTo(-halfR, halfL, -halfR, halfL - 6);
-  g.closePath(); g.fill(); g.stroke();
-
-  // 后轴两个驱动轮（各 49 mm 长）
-  const sp = Math.min(1, Math.abs(pose.spd));
-  const wheelL = 49 * K;
-  g.fillStyle = `rgb(${20 + sp * 40},${20 + sp * 60},${30 + sp * 80})`;
-  [[-halfR - 5, halfL - wheelL - 6], [halfR - 5, halfL - wheelL - 6]]
-    .forEach(([x, y]) => g.fillRect(x, y, 10, wheelL));
-
-  // 前万向轮（**激光测距模块就在它上方**）
-  g.beginPath(); g.arc(0, -halfL + 20, 7, 0, 6.2832);
-  g.fillStyle = '#57606a'; g.fill();
-  g.beginPath(); g.arc(0, -halfL + 20, 3, 0, 6.2832);
-  g.fillStyle = '#20262d'; g.fill();
-  // 激光模块本体（画在万向轮位置上）
-  g.fillStyle = '#39424e';
-  roundRect(g, -7, -halfL + 8, 14, 10, 2); g.fill();
-  g.fillStyle = '#7ee2a8';
-  g.beginPath(); g.arc(0, -halfL + 13, 2.2, 0, 6.2832); g.fill();
-  g.restore();
-
-  // 8 路灰度：**外挂在车头之外**的一根横条（实车是悬空外置的）
-  g.save(); g.translate(cx, cy);
-  const barW = 130;
-  g.fillStyle = '#1b2129'; g.strokeStyle = '#39424e'; g.lineWidth = 1;
-  roundRect(g, -barW / 2, trkY - 7, barW, 14, 4); g.fill(); g.stroke();
-  for (let i = 0; i < 8; i++) {
-    const on = (pose.bm >> i) & 1;
-    const x = -barW / 2 + 9 + i * (barW - 18) / 7;
-    g.beginPath(); g.arc(x, trkY, 4.2, 0, 6.2832);
-    g.fillStyle = on ? '#f85149' : '#57606a'; g.fill();
-    if (on) { g.strokeStyle = 'rgba(248,81,73,.45)'; g.lineWidth = 2;
-              g.beginPath(); g.arc(x, trkY, 7.5, 0, 6.2832); g.stroke(); }
-  }
-  g.strokeStyle = '#39424e'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(-16, -halfL); g.lineTo(-16, trkY);
-  g.moveTo(16, -halfL); g.lineTo(16, trkY); g.stroke();
-  // 航向指针（BMI270 接入后把 pose.ang 接上真实航向即可）
-  g.strokeStyle = '#388bfd'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(0, 0);
-  g.lineTo(Math.sin(pose.ang) * 30, -Math.cos(pose.ang) * 30);
-  g.stroke();
-  g.fillStyle = '#388bfd';
-  g.beginPath();
-  g.arc(Math.sin(pose.ang) * 30, -Math.cos(pose.ang) * 30, 3, 0, 6.2832);
-  g.fill();
-  g.restore();
+// ---------------------------------------------------------------- 驾驶
+const keys = {};
+let drvMoving = false, drvL = 0, drvR = 0, rTimer = null, t1 = null, t2 = null;
+const KSPD = () => $('kspd').value / 100;
+const anyHeld = () => ['w','a','s','d'].some(k => keys[k]);
+function cancelRun(){
+  if (rTimer !== null){ clearTimeout(rTimer); rTimer = null; }
+  if (t1 !== null){ clearTimeout(t1); t1 = null; }   // 滑块的 80 ms 防抖也要能取消
+  if (t2 !== null){ clearTimeout(t2); t2 = null; }
 }
-
-// ============================================================ 曲线
-function draw(){
-  const c = $('chart'), dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
-  const g = c.getContext('2d');
-  g.setTransform(dpr,0,0,dpr,0,0);
-  g.clearRect(0,0,w,h);
-  const MAX = 400;
-  g.strokeStyle = '#2a333d'; g.lineWidth = 1;
-  for (let i=0;i<=4;i++){ const y = h - h*i/4; g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
-  g.fillStyle = '#8b98a5'; g.font = '10px sans-serif';
-  g.fillText(MAX+'', 3, 11); g.fillText('0', 3, h-3);
-  if (hist.length < 2) return;
-  const plot = (key, color) => {
-    g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
-    hist.forEach((p,i) => {
-      const x = w * i / (hist.length-1);
-      const y = h - Math.max(0, Math.min(MAX, p[key])) / MAX * h;
-      i ? g.lineTo(x,y) : g.moveTo(x,y);
-    });
-    g.stroke();
-  };
-  plot('l', '#388bfd'); plot('r', '#f0883e');
-}
-
-// ============================================================ 键盘状态
-// ⚠️ 这两个必须在滑块/急停/键盘事件**之前**声明：
-//    滑块要清键盘状态、急停要清+加锁，而 const/let 有暂时性死区。
-const keys = {};                 // 当前**按住**的方向（按住走、松开停）
-keys['shift'] = false;           // 加速档（氮气）：按住 Shift 时占空比拉满
-
-// ============================================================ 键盘驾驶
-// 🔴 驱动模型：**按住式（hold）+ 心跳刷新**（2026-10-04 第三次重做）
-//
-//  历史（别再往回改）：
-//    第 1 版 按住走松手停 —— 但心跳条件写的是"有键锁定着"，松手不发 X，手感像"按一下走一下"。
-//    第 2 版 切换式(latch) —— 按一下锁定方向一直走，再按同键/空格停。
-//        🔴 实测踩坑（2026-10-04，用户报"开着开着像被谁控制了"）：
-//           按住 W 不放时浏览器会**自动连发 keydown**；虽然挡了 e.repeat，
-//           但用户在 W/S 之间换手、或快速点按，每次 keydown 都**翻转**一次锁定状态
-//           ⇒ 车忽走忽停、方向乱跳。命令历史里能看到 L/R 成对间隔只有 ~65 ms。
-//        ⇒ 结论：**切换式 + 按键连发 = 不可预测**。人是按游戏习惯开车的，就按游戏做。
-//
-//  第 3 版：跟普通游戏一样，按住走松开停。
-//  第 4 版（现在）：修第 3 版残留的**"换方向夹一个 X"**毛病。
-//    🔴 实测（2026-10-04，页面 v2026-10-04a，用户报"又有急停阻碍了，很恶心"）：
-//       第 3 版的心跳是 `每 150 ms 无条件调 driveFromKeys()`，而空闲分支会
-//       `if (!lastIdle) send('X')`。用户**在 W/S/A/D 之间换手**时，
-//       中间必然经过"全松开"那一拍 ⇒ 状态从"动"跳到"停" ⇒ **插进一个 X**
-//       ⇒ 车一窜一停。日志实证：
-//           [13:01:48.977] TX L 0.60
-//           [13:01:49.039] TX R 0.60
-//           [13:01:49.083] TX X          ← 松手/换方向，夹进来的
-//           [13:01:49.189] RX OK 急停     ← 车立刻停
-//           [13:01:49.428] TX L -0.60     ← 0.3 s 后新方向才发出
-//       另一条实证：车**还没连上**的那 33 秒里，心跳照样发了 **29 个 X**
-//       （那段窗口 RX = 0 行，全进了死 socket）。
-//
-//    ⇒ 第 6 版（现在）：**把"算占空比"和"要不要停"彻底分开。**
-//      🔴 第 5 版还在给自己造的坑打补丁：一会儿判 `l===0 && r===0` 发 X、
-//         一会儿判"有一个轮子是 0"发 X、又加死区、又加"只发变化量"……
-//         结果 **组合键的中间态（松一个键的空档）被误判成"停车"**，正好把
-//         刚算好的转向踩掉 —— 用户报"按 S+D 还是转圈"就是这个：
-//             [13:23:40.535] TX R -0.36   ← 混控算对了（后退右转）
-//             [13:23:40.871] TX X         ← 被"抵消就停"这条踩掉
-//      ⇒ 现在的规矩只有两条，**没有别的条件**：
-//        ① 按着任何方向键 ⇒ 就算占空比、发 L/R（算出来是 0 也照发 —— 固件那边
-//           `motor_set` 对 |duty|<0.02 本来就是滑行，发 0 跟发 X 效果一样）
-//        ② 所有方向键都松开 ⇒ 只发一个 X
-//      ⇒ 这样组合键无论中间经过什么状态，都不会插进 X。
-let sendFail = 0;                // 连续发送失败次数
-const DRIVE_KEYS = ['w','s','a','d'];
-
-// 有没有方向键按着（Shift 单独算：它只是倍率，不是方向）
-function anyDriveHeld(){ return DRIVE_KEYS.some(k => keys[k]); }
-
-let drvMoving = false;           // 上一拍是不是在动（只用来决定"松手要不要补 X"）
-let drvL = 0, drvR = 0;          // 上一拍发出去的占空比（用来去重）
-
-function driveFromKeys(){
-  const el = $('driveinfo');
-
-  /* ① 没按方向键（或没解锁）⇒ 只在"上一拍还在动"时发一个 X，然后闭嘴。*/
-  if (!armed || !anyDriveHeld()) {
-    if (drvMoving) {
-      cancelRun();          /* 🔴 关键：先把排队中的 R 取消，再发 X（见 sendPair 的注释）*/
-      send('X');
-      drvMoving = false;
-      drvL = drvR = 0;
-      if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
-    }
-    return;
-  }
-
-  /* ② 按着 ⇒ 算占空比。这里**只管算**，不做任何"要不要停"的判断。
-   *
-   *  🔴 2026-10-04 第 7 版：压到最简，**一个公式，没有分支**。
-   *     前几版有"有油门时缩舵 / 没油门时放舵"的分支，还叠了死区、抵消判断 ——
-   *     分支越多越难看出到底算成了什么。现在就是：
-   *
-   *        左轮 = 油门 + 舵   ，   右轮 = 油门 − 舵
-   *
-   *     然后把"舵"按两种情况选个大小（这不是逻辑分支，只是一个数）：
-   *        · 有油门（前进/后退）⇒ 舵 = ±0.4   内轮最多降 40%，转弯同时还在走
-   *        · 没油门（只按 A/D）⇒ 舵 = ±0.8   两轮等值反号 = 原地转
-   *
-   *     对照表（基础 60%）—— **这张表必须和下面代码算出来的一致，改完要重跑**：
-   *        W     → L 0.60  R 0.60     直行前进
-   *        S     → L -0.60 R -0.60    直行后退
-   *        A     → L -0.48 R 0.48     原地左转（左轮向后、右轮向前）
-   *        D     → L 0.48  R -0.48    原地右转
-   *        W+A   → L 0.36  R 0.60     向左前方划弧（右轮快 ⇒ 车头往左）
-   *        W+D   → L 0.60  R 0.36     向右前方划弧
-   *        S+A   → L -0.60 R -0.36    后退 + 左打舵
-   *        S+D   → L -0.36 R -0.60    后退 + 右打舵
-   *        W+S   → L 0.00  R 0.00     油门抵消 → 停（不转圈）
-   *        A+D   → L 0.00  R 0.00     舵抵消 → 停
-   *     ⚠️🔴 **`raw` 的符号 2026-10-04 翻过一次（D−A / A−D），左右转整个颠倒。**
-   *        这一处**只能靠"车实际往哪转"来定**，代码本身推不出来 ——
-   *        因为它取决于电机接线 + 固件 `MOT_R_INVERT`。改完必须上车确认。 */
-  const base = KSPD();
-  const v    = keys['shift'] ? Math.min(base * 1.6, 1.0) : base;
-
-  const thr = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);   // 前进=+1 后退=-1
-  // 🔴 A（左转）= -1：左转时左轮要**变慢/反转** ⇒ 左轮 = thr + st 必须变小。
-  //    （2026-10-04 这里写成 +1，左右转整个颠倒，实测被用户抓出来。）
-  const raw = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);   // 右转=+1 左转=-1
-  const st  = raw * (thr !== 0 ? 0.4 : 0.8);               // 有油门缩小舵、没油门放大舵
-
-  const clamp = x => x > 1 ? 1 : (x < -1 ? -1 : x);
-  const l = clamp(thr + st) * v;
-  const r = clamp(thr - st) * v;
-
-  if (el) {
-    /* 🔴 把**真实按键状态**和**算出来的占空比**都打出来。
-     *    这样"车怎么动"和"它算成了什么"能当场对上，不用猜。 */
-    const nm = { w:'▲前进', s:'▼后退', a:'◀左转', d:'▶右转' };
-    const on = DRIVE_KEYS.filter(k => keys[k]).map(k => nm[k]).join(' ');
-    el.textContent = `键[${on || '无'}${keys['shift'] ? ' ⚡Shift' : ''}]`
-                   + ` → L${l.toFixed(2)} R${r.toFixed(2)}`
-                   + `　${l === 0 && r === 0 ? '（停）' : '（松手即停）'}`;
-    el.style.color = keys['shift'] ? '#f0883e' : '#3fb950';
-  }
-
-  // 目标没变就不重发（心跳只在"还按着"时刷新，这就是丢包自愈）
-  if (drvMoving && l === drvL && r === drvR) return;
-
-  drvMoving = true;
-  drvL = l; drvR = r;
-  sendPair(l, r);
-}
-
-/* 🔴🔴 L 与 R 必须错开一点发（两条粘一起有被 ESP 透传吞掉的风险），
- *     但**必须能取消** —— 否则会留下一条"孤儿 R"。
- *
- *  踩过的坑（2026-10-04，用户实测抓出来的，日志实证）：
- *      [14:42:22] > L 0.60
- *      [14:42:22] > X          ← 松开 W+D，停了
- *      [14:42:22] > R 0.60     ← 🔴 15 ms 前排队的那条 R 这时候才发出去！
- *      ⇒ 左轮停、右轮转 ⇒ 车"自己动起来"
- *     原因：`send(L); setTimeout(()=>send(R), 15);` 里那个定时器**没人保存**，
- *           所以 X / 新命令都取消不掉它。
- *
- *  ⇒ 修法：把待发的 R 存进 rTimer；**发 X 前、发新一对 L/R 前，先取消它**。
- *  ⇒ 这样"最后一条发出去的命令"永远等于"界面上显示的意图"。 */
-let rTimer = null;
-function cancelRun() {
-  if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
-  /* 🔴 2026-10-04 修：滑块那两条防抖定时器以前**没人清** ——
-     拖完滑块 80 ms 内按急停/上锁，L/R 照样发出去 ⇒ 轮子按旧值重新转。
-     t1/t2 在这里统一取消：estop / 上锁 / 键盘接管三条路就都覆盖到了。 */
-  if (t1 !== null) { clearTimeout(t1); t1 = null; }
-  if (t2 !== null) { clearTimeout(t2); t2 = null; }
-}
-function sendPair(l, r) {
-  cancelRun();                          /* 旧的 R 还没发就作废，别让它插队 */
+function sendPair(l, r){
+  cancelRun();
   send(`L ${l.toFixed(2)}`);
   rTimer = setTimeout(() => { rTimer = null; send(`R ${r.toFixed(2)}`); }, 15);
 }
-
-// 心跳：**只在有键按住时**刷一次（丢包自愈）。
-// 🔴 空闲时**什么都不发** —— 第 3 版就是无条件每 150 ms 跑一遍，
-//    车还没连上那 33 秒里照样发了 29 个 X（RX=0，全进死 socket）。
-// ⚠️ 松手那一刻的 X 由 keyup 处理器直接发（见下面），不靠心跳兜。
-setInterval(() => {
-  if (!armed) return;
-  if (!anyDriveHeld()) return;
-  driveFromKeys();
-}, 150);
-
-// 键盘驾驶的速度（占空比）：滑块 10~100 对应 0.10~1.00
-const KSPD = () => $('kspd').value / 100;
-$('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
-
-// ============================================================ 解锁 / 急停
-// 🔴 输入仲裁（2026-10-04 定稿：**按住式驾驶**，跟普通游戏一致）
-//    规矩：
-//      · 急停：清空所有方向 + 发 X。**之后不会自己复活** ——
-//        想再走就重新按住方向键（按住式，所以很自然）
-//      · 键盘：**按住有效、松开即停**（W/S/A/D），Shift = 加速档
-//      · 滑块：一动就清掉键盘方向（滑块和键盘都写 L/R，必须互斥）
-//      · 切走窗口（blur）：视为全部松手，防止切窗口后车一直跑
-//      · 关页面/刷新：sendBeacon 发 X（最后一道保险）
-//      · 连续 3 次发不出去：自动急停（防止"松手了但命令发不出去"）
-
-function setArmed(v){
-  armed = v;
-  $('sl').disabled = $('sr').disabled = !v;
-  $('btn_arm').textContent = v ? '🔒 重新锁定' : '🔓 解锁驱动';
-  $('btn_arm').className = v ? '' : 'go';
-  $('lockbar').className = v ? 'unlocked' : 'locked';
-  $('lockbar').textContent = v
-    ? '🔓 已解锁 —— 滑块/键盘会让轮子转动，注意安全'
-    : '🔒 已锁定 —— 点下面的按钮解锁后才能驱动';
-  if (!v) {
-    $('sl').value = 0; $('sr').value = 0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
-    for (const k in keys) keys[k] = false;
-    drvMoving = false;                        // 🔴 同步状态，别让心跳再补一个 X
-    drvL = drvR = 0;
-    cancelRun();                              // 🔴 上锁 = 停车，取消排队中的 R
-    send('X');
-  }
-  logLine('sys', v ? '驱动已解锁' : '驱动已锁定（已发 X）');
-}
-function estop(){
-  $('sl').value = 0; $('sr').value = 0;
-  $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
-  for (const k in keys) keys[k] = false;      // 清掉所有按着的方向
-  drvMoving = false;                          // 🔴 同步状态，别让心跳再补一个 X
-  drvL = drvR = 0;
-  cancelRun();                                // 🔴 取消排队中的 R，别让它跑在 X 后面
-  const el = $('driveinfo');
-  if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
+function estop(why){
+  cancelRun();
+  for (const k in keys) keys[k] = false;
+  drvMoving = false; drvL = drvR = 0;
+  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
+  $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车' + (why ? '（' + why + '）' : '');
   send('X');
-  logLine('sys', '⛔ 急停（方向已清空；想再走就重新按住方向键）');
 }
+$('btn_estop').onclick = () => estop('急停');
+function releaseKeys(){
+  for (const k in keys) keys[k] = false;
+  if (drvMoving){ drvMoving = false; drvL = drvR = 0; cancelRun(); send('X'); }
+  $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（键盘已交出控制）';
+}
+function driveFromKeys(){
+  if (!armed) return;
+  const v = Math.min(1, KSPD() * (keys.shift ? 1.6 : 1));
+  const thr = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
+  const st  = (keys.a ? 1 : 0) - (keys.d ? 1 : 0);      // st=+1 = 左转
+  let l, r;
+  if (thr !== 0){
+    // 混控：内轮最多降到 0.6×，不会归零打转（旧版"整段赋值"会把前一个键的意图丢掉）
+    l = thr * v + 0.4 * st * v;
+    r = thr * v - 0.4 * st * v;
+  } else if (st !== 0){
+    // 原地转：固定 0.8 是为了越过电机死区 0.42
+    l = -0.8 * st; r = 0.8 * st;
+  } else { return; }
+  l = Math.max(-1, Math.min(1, l)); r = Math.max(-1, Math.min(1, r));
+  $('sl').value = Math.round(l*100); $('sr').value = Math.round(r*100);
+  $('v_l').textContent = l.toFixed(2); $('v_r').textContent = r.toFixed(2);
+  drvMoving = true; drvL = l; drvR = r;
+  $('driveinfo').className = 'ack ok';
+  $('driveinfo').textContent = `键盘：L ${l.toFixed(2)} / R ${r.toFixed(2)}`;
+  sendPair(l, r);
+}
+function keyName(e){
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') return k;
+  if (k === 'shift') return 'shift';
+  return null;
+}
+addEventListener('keydown', (e) => {
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;   // 在输入框里打字别开车
+  if (e.code === 'Space'){ e.preventDefault(); estop('空格'); return; }
+  const k = keyName(e); if (!k) return;
+  e.preventDefault();
+  if (keys[k]) return;
+  keys[k] = true;
+  if (k === 'shift') return;
+  driveFromKeys();
+});
+addEventListener('keyup', (e) => {
+  const k = keyName(e); if (!k) return;
+  keys[k] = false;
+  if (k === 'shift') return;
+  if (anyHeld()) driveFromKeys(); else { cancelRun(); send('X'); drvMoving = false;
+    $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（松开）'; }
+});
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (drvMoving) estop('窗口失焦'); });
+setInterval(() => { if (armed && anyHeld()) driveFromKeys(); }, 150);   // 只在按着键时刷
 
-// ============================================================ 绑定
-$('btn_arm').onclick = () => setArmed(!armed);
-$('btn_stop').onclick = estop;
 $('btn_zero').onclick = () => {
-  $('sl').value=0; $('sr').value=0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
-  /* 🔴 2026-10-04 修：原来这里的 R 0 是裸 setTimeout，取消不掉 ——
-     急停后仍会补一条 R 0（和 sendPair 注释里那个"孤儿 R"是同一个坑）。改用 rTimer。 */
   cancelRun(); send('L 0');
   rTimer = setTimeout(() => { rTimer = null; send('R 0'); }, 120);
+  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
 };
+$('sl').oninput = () => { const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys();
+  clearTimeout(t1); t1 = setTimeout(() => send('L ' + v.toFixed(2)), 80); };
+$('sr').oninput = () => { const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys();
+  clearTimeout(t2); t2 = setTimeout(() => send('R ' + v.toFixed(2)), 80); };
+$('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
-let t1=null, t2=null;
-// 🔴 滑块一动就清掉键盘状态：滑块和键盘都会写 L/R，
-//    两套输入同时活着必然打架（用户点出的"其它肯定也有冲突"）。
-//    规矩：谁最后动，谁接管；动滑块 = 没收键盘。
-function releaseKeys() {
-  for (const k in keys) keys[k] = false;
-  // 🔴 滑块接管时要**立刻**把上一个键盘命令停掉。
-  //    只清 keys 不发 X 的话，车的占空比会**留在最后那个值上**一直跑
-  //    （心跳已经改成"空闲不发"了，不会再兜这个底）。
-  if (drvMoving) { drvMoving = false; drvL = drvR = 0; cancelRun(); send('X'); }
-  const el = $('driveinfo');
-  if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
-}
-$('sl').oninput = () => {
-  const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2);
-  releaseKeys();
-  clearTimeout(t1); t1 = setTimeout(()=>send('L '+v.toFixed(2)), 80);
-};
-$('sr').oninput = () => {
-  const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2);
-  releaseKeys();
-  clearTimeout(t2); t2 = setTimeout(()=>send('R '+v.toFixed(2)), 80);
-};
-
-document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd));
-
+// ---------------------------------------------------------------- 外设按钮
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, null));
 $('btn_led').onclick = () => {
   const h = $('led').value;
-  const r = parseInt(h.slice(1,3),16), g = parseInt(h.slice(3,5),16), b = parseInt(h.slice(5,7),16);
-  send(`C ${r} ${g} ${b}`);
+  send(`C ${parseInt(h.slice(1,3),16)} ${parseInt(h.slice(3,5),16)} ${parseInt(h.slice(5,7),16)}`);
 };
-$('btn_free').onclick = () => {
-  const v = $('free').value.trim();
-  if (!v) return;
-  // 手工敲 G 1 / A 1 也要先确认
-  if (/^G\s+1\b/i.test(v) && !confirmStart('巡线')) { logLine('sys', '已取消'); return; }
-  if (/^A\s+1\b/i.test(v) && !confirmStart('自动避障')) { logLine('sys', '已取消'); return; }
-  send(v);
-  $('free').value = '';
-};
-$('free').onkeydown = e => { if (e.key === 'Enter') $('btn_free').click(); };
-$('btn_clear').onclick = () => { $('log').innerHTML = ''; };
-$('btn_kstop').onclick = estop;      // 键盘驾驶区的"停车"（与急停同一个动作）
-
-// 速度环
-$('btn_go').onclick = () => {
-  if (!armed) { logLine('sys', '⚠️ 请先解锁驱动'); return; }
-  send('V ' + $('mps').value);
-};
-$('btn_stop2').onclick = () => send('X');
-
-// 启动任何"会自己跑"的模式前，先弹窗确认（用户要求：怕车没放好）
-function confirmStart(what) {
-  return confirm(
-    '⚠️ 即将开始「' + what + '」，小车会立即行驶。\n\n' +
-    '请确认：\n' +
-    '  1. 四轮已着地、场地已清空（尤其是前方和尽头）\n' +
-    '  2. 车头朝向安全方向\n' +
-    '  3. 手能随时按到急停（空格 或 ⛔ 按钮）\n\n' +
-    '确定现在开始吗？'
-  );
+$('btn_free').onclick = sendFree;
+$('free').addEventListener('keydown', e => { if (e.key === 'Enter') sendFree(); });
+function sendFree(){
+  const v = $('free').value.trim(); if (!v) return;
+  if (/^G\s+1\b/i.test(v) && !confirm('G 1 = 开始巡线，车会立刻跑。继续？')){ logLine('sys','已取消'); return; }
+  if (/^A\s+1\b/i.test(v) && !confirm('A 1 = 自动避障，车会连续跑。继续？')){ logLine('sys','已取消'); return; }
+  if (send(v)) $('free').value = '';
 }
-function startTrack() {
-  if (!armed) { logLine('sys', '⚠️ 请先解锁驱动'); return; }
-  if (!confirmStart('巡线')) { logLine('sys', '已取消启动巡线'); return; }
-  send('G S ' + $('tspd').value);
-  setTimeout(() => send('G 1'), 150);
-  logLine('sys', '巡线启动');
+
+// ---------------------------------------------------------------- SSE
+function setCar(v, addr){
+  carUp = v;
+  $('dot_car').className = 'dot' + (v ? ' car' : '');
+  $('car_txt').textContent = v ? ('小车已连接' + (addr ? ' ' + addr : '')) : '小车未连接';
 }
-function startTof() {
-  if (!armed) { logLine('sys', '⚠️ 请先解锁驱动'); return; }
-  if (!confirmStart('自动避障')) { logLine('sys', '已取消启动自动避障'); return; }
-  send('A 1');
-  logLine('sys', '自动避障启动');
+function connect(){
+  const es = new EventSource('/events');
+  es.onopen = () => { $('dot_web').className = 'dot on'; };
+  es.onerror = () => { $('dot_web').className = 'dot'; $('dot_web').title = '桥接 SSE 断开，正在重连…'; };
+  es.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.t === 'state'){ setCar(!!m.car_connected, m.car_addr); if (m.last_telem) onTelem(m.last_telem); return; }
+    if (m.t === 'car'){ setCar(!!m.connected, m.addr); logLine('sys', m.connected ? '小车已连接' : '小车断开'); return; }
+    if (m.t === 'telem'){ onTelem(m); return; }
+    if (m.t === 'tx'){ return; }                       // TX 我们本地已经打过
+    if (m.t === 'key'){ logLine('sys', `按键 ${m.from} → ${m.to}（raw=${m.raw}）`); return; }
+    if (m.t === 'line'){ if (auditOn) auditLines.push(m.line); bbMount(m.line); onCarLine(m.line); return; }
+  };
 }
-$('btn_track').onclick = startTrack;
-$('btn_tof').onclick = startTof;
-$('btn_bothstop').onclick = estop;
-
-// ============================================================ 调参面板
-// 🔴 目的：把"改参数 → 跑 → 看结果"全流程收进网页，不用串口工具。
-//    所有参数走固件已有的运行时命令（G K / G S / P），改完立即生效、不用重烧。
-//    （$ 助手函数在第 308 行已定义，这里直接用。）
-
-// 滑条 <-> 数字框 双向绑定
-function bindPair(rid, nid, scale) {
-  const r = $(rid), n = $(nid);
-  if (!r || !n) return;
-  r.oninput = () => { n.value = (r.value / scale).toFixed(2); };
-  n.oninput = () => { r.value = Math.round(parseFloat(n.value) * scale); };
-}
-bindPair('tkp_r',   'tkp',   100);
-bindPair('tkd_r',   'tkd',   100);
-bindPair('tspd_r',  'tspd2', 100);
-
-function applyTune() {
-  const kp = $('tkp').value, kd = $('tkd').value, v = $('tspd2').value;
-  send('G K ' + kp + ' ' + kd);
-  setTimeout(() => send('G S ' + v), 120);
-  $('tuneinfo').textContent = `已下发：kp=${kp} kd=${kd} 速度=${v} m/s`;
-  logLine('sys', `调参下发 kp=${kp} kd=${kd} v=${v}`);
-}
-$('btn_apply_t').onclick = () => { if (!armed) { logLine('sys','⚠️ 请先解锁驱动'); return; } applyTune(); };
-
-/* 🔴 2026-10-04 修：这条以前是 `send('G K'); send('G S 0');` ——
-   两个都错：固件里 `G K` **无参不是查询**（落进"只发 G"分支 ⇒ 读一次灰度，跟 kp/kd 无关），
-   而 `G S 0` 是**设置**、会被固件钳到 0.05 m/s ⇒ 点一下就把调好的巡线速度改坏。
-   现在只发只读的 `Q`（速度环状态 + 增益）。⚠️ 巡线 kp/kd 固件暂无查询命令，读不回来。 */
-$('btn_read_t').onclick = () => {
-  send('Q');
-  const el = $('tuneinfo');
-  if (el) el.textContent = '已发 Q：速度环增益/状态见下方日志。⚠️ 巡线 kp/kd 固件没有查询命令，读不回来';
-  logLine('sys', '读参数：已发 Q（只读）。巡线 kp/kd 需等固件加查询命令');
-};
-$('btn_apply_s').onclick = () => {
-  if (!armed) { logLine('sys','⚠️ 请先解锁驱动'); return; }
-  send('P ' + $('skp').value + ' ' + $('ski').value + ' ' + $('skd').value);
-};
-
-// ---- 参数组保存/载入（存浏览器本地，方便回退对比）
-function psetKey() { return 'car_pset_' + $('pset_name').value; }
-function refreshPsets() {
-  const sel = $('pset_list');
-  if (!sel) return;
-  const names = Object.keys(localStorage).filter(k => k.startsWith('car_pset_'))
-                  .map(k => k.slice(9));
-  sel.innerHTML = names.map(n => `<option>${n}</option>`).join('');
-}
-$('btn_pset_save').onclick = () => {
-  const data = { kp: $('tkp').value, kd: $('tkd').value, v: $('tspd2').value,
-                 skp: $('skp').value, ski: $('ski').value, skd: $('skd').value };
-  localStorage.setItem(psetKey(), JSON.stringify(data));
-  refreshPsets();
-  $('tuneinfo').textContent = '已保存参数组：' + $('pset_name').value;
-};
-$('btn_pset_load').onclick = () => {
-  const n = $('pset_list').value;
-  if (!n) return;
-  const d = JSON.parse(localStorage.getItem('car_pset_' + n) || '{}');
-  if (d.kp)  { $('tkp').value = d.kp;   $('tkp_r').value = Math.round(d.kp * 100); }
-  if (d.kd)  { $('tkd').value = d.kd;   $('tkd_r').value = Math.round(d.kd * 100); }
-  if (d.v)   { $('tspd2').value = d.v;  $('tspd_r').value = Math.round(d.v * 100); }
-  if (d.skp) $('skp').value = d.skp;
-  if (d.ski) $('ski').value = d.ski;
-  if (d.skd) $('skd').value = d.skd;
-  $('pset_name').value = n;
-  $('tuneinfo').textContent = '已载入参数组：' + n + '（点"应用"下发）';
-};
-refreshPsets();
-
-// ---- 黑匣子 / 扫参
-$('btn_bb_on').onclick  = () => { send('O 1'); $('tuneinfo').textContent = '黑匣子记录中（20 秒容量）'; };
-$('btn_bb_off').onclick = () => { send('O 0'); $('tuneinfo').textContent = '黑匣子已停止 —— 点"倒数据并分析"'; };
-$('btn_sweep').onclick = () => {
-  if (!armed) { logLine('sys','⚠️ 请先解锁驱动'); return; }
-  if (!confirmStart('上车扫参（5 组，共 20 秒，车会连续跑）')) return;
-  send('T');                                    // 关常规遥测，日志干净
-  setTimeout(() => send('G W'), 300);
-  $('tuneinfo').textContent = '扫参中…20 秒后自动停，然后点"倒数据并分析"';
-};
-$('btn_finish').onclick = () => {
-  if (!armed) { logLine('sys','⚠️ 请先解锁驱动'); return; }
-  if (!confirmStart('自动往返（到头自动掉头，来回跑）')) return;
-  send('F 1');
-};
-
-// "倒数据并分析"：倾倒黑匣子 → 把 B 行收集起来 → 交给服务端/本地算指标
-$('btn_bb_dump').onclick = async () => {
-  $('tuneresult').style.display = 'block';
-  $('tuneresult').textContent = '正在倾倒…（2000 条约需 25 秒，请勿操作）';
-  bbLines = [];
-  bbCollecting = true;
-  send('O D');
-  setTimeout(() => {
-    bbCollecting = false;
-    const a = analyzeBB(bbLines);
-    $('tuneresult').textContent = a;
-    logLine('sys', `倒数据完成，共 ${bbLines.length} 条`);
-  }, 28000);
-};
-
-
-// （driveFromKeys 的实现在上面「键盘驾驶」段，这里不再重复定义 ——
-//   踩过的坑：同一函数定义两次，函数声明提升导致**后一个覆盖前一个**，
-//   我改的那份被旧版默默顶掉，表现就是"改了没用"。）
-
-window.addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
-  // 🔴 带 Ctrl/Alt/Win 的不算驾驶键 —— 否则 Ctrl+S（保存页面）、Alt+W 会被当成开车。
-  //    注意 Shift **不在此列**：它是我们的加速档，必须放行。
-  if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (k === ' ') { e.preventDefault(); estop(); return; }
-  if (document.activeElement.tagName === 'INPUT') return;   // 在输入框里打字，别当驾驶键
-
-  // Shift = 加速档（按住有效）。它不参与"方向"，单独处理。
-  if (k === 'shift') { if (!keys['shift']) { keys['shift'] = true; driveFromKeys(); } return; }
-
-  if (['w','a','s','d'].includes(k)) {
-    e.preventDefault();
-    // 🔴 按住式（hold）：跟普通游戏一样 —— 按住走、松开停。
-    //    · e.repeat 直接无视（浏览器连发 keydown 不代表新按键）
-    //    · 这里**不翻转**状态，只置 true ⇒ 连发多少次都不会"忽走忽停"
-    //      （切换式就是死在这一点上，见上面 driveFromKeys 的历史注释）
-    if (e.repeat) return;
-    keys[k] = true;
-    driveFromKeys();
-  }
-});
-// 松键 = 立刻停这一路（hold 模型的核心）
-// ⚠️ 先重算再发：多键组合时（如 W+A）松开 A 要**继续走 W**，不能停车。
-window.addEventListener('keyup', e => {
-  const k = e.key.toLowerCase();
-  if (k === 'shift') { keys['shift'] = false; driveFromKeys(); return; }
-  if (['w','a','s','d'].includes(k)) {
-    e.preventDefault();
-    keys[k] = false;
-    driveFromKeys();          // 内部判断：还按着别的键就继续走，全松开才发 X
-  }
-});
-// 切走窗口 / 失焦：视为全部松手（否则切到别的窗口车会一直跑）
-window.addEventListener('blur', () => {
-  for (const k in keys) keys[k] = false;
-  if (armed) driveFromKeys();
-});
-// 关页面/刷新就停车
-window.addEventListener('beforeunload', () => {
-  try{ navigator.sendBeacon('/cmd', 'X'); }catch(e){}
-});
-
-// ============================================================ 启动
-logLine('sys', '控制台已加载。解锁后才可驱动；急停 = 空格 或 ⛔ 按钮。');
 connect();
-drawPose();
-setInterval(()=>{ if (lastTelem) $('h_age').textContent = '最后遥测 ' + ((Date.now() - lastTelem.ms - (Date.now()-performance.now())) | 0) + 'ms'; }, 1000);
 
-// ---- 版本检测：服务端页面变了就提示刷新
-// 🔴 为什么要有它：我改完 index.html 后，浏览器仍跑**旧脚本**（页面不会自动重载 JS），
-//    表现为"改了没用"，排查很久。现在每 5 秒问一次版本，不一致就亮红。
-const MY_VER = document.querySelector('script[data-ver]')?.dataset.ver || '?';
-function checkVer() {
-  fetch('/ver').then(r => r.text()).then(v => {
-    const el = $('h_ver');
-    if (!el) return;
-    if (v.trim() !== MY_VER) {
-      el.textContent = 'v' + MY_VER + ' → ' + v.trim() + ' 点我刷新';
-      el.style.cursor = 'pointer';
-      el.style.background = '#3d1518';
-      el.style.color = '#ff9d95';
-      el.onclick = () => location.reload(true);
-    } else {
-      el.textContent = 'v' + MY_VER;
-    }
-  }).catch(()=>{});
+// ---------------------------------------------------------------- 遥测处理
+const hist = { l: [], r: [] };
+function onTelem(m){
+  lastTelemAt = performance.now();
+  if (m.vbat !== undefined) $('h_vbat').textContent = m.vbat.toFixed(2);
+  const lr = (m.encl / CPR * 60), rr = (m.encr / CPR * 60);
+  $('t_lrpm').textContent = lr.toFixed(0);
+  $('t_rrpm').textContent = rr.toFixed(0);
+  $('t_lspd').textContent = (m.encl / CPS_PER_MPS).toFixed(2);
+  $('t_enc').textContent = `${m.encl >= 0 ? '+' : ''}${m.encl} / ${m.encr >= 0 ? '+' : ''}${m.encr}`;
+  $('t_duty').textContent = `${m.l.toFixed(2)} / ${m.r.toFixed(2)}`;
+  $('t_key').textContent = `KEY${m.key || '—'} · ${m.wifi}`;
+  $('t_tof').textContent = (m.tof === null || m.tof === undefined) ? '--' : m.tof;
+  $('t_spd').textContent = m.spd ? `${m.spd.tgt[0].toFixed(0)}/${m.spd.tgt[1].toFixed(0)} → ${m.spd.act[0].toFixed(0)}/${m.spd.act[1].toFixed(0)} cps` : '关';
+  $('t_trk').textContent = (m.trk !== undefined) ? `${m.trk.toFixed(3)}${m.lost ? ' 丢线' : ''} 0x${(m.bm||0).toString(16).padStart(2,'0')}` : '关';
+  $('t_auto').textContent = m.auto || '关';
+  $('t_imu').textContent = (m.imerr !== undefined) ? `掉线 err=${m.imerr}` : '正常';
+  $('t_yaw').textContent = (m.yaw !== undefined) ? m.yaw.toFixed(1) : '—';
+  if (m.distl !== undefined) $('t_odom').textContent = `${m.distl}/${m.distr} mm`;
+  hist.l.push(lr); hist.r.push(rr);
+  if (hist.l.length > 120){ hist.l.shift(); hist.r.shift(); }
+  drawChart(); drawPose(m);
 }
-checkVer();
-setInterval(checkVer, 5000);
+setInterval(() => {
+  const age = lastTelemAt ? (performance.now() - lastTelemAt) : Infinity;
+  $('h_age').textContent = !lastTelemAt ? '—' : (age < 3000 ? (age/1000).toFixed(1) + ' s 前' : '⚠️ ' + (age/1000).toFixed(0) + ' s 无数据');
+}, 500);
+
+// ---------------------------------------------------------------- 画曲线
+function drawChart(){
+  const c = $('chart'), dpr = devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
+  const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const all = hist.l.concat(hist.r);
+  const mx = Math.max(100, ...all.map(Math.abs)) * 1.1;
+  const n = hist.l.length;
+  g.strokeStyle = '#2a333d'; g.beginPath(); g.moveTo(0, h/2); g.lineTo(w, h/2); g.stroke();
+  const line = (arr, color) => {
+    g.strokeStyle = color; g.lineWidth = 1.6; g.beginPath();
+    arr.forEach((v,i) => { const x = n<=1?0:i/(n-1)*w, y = h/2 - v/mx*(h/2-8); i?g.lineTo(x,y):g.moveTo(x,y); });
+    g.stroke();
+  };
+  line(hist.l, '#58a6ff'); line(hist.r, '#3fb950');
+  g.fillStyle = '#8b949e'; g.font = '11px monospace';
+  g.fillText(`±${mx.toFixed(0)} rpm`, 6, 12);
+}
+$('chart_clr').onclick = () => { hist.l = []; hist.r = []; drawChart(); };
+
+// ---------------------------------------------------------------- 画姿态
+function drawPose(m){
+  const c = $('pose'), dpr = devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
+  const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const cx = w/2, cy = h*0.62;
+  // TOF 扇形（车头朝上）
+  if (m && m.tof){
+    const R = Math.min(h*0.5, 120) * Math.min(1, m.tof/2500);
+    const grad = g.createRadialGradient(cx, cy-18, 4, cx, cy-18, Math.max(R, 6));
+    grad.addColorStop(0, 'rgba(88,166,255,.35)'); grad.addColorStop(1, 'rgba(88,166,255,0)');
+    g.fillStyle = grad; g.beginPath(); g.moveTo(cx, cy-18);
+    g.arc(cx, cy-18, Math.max(R,6), -Math.PI*0.75, -Math.PI*0.25); g.closePath(); g.fill();
+  }
+  // 车体
+  g.fillStyle = '#1c232c'; g.strokeStyle = '#3d4a57'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(cx-22, cy+34); g.lineTo(cx+22, cy+34); g.lineTo(cx+30, cy-20); g.lineTo(cx-30, cy-20); g.closePath();
+  g.fill(); g.stroke();
+  // 8 路灰度条（bit0=X1 在左）
+  const bm = (m && m.bm) || 0;
+  for (let i = 0; i < 8; i++){
+    const on = (bm >> i) & 1;
+    const x = cx - 28 + i*8;
+    g.fillStyle = on ? '#3fb950' : '#6e7681';
+    g.fillRect(x, cy-32, 6, 8);
+  }
+  g.fillStyle = '#8b949e'; g.font = '11px monospace';
+  g.fillText('灰度 0x' + bm.toString(16).padStart(2,'0'), 8, h-8);
+  g.fillText(m && m.tof ? ('TOF ' + m.tof + ' mm') : 'TOF --', w-96, h-8);
+  // 航向指针
+  const yaw = (m && m.yaw !== undefined) ? m.yaw : 0;
+  const a = (-90 + yaw) * Math.PI/180;
+  g.strokeStyle = '#d29922'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy);
+  g.lineTo(cx + Math.cos(a)*26, cy + Math.sin(a)*26); g.stroke();
+  // 速度条
+  if (m && m.spd){
+    const p = Math.min(1, Math.abs(m.spd.act[0])/6000);
+    g.fillStyle = '#58a6ff'; g.fillRect(8, 8, 90*p, 6);
+    g.strokeStyle = '#2a333d'; g.strokeRect(8.5, 8.5, 90, 6);
+  }
+}
+
+// ---------------------------------------------------------------- 页面版本自检
+// 服务端 /ver 每次现读 index.html 的 data-ver；不一致就提示刷新（治"改了页面但浏览器跑旧脚本"）
+const MY_VER = (document.querySelector('script[data-ver]') || {}).dataset?.ver || '?';
+(async function verLoop(){
+  try {
+    const v = (await (await fetch('/ver', {cache:'no-store'})).text()).trim();
+    const el = $('h_ver');
+    if (v !== MY_VER){ el.textContent = `⚠️ 页面 ${MY_VER} ≠ 服务器 ${v} —— 请刷新`; el.style.color = 'var(--warn)'; }
+    else { el.textContent = `页面 ${MY_VER}`; el.style.color = ''; }
+  } catch (e) { /* 桥接没起来时静默 */ }
+  setTimeout(verLoop, 5000);
+})();
+
+// ---------------------------------------------------------------- 黑匣子
+let bbOn = false, bbLines = [];
+const BB_RE = /B,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?:,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?:,(-?\d+),(-?\d+))?(?:,[-0-9,]*)?)?/;
+$('bb_on').onclick  = () => { send('O 1', 'tuneinfo'); bbOn = true; bbLines = []; };
+$('bb_off').onclick = () => { send('O 0', 'tuneinfo'); bbOn = false; };
+$('bb_stat').onclick = () => send('O S', 'tuneinfo');
+$('bb_dump').onclick = () => { bbLines = []; bbOn = true; send('O D', 'tuneinfo');
+  setTimeout(() => { bbOn = false; analyzeBB(); }, 26000); };
+$('sweep').onclick = () => { if (confirm('上车扫参：5 组 × 4 秒，车会自己跑，且会覆盖 kp/kd/基础速度。继续？')) send('G W', 'tuneinfo'); };
+function bbMount(line){
+  if (bbOn && /B,-?\d+,/.test(line)){
+    const m = BB_RE.exec(line); if (!m) return;
+    const g = Array.from({length:16}, (_, i) => Number(m[i+1] ?? 0));
+    bbLines.push({ t:g[0], tgt:g[1], act:g[2], out:g[3]/1000, err:g[4], actR:g[5], outR:g[6]/1000,
+      hdg:g[7]/10, yaw:g[8]/10, turn:g[9], trk:g[10]/1000, steer:g[11]/1000, bits:g[12], tag:g[13],
+      odomL:g[14], odomR:g[15] });
+  }
+}
+// 列格式真相源：tools/黑匣子格式.md（行首 B + 16 个数字；老格式缺尾组时补 0）
+function analyzeBB(){
+  const el = $('tuneresult'); el.style.display = 'block';
+  if (!bbLines.length){
+    el.textContent = '没有抓到黑匣子数据。\n用法：O 1 开始记 → 跑一段 → O D 倾倒（本页会自动收集 26 秒并分析）';
+    return;
+  }
+  const rms = (a) => Math.sqrt(a.reduce((s,v) => s + v*v, 0) / Math.max(a.length,1));
+  const byTag = new Map();
+  for (const s of bbLines){ if (!byTag.has(s.tag)) byTag.set(s.tag, []); byTag.get(s.tag).push(s); }
+  const dt = (bbLines[bbLines.length-1].t - bbLines[0].t) / 1000;
+  let out = `抓到 ${bbLines.length} 条，约 ${dt.toFixed(1)} s（100 Hz）\n`;
+  out += `\n═══ 按 tag 分组（扫参时 tag = 组号×1000 + kp×100，见 track.c:245）\n`;
+  out += ` 组    tag    kp    条数    丢线   偏差RMS   转向饱和%    里程增量 L/R (mm)\n`;
+  out += ` ──────────────────────────────────────────────────────────────────────────\n`;
+  for (const [tag, a] of [...byTag.entries()].sort((x,y) => x[0]-y[0])){
+    const kp  = (tag % 1000) / 100, grp = Math.floor(tag / 1000);
+    const lost = a.filter(s => s.bits === 0).length;
+    const sat  = a.filter(s => Math.abs(s.steer) >= TRK_STEER_MAX - 1e-3).length;
+    const dL = a[a.length-1].odomL - a[0].odomL, dR = a[a.length-1].odomR - a[0].odomR;
+    out += ` ${String(grp).padStart(2)} ${String(tag).padStart(6)} ${kp.toFixed(2).padStart(6)}` +
+           ` ${String(a.length).padStart(7)} ${String(lost).padStart(7)}` +
+           ` ${rms(a.map(s => s.trk)).toFixed(4).padStart(9)}` +
+           ` ${(sat/a.length*100).toFixed(1).padStart(10)}` +
+           `      ${String(dL).padStart(6)} / ${String(dR).padStart(6)}\n`;
+  }
+  out += `\n怎么看：丢线越少越好；偏差 RMS 越小越稳；转向饱和% 高 ⇒ 限幅顶住了（该改 TRK_STEER_MAX）；`;
+  out += `\n左右里程差 大 ⇒ 车在跑偏或打滑。\n⚠️ 里程列是 int16，±32767 mm（±32.8 m）就绕回（要跑整圈得看 O P）。`;
+  el.textContent = out;
+  logLine('sys', `黑匣子分析完成：${bbLines.length} 条`);
+}
 </script>
 </body>
 </html>

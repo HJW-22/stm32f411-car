@@ -265,6 +265,11 @@ def handle_car_line(line):
             telem['lost'] = bool(d.get('lost'))
         if d.get('tof') is not None:           # 测距
             telem['tof'] = None if d['tof'] == '--' else int(d['tof'])
+        # 🔴 2026-10-05 修：DIST 一直在正则里（77 行），但**从来没进过 telem 字典** ——
+        #    网页拿不到里程。P1 的 DIST= 白加了。顺序敏感的正则 + 漏赋值 = 静默丢字段。
+        if d.get('distl') is not None:         # P1 里程：DIST=左/右mm
+            telem['distl'] = int(d['distl'])
+            telem['distr'] = int(d['distr'])
         if d.get('yaw') is not None:           # 航向角（度）
             telem['yaw'] = float(d['yaw'])
         if d.get('imerr') is not None:         # IMU 掉线（网页据此提示）
