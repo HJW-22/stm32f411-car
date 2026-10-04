@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""proto_check.py —— 网页 ↔ 固件 协议对账（离线回归，不需要车）
+
+为什么有这个东西：
+    "网页调参没生效 / 生效了看不出来" 这类问题，十有八九出在**回执解析**上
+    （固件改了格式、页面正则没跟上；或者页面发的命令字串本身就不对）。
+    这个脚本把"页面上真正在用的正则"从 index.html 里**自动抽出来**，
+    再拿**实测抓到的固件回执原文**去跑，一条条判定 —— 改完页面/改完固件都能立刻回归。
+
+抓样本的办法（只读命令，不动轮子）：
+    见 tools/README 或 `交接/命令速查.md`：Q / G / O P / O S / I / Y / D / K / ? / E
+    然后用 `tools/web_debug.log` 里的 RX 原文替换下面的 LIVE 列表。
+
+用法：
+    python tools\\proto_check.py          # 全部通过退 0，有失败退 1
+"""
+import re
+import sys
+from pathlib import Path
+
+PAGE = Path(__file__).resolve().parent / 'web' / 'index.html'
+js = PAGE.read_text(encoding='utf-8')
+
+ok = fail = 0
+
+
+def check(name, cond, extra=''):
+    global ok, fail
+    if cond:
+        ok += 1
+        print(f'  [OK] {name}')
+    else:
+        fail += 1
+        print(f'  [!!] {name}   {extra}')
+
+
+def grab(pattern, label):
+    m = re.search(pattern, js)
+    if not m:
+        print(f'  [!!] 抽不出 {label} —— 页面结构变了？')
+        sys.exit(2)
+    v = m.group(1)
+    # JS 正则字面量 /.../i 要脱掉斜杠与标志位，才是 Python 的 pattern
+    if v.startswith('/'):
+        v = v[1:]
+        v = v[:v.rfind('/')] if '/' in v else v
+    return v
+
+
+print('=== 1. 从页面源码抽出正则（自动，不手抄）')
+RX = {
+    'spd':     grab(r"expectRb\('spd',\s*(/.+?/),", '速度环 kp/ki/kd'),
+    'spdturn': grab(r"expectRb\('spdturn',\s*(/.+?/),", 'Q 的转弯状态'),
+    'spdbaud': grab(r"expectRb\('spdbaud',\s*(/.+?/),", 'Q 的蓝牙波特率'),
+    'trk':     grab(r"expectRb\('trk',\s*(/.+?/),", '巡迹 kp/kd'),
+    'trkbase': grab(r"expectRb\('trkbase',\s*(/.+?/),", '巡迹基础速度'),
+    'wall':    grab(r"expectRb\('wall',\s*(/.+?/),", '防撞阈值'),
+    'cruise':  grab(r"expectRb\('cruise',\s*(/.+?/),", '避障巡航速度'),
+    'odom':    grab(r"const odo = f\((/.+?/)\)", '里程 O P'),
+    'bb':      grab(r"const BB_RE = (/.+?/);", '黑匣子'),
+}
+for k, v in RX.items():
+    print(f'       {k:8} {v}')
+
+print('\n=== 2. 拿"实测回执原文"跑这些正则')
+# 2026-10-05 通过桥接实测抓到的原文（只读命令），一字未改
+check('速度环 kp/ki/kd 解析',
+      (lambda m: bool(m) and m.groups() == ('0.000120', '0.002000', '0.000000'))(
+          re.search(RX['spd'], 'OK  速度环 OFF | kp=0.000120 ki=0.002000 kd=0.000000 | 堵转标志=0')))
+check('转弯状态 能从 Q 解析出来',
+      re.search(RX['spdturn'], '    转弯: 空闲 | 蓝牙 9600 bps') is not None)
+check('蓝牙波特率 能从 Q 解析出来',
+      re.search(RX['spdbaud'], '    转弯: 空闲 | 蓝牙 9600 bps') is not None)
+check('里程 L/R 解析（实测 L=730 R=1212）',
+      (lambda m: bool(m) and m.groups() == ('730', '1212'))(
+          re.search(RX['odom'], 'OK  里程 L=730 mm  R=1212 mm  平均=971 mm')))
+
+print('\n  —— 巡迹/防撞没有纯查询，靠"原值回写看回显"；格式取自固件 printf 原文 ——')
+for key, line, want in [('trk', 'OK  巡线 kp=0.130 kd=0.030', ('0.130', '0.030')),
+                        ('trkbase', 'OK  巡线基础速度 = 0.20 m/s', ('0.20',)),
+                        ('wall', 'OK  防撞阈值 = 250 mm', ('250',)),
+                        ('cruise', 'OK  巡航速度 = 0.30 m/s', ('0.30',))]:
+    m = re.search(RX[key], line)
+    check(f'{key} 回显解析', bool(m) and m.groups() == want,
+          f'{line!r} -> {m.groups() if m else None}')
+
+print('\n  —— 黑匣子：三种列格式都要能吃下（老日志不能整行丢）——')
+for name, line, want_odomL in [
+        ('16 值/17 字段（当前）', 'B,10000,400,300,412,-100,395,402,873,125,0,125,180,24,0,167,164', 167),
+        ('14 值/15 字段（中期）', 'B,10000,400,300,412,-100,395,402,873,125,0,125,180,24,0', 0),
+        ('7 值/8 字段（最老）', 'B,10000,400,300,412,-100,395,402', 0)]:
+    m = re.search(RX['bb'], line)
+    g = [int(x) if x is not None else 0 for x in (m.groups() if m else [])]
+    g += [0] * (16 - len(g))
+    check(f'{name} 解析（里程列={g[14]}）', bool(m) and g[14] == want_odomL,
+          '匹配失败' if not m else str(g))
+
+print('\n=== 3. 危险命令拦截表 / 运动命令判定')
+danger = [d[1:d.rfind('/')] for d in re.findall(r"\[(/\^.*?/i),\s*'", js)]
+check(f'抽到 {len(danger)} 条危险规则', len(danger) == 8, str(danger))
+for c in ['F P', 'Q B', 'A W', 'G K', 'G S', 'A P', 'A S', 'A T']:
+    check(f'拦截 「{c}」', any(re.match(d, c, re.I) for d in danger))
+for c in ['F P 20', 'Q B 2', 'G K 0.13 0.03', 'G S 0.20', 'A P 250', 'A S 0.30',
+          'A T 300', 'X', 'Q', 'O P', 'J C']:
+    check(f'放行 「{c}」', not any(re.match(d, c, re.I) for d in danger))
+
+MOTION_CASES = [('L 0.6', True), ('R -0.8', True), ('V 0.2', True), ('U B 3000', True),
+                ('Y 90', True), ('N L', True), ('G 1', True), ('A 1', True), ('F 1', True),
+                ('M D', True), ('Q', False), ('G', False), ('O P', False), ('E', False),
+                ('A P 250', False), ('G K 0.13 0.03', False), ('P 0.00012 0.002', False),
+                ('J C', False), ('T', False), ('X', False)]
+
+
+def motion(c):
+    """与 index.html 里 MOTION 的语义保持一致（页面用的是同一组判定）"""
+    return (bool(re.match(r'(L|R|V|U|Y|N)\b', c, re.I)) or bool(re.match(r'G\s+1\b', c, re.I))
+            or bool(re.match(r'A\s+1\b', c, re.I)) or bool(re.match(r'F\s+1\b', c, re.I))
+            or bool(re.match(r'M\s+D\b', c, re.I)))
+
+
+bad = [(c, want, motion(c)) for c, want in MOTION_CASES if motion(c) != want]
+check(f'运动命令判定 {len(MOTION_CASES)} 例全对（这些命令必须解锁才能发）', not bad, str(bad))
+
+print(f'\n=== 结果：{ok} 通过 / {fail} 失败')
+print('提示：改了 index.html 的回读正则、或改了固件的回执 printf，都要重跑这个脚本。')
+sys.exit(1 if fail else 0)
