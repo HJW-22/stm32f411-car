@@ -38,13 +38,15 @@ check('仪表盘有 4 张卡：外设 / 俯视图 / 一键对账 / 命令台',
       dCards.length === 4 &&
       ['外设', '俯视图', '一键对账', '命令台']
         .every(k => dCards.some(c => c.includes(k))), dCards.join(' | '));
-check('调参台有 6 张卡：调参 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 一键对账 / 命令台',
-      tCards.length === 6 && tCards[0].includes('调参') &&
-      ['闭环', '黑匣子', '转速曲线', '一键对账', '命令台']
+/* 2026-10-05：防撞/避障 从标签页里独立成卡（原来长文案会顶出去）*/
+check('调参台有 7 张卡：调参 / 防撞·避障 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 命令台 / 一键对账',
+      tCards.length === 7 && tCards[0].includes('调参') &&
+      ['防撞', '闭环', '黑匣子', '转速曲线', '一键对账', '命令台']
         .every(k => tCards.some(c => c.includes(k))), tCards.join(' | '));
-check('调参台只剩调参那一组标签（4 个）',
-      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="wall"']
-        .every(k => tune.includes(k)) && !tune.includes('data-t2'));
+/* 防撞已经独立成卡 ⇒ 标签页只剩 3 个（速度环/巡迹环/转向环）*/
+check('调参标签剩 3 个（防撞已独立成卡）',
+      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"'].every(k => tune.includes(k)) &&
+      !tune.includes('data-ltab="wall"') && !tune.includes('data-t2'));
 
 console.log('\n=== 2. 仪表盘该有的控件');
 for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
@@ -85,6 +87,23 @@ check('页面二：对账在命令台下面',
 check('两页各有一份对账（id 重复是刻意的：每页各自找自己那页的元素）',
       dash.split('id="btn_audit"').length - 1 === 1 &&
       tune.split('id="btn_audit"').length - 1 === 1);
+
+console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，太杂乱"）');
+{
+  const OLD = ['class="p"', 'class="g"', 'class="d "'];
+  check('两页都没有旧的按钮类（p / g / d）',
+        OLD.every(k => !dash.includes(k) && !tune.includes(k)),
+        OLD.filter(k => dash.includes(k) || tune.includes(k)).join(' '));
+  check('定义了四类角色 primary/success/danger + 按钮网格 .btnrow',
+        dash.includes('button.primary{') && dash.includes('button.success{') &&
+        dash.includes('button.danger{') && dash.includes('.btnrow{'));
+  check('三个环的按钮数量与顺序一致（应用 → 回读 → 启动 → 停止）',
+        /id="apply_spd"[\s\S]{0,200}id="read_spd"/.test(tune) &&
+        /id="apply_trk"[\s\S]{0,300}id="read_trk"[\s\S]{0,300}id="track_on"[\s\S]{0,300}id="track_off"/.test(tune) &&
+        /id="y_go"[\s\S]{0,300}id="y_read"/.test(tune));
+  check('防撞/避障 是独立卡片（有自己的 h2 与回执行）',
+        tune.includes('<h2>防撞 / 避障') && tune.includes('id="ack_wall"'));
+}
 
 console.log('\n=== 5. 两页互链 + 版本自检各自的文件');
 check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"'));
