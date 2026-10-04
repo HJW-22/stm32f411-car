@@ -88,6 +88,7 @@ _state = {
     'last_rx': 0.0,
     'pending': 0,             # 🔴 已发出、还没收到回执的命令数（链路判死选阈值用）
     'car_stale': False,       # 🔴 2026-10-04：TCP 还在、但车已经不吭声了（见 link_liveness）
+    'telem_off': False,       # 🔴 2026-10-05：遥测被 `T` 关掉了（车不再打周期行，≠ 链路死）
 }
 _car_sock = None
 
@@ -127,11 +128,40 @@ STALE_BUSY_MS = 800      # 刚发过命令时的判死阈值
 #    那时再用严阈值就会误报（我第二版就是这么错的）。
 _last_stale_probe = 0.0
 
+# 🔴 2026-10-05 实测事故（用户原话："怎么连不上了，在我点了遥测开关后？冷重启也不行"）：
+#    `T` 把遥测关掉后，车**不再打 1 Hz 周期行** ⇒ 上一版的规则（"2.5 s 没收到行 = 死"）
+#    立刻把链路判死；而 send_to_car 又**把那条能把遥测开回来的 T 一起拦掉** ⇒ 自锁死，
+#    页面只能显示"链路哑了"，重启桥接也没用（车那边遥测标志还是关的）。
+#    两条修正：
+#      ① 判死之前先**敲一下链路**：发 `K`（读按键，无副作用、一行回执）。
+#         车答了 ⇒ 链路活着（它只是"没主动说话"）⇒ 永远不判死；连敲几次都不响才算死。
+#      ② 判死期间也**放行只读/救链路命令**（见 STALE_ALLOW）——它们不可能让车动；
+#         动力命令仍然一条不放（防"积压 → 重连回放"，理由见 send_to_car 的注释）。
+PROBE_CMD = 'K'                # 读按键：无副作用、一行回执
+PROBE_EVERY_S = 2.0            # 判死窗口内每隔多久敲一次
+PROBE_GIVEUP = 3               # 连敲不响几次才真判死
+STALE_ALLOW = {'T', 'Q', 'K', 'I', 'E', '?', 'D', 'M 1', 'O S', 'O P'}
+_probe_misses = 0
+
+
+def _raw_send(text):
+    """直接写车的 socket（**绕开** stale 拦截）—— 只给"敲链路"这种无副作用探针用。
+    故意**不计入 pending**：探针的回执不是哪条命令的回执。"""
+    with _lock:
+        s = _car_sock
+    if s is None:
+        return False
+    try:
+        s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
+        return True
+    except OSError:
+        return False
+
 
 def link_liveness():
     """链路活性巡检：车不吭声超时 ⇒ 判死 + 广播给网页。
     ⚠️ 只在"TCP 还连着"时判（真断开有 car_thread 的 finally 处理）。"""
-    global _last_stale_probe
+    global _last_stale_probe, _probe_misses
     now = time.time()
     with _lock:
         conn = _state['car_connected']
@@ -143,18 +173,33 @@ def link_liveness():
     threshold = STALE_BUSY_MS if pending > 0 else STALE_IDLE_MS
     silence_ms = (now - last_rx) * 1000.0
     dead = silence_ms > threshold
-    if dead and not stale:
+
+    if not dead:
+        _probe_misses = 0
+        if stale:
+            with _lock:
+                _state['car_stale'] = False
+            log('*** 链路恢复：车又开始说话了 ⇒ 恢复下发 ***')
+            broadcast({'t': 'car', 'connected': True, 'stale': False})
+        return
+
+    # 静默超时：**先敲一下再判死**（遥测关掉时车本来就不主动说话，但它是活的）
+    if now - _last_stale_probe >= PROBE_EVERY_S:
+        _last_stale_probe = now
+        if _raw_send(PROBE_CMD):
+            _probe_misses += 1
+            log(f'?? 静默 {silence_ms:.0f} ms ⇒ 敲链路 "{PROBE_CMD}"'
+                f'（第 {_probe_misses}/{PROBE_GIVEUP} 次）')
+    if _probe_misses < PROBE_GIVEUP:
+        return
+    if not stale:
         with _lock:
             _state['car_stale'] = True
-        log(f'*** 链路哑了：{silence_ms:.0f} ms 没收到车的任何一行'
+        log(f'*** 链路哑了：{silence_ms:.0f} ms 没收到任何一行，敲了 {_probe_misses} 次也不回'
             f'（阈值 {threshold} ms，未回执命令 {pending} 条）'
-            f'⇒ 暂停下发命令（防命令积压、重连后被回放）***')
+            f'⇒ 暂停下发**动力**命令（防命令积压、重连后被回放）；'
+            f'只读命令与 T 仍可发 ***')
         broadcast({'t': 'car', 'connected': True, 'stale': True})
-    elif not dead and stale:
-        with _lock:
-            _state['car_stale'] = False
-        log('*** 链路恢复：车又开始说话了 ⇒ 恢复下发 ***')
-        broadcast({'t': 'car', 'connected': True, 'stale': False})
 
 
 def now_str():
@@ -221,10 +266,14 @@ def send_to_car(text):
         last_rx = _state['last_rx']
     if s is None:
         return False, '小车未连接'
-    if stale:
+    if stale and text.strip() in STALE_ALLOW:
+        pass                      # 只读/救链路命令照发（否则"关遥测⇒判死⇒连 T 都不许发"自锁死）
+    elif stale:
+        hint = ('　⚠️ 遥测被你关掉了 ⇒ 车不再打周期行（不是坏了）：'
+                '点"遥测开关"或直接发 T 就能恢复。' if _state.get('telem_off') else '')
         return False, (f'链路哑了（{(time.time()-last_rx)*1000:.0f} ms 没收到车的回话）'
-                       f'：已暂停下发，防止命令积压后被回放。'
-                       f'车端看门狗会自己停车；等链路恢复再操作')
+                       f'：已暂停下发**动力**命令，防止命令积压后被回放。'
+                       f'车端看门狗会自己停车。只读命令（Q / K / I / E / ? / D）和 T 仍然可以发。' + hint)
     try:
         s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
     except OSError as e:
@@ -325,6 +374,12 @@ def handle_car_line(line):
         return
     _state['last_line'] = line
     _state['last_rx'] = time.time()
+    # `T` 的回执（"OK  遥测 关/开"）：记住遥测是否被关掉 —— 关掉之后车不再打周期行，
+    # 判死逻辑与提示都要靠这个标志（见 link_liveness / send_to_car）。
+    if '遥测 关' in line:
+        _state['telem_off'] = True
+    elif '遥测 开' in line:
+        _state['telem_off'] = False
     # 🔴 收到车的任何一行 ⇒ 之前发的命令就算有了回话（回到宽松阈值）。
     #    不精确匹配"哪条命令对哪行" —— 这里只要判"车还在不在"。
     if _state.get('pending', 0) > 0:

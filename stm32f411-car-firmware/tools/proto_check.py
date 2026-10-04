@@ -227,8 +227,21 @@ if _m and _mb:
     check(f'  空闲阈值 {_idle} ms > 2×遥测周期（1000 ms）⇒ 不会在两次遥测之间误判',
           2000 <= _idle <= 5000, f'idle={_idle}')
     check(f'  刚发过命令时更严（{_busy} ms，那时应该有回执）', 300 <= _busy <= _idle, f'busy={_busy}')
-check('链路哑了就拒绝下发（含停车命令，理由见 send_to_car 的注释）',
-      bool(re.search(r'if stale:\s*\n\s*return False', _pj)), 'send_to_car 里没有 stale 拒绝')
+check('链路哑了只拦**动力**命令，只读/救链路命令放行',
+      bool(re.search(r"if stale and text\.strip\(\) in STALE_ALLOW:", _pj)) and
+      bool(re.search(r"elif stale:", _pj)),
+      'send_to_car 里没有 STALE_ALLOW 放行分支')
+_allow = re.search(r'STALE_ALLOW = \{([^}]*)\}', _pj)
+check('放行清单不含任何动力命令（L/R/V/U/G/A/F/Y 一个都不能有）',
+      bool(_allow) and not re.search(r"'[LRVUGAFY][^']*'", _allow.group(1)),
+      _allow.group(1) if _allow else '没找到 STALE_ALLOW')
+check('放行的是**无参** D（"D 0.5 0.5" 这种动力命令不在内）',
+      bool(_allow) and "'D'" in _allow.group(1) and "'D " not in _allow.group(1))
+check('判死之前先敲链路（发 K 探针），连敲不响才判死',
+      'PROBE_CMD' in _pj and bool(re.search(r"if _probe_misses < PROBE_GIVEUP:", _pj)),
+      '没有"先敲后判死"逻辑')
+check('遥测被 T 关掉时提示说人话（不再让用户以为车坏了）',
+      "'telem_off'" in _pj and '遥测被你关掉了' in _pj)
 check('活性巡检线程已挂上', 'liveness_thread' in _pj and 'target=liveness_thread' in _pj)
 check('车端有静默的 `-` 命令（重同步用：必须无副作用、不回执）',
       bool(re.search(r"case '-':", _cmdc)))
