@@ -19,6 +19,7 @@ const vm = require('vm');
 const WEB = path.join(__dirname, 'web');
 const dash = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
 const tune = fs.readFileSync(path.join(WEB, 'tune.html'), 'utf8');
+const audit = fs.readFileSync(path.join(WEB, 'audit.html'), 'utf8');
 
 let pass = 0, fail = 0;
 const check = (name, cond, extra = '') => {
@@ -34,14 +35,15 @@ console.log('  仪表盘：' + dCards.join(' | '));
 console.log('  调参台：' + tCards.join(' | '));
 /* 2026-10-05 最终布局：左列=对账/外设，中列=俯视图，右列=命令台
    （闭环/里程 与 黑匣子/扫参 已挪到调参台）*/
-check('仪表盘有 4 张卡：外设 / 俯视图 / 一键对账 / 命令台',
-      dCards.length === 4 &&
-      ['外设', '俯视图', '一键对账', '命令台']
-        .every(k => dCards.some(c => c.includes(k))), dCards.join(' | '));
+/* 2026-10-05：对账搬到 audit.html；布局改成 2 列 × 2 行 */
+check('仪表盘有 3 张卡：外设 / 俯视图 / 命令台',
+      dCards.length === 3 &&
+      ['外设', '俯视图', '命令台'].every(k => dCards.some(c => c.includes(k))),
+      dCards.join(' | '));
 /* 2026-10-05：防撞/避障 从标签页里独立成卡（原来长文案会顶出去）*/
-check('调参台有 7 张卡：调参 / 防撞·避障 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 命令台 / 一键对账',
-      tCards.length === 7 && tCards[0].includes('调参') &&
-      ['防撞', '闭环', '黑匣子', '转速曲线', '一键对账', '命令台']
+check('调参台有 6 张卡：调参 / 防撞·避障 / 闭环·里程 / 黑匣子·扫参 / 转速曲线 / 命令台',
+      tCards.length === 6 && tCards[0].includes('调参') &&
+      ['防撞', '闭环', '黑匣子', '转速曲线', '命令台']
         .every(k => tCards.some(c => c.includes(k))), tCards.join(' | '));
 /* 防撞已经独立成卡 ⇒ 标签页只剩 3 个（速度环/巡迹环/转向环）*/
 check('调参标签剩 3 个（防撞已独立成卡）',
@@ -52,7 +54,6 @@ console.log('\n=== 2. 仪表盘该有的控件');
 for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
                   't_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key',
                   't_spd', 't_trk', 't_auto', 't_imu', 't_odom',
-                  'btn_audit', 'audit_box', 'audit_raw', 'audit_st',
                   'led', 'led_hex', 'btn_led', 'free', 'btn_free', 'btn_clear', 'log']) {
   check(`  ${id}`, has(dash, id));
 }
@@ -79,14 +80,27 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
   check(`  ${id}`, tune.includes(id));
 }
 
-console.log('\n=== 4b. 一键对账的位置（用户要求：放在命令台/日志**下面**，两页各一份）');
-check('页面一：对账在命令台下面',
-      dash.indexOf('id="btn_audit"') > dash.indexOf('id="log"'));
-check('页面二：对账在命令台下面',
-      tune.indexOf('id="btn_audit"') > tune.indexOf('id="log"'));
-check('两页各有一份对账（id 重复是刻意的：每页各自找自己那页的元素）',
-      dash.split('id="btn_audit"').length - 1 === 1 &&
-      tune.split('id="btn_audit"').length - 1 === 1);
+console.log('\n=== 4b. 一键对账已独立成第三页 audit.html');
+{
+  const aCards = cards(audit);
+  check('audit.html 有 2 张卡：一键对账 / 命令台',
+        aCards.length === 2 && aCards[0].includes('一键对账') && aCards[1].includes('命令台'),
+        aCards.join(' | '));
+  check('对账控件都在 audit.html（btn_audit / audit_box / audit_raw / audit_st）',
+        ['id="btn_audit"', 'id="audit_box"', 'id="audit_raw"', 'id="audit_st"']
+          .every(k => audit.includes(k)));
+  check('对账页有命令台（回读原文打在它的日志里）',
+        audit.includes('id="log"') && audit.includes('id="free"'));
+  check('对账页有隐藏的遥测暂存 span（共用 JS 要写）', audit.includes('id="t_lrpm"'));
+  check('对账页有导航（回仪表盘 / 去调参台）',
+        audit.includes('href="index.html"') && audit.includes('href="tune.html"'));
+  check('对账已从另两页移走', !dash.includes('id="btn_audit"') && !tune.includes('id="btn_audit"'));
+  check('另两页导航都有一键对账入口',
+        dash.includes('href="audit.html"') && tune.includes('href="audit.html"'));
+  check('对账页版本号与另两页一致',
+        (audit.match(/data-ver="([^"]+)"/) || [])[1] ===
+        (dash.match(/data-ver="([^"]+)"/) || [])[1]);
+}
 
 console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，太杂乱"）');
 {
@@ -105,6 +119,18 @@ console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，�
         tune.includes('<h2>防撞 / 避障') && tune.includes('id="ack_wall"'));
 }
 
+console.log('\n=== 4d. 三页都要有隐藏遥测暂存 span（共用 JS 的落脚点）');
+{
+  /* 🔴 这个坑踩了三次：每次重建 <main> 都会把挂在卡片外的 span 丢掉，
+     然后 web_logic_test 就报 "Cannot read properties of undefined (reading 'textContent')"。*/
+  const NEED = ['t_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw',
+                't_key', 't_spd', 't_trk', 't_auto', 't_imu', 't_odom'];
+  for (const [name, h] of [['仪表盘', dash], ['调参台', tune], ['对账页', audit]]) {
+    const miss = NEED.filter(i => !h.includes(`id="${i}"`));
+    check(`${name}：13 个遥测暂存 span 齐全`, miss.length === 0, miss.join(','));
+  }
+}
+
 console.log('\n=== 5. 两页互链 + 版本自检各自的文件');
 check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"'));
 check('调参台顶部有回仪表盘的链接', tune.includes('href="index.html"'));
@@ -118,9 +144,9 @@ check('读数格上下留白对称（标题距顶 16 / 数字距底 16）',
       dash.includes('g.fillText(k, x + 11, y + 16)') && dash.includes('y + ch - 16'));
 check('状态药丸宽度统一（按最长一格量，不再逐个变宽）',
       dash.includes('const cw2 = keyW + 6 + valW + 20'));
-check('两页版本号一致',
-      (dash.match(/data-ver="([^"]+)"/) || [])[1] === (tune.match(/data-ver="([^"]+)"/) || [])[1],
-      `${(dash.match(/data-ver="([^"]+)"/) || [])[1]} vs ${(tune.match(/data-ver="([^"]+)"/) || [])[1]}`);
+check('三页版本号一致',
+      new Set([dash, tune, audit].map(x => (x.match(/data-ver="([^"]+)"/) || [])[1])).size === 1,
+      [dash, tune, audit].map(x => (x.match(/data-ver="([^"]+)"/) || [])[1]).join(' / '));
 
 // ================================================================ 6. 真跑一遍页面脚本
 /* 第 6/7 节要真跑脚本、喂遥测、等定时器 ⇒ 包进 async main

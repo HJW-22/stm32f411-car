@@ -52,9 +52,12 @@ input:focus,button:focus{outline:1px solid var(--blue)}
 .dot.car{background:var(--blue);box-shadow:0 0 8px var(--blue)}
 header{position:sticky;top:0;z-index:9;background:#0e1116ee;backdrop-filter:blur(6px);
   border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr) minmax(340px,1fr);
+/* 🔴 2026-10-05：改成 **2 列 × 2 行**
+     左列跨两行（放按钮区），右列上=主视图/曲线、下=命令台。
+     grid-auto-rows:min-content ⇒ 行高按内容，不写死。*/
+main{display:grid;grid-template-columns:minmax(320px,360px) minmax(0,1fr);
   gap:12px;padding:12px;align-items:start}
-@media(max-width:1400px){main{grid-template-columns:1fr 1fr}}
+@media(max-width:1200px){main{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){main{grid-template-columns:1fr}}
 .col{min-width:0;overflow:hidden}                 /* 允许列收缩（网格默认 min-width:auto 会撑破）*/
 .card{min-width:0;overflow:hidden}                /* 同上：卡片也不许被内容撑破 */
@@ -121,14 +124,15 @@ table.t th{color:var(--dim);font-weight:400}
   <span class="pill" id="h_ver">页面 —</span>
   <div class="hero">
     <a class="navlink" href="index.html">← 仪表盘</a>
+    <a class="navlink" href="audit.html">📋 一键对账 →</a>
     <button id="btn_arm" class="success">🔒 已锁定 · 点此解锁</button>
     <button id="btn_estop" class="d big">⛔ 急停 X</button>
   </div>
 </header>
 
 <main>
-  <!-- 第 1 列：调参 · 闭环/里程 · 黑匣子/扫参 -->
-  <div class="col" style="grid-column:1">
+  <!-- 第 1 列（跨两行）：调参 · 防撞/避障 · 闭环/里程 · 黑匣子/扫参 -->
+  <div class="col" style="grid-column:1;grid-row:1 / 3;align-self:start">
     <section class="card">
       <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环</span></h2>
       <div class="tabs">
@@ -182,7 +186,6 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
     </section>
 
-    <!-- 防撞 / 避障 独立成卡（原来挤在标签页里，按钮长文案会顶出去） -->
     <section class="card">
       <h2>防撞 / 避障 <span class="cmd">阈值 · 巡航速度 · 开关</span></h2>
       <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
@@ -234,8 +237,8 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
   </div>
 
-  <!-- 第 2 列：转速曲线 -->
-  <div class="col" style="grid-column:2">
+  <!-- 第 2 列（上：转速曲线 · 下：命令台）-->
+  <div class="col" style="grid-column:2;grid-row:1 / 3;display:flex;flex-direction:column;gap:12px">
     <section class="card">
       <h2>转速曲线 <span class="cmd">最近 120 s</span></h2>
         <canvas id="chart" height="150"></canvas>
@@ -246,10 +249,7 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
   </div>
 
-  <!-- 第 3 列：命令台 -->
-  <div class="col" style="grid-column:3">
-
-    <section class="card">
+      <section class="card">
       <h2>命令台 / 日志 <span class="cmd">直接发一行</span></h2>
         <div class="row tight">
           <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
@@ -258,22 +258,9 @@ table.t th{color:var(--dim);font-weight:400}
         </div>
         <div id="log" style="margin-top:8px"></div>
     </section>
-
-  <!-- ⚠️ 与仪表盘上那份是同一张卡（两页各一份）⇒ id 是重复的，
-       这是**刻意**的：同一份 JS 在每页各跑一次，各自找自己那页的元素。 -->
-      <section class="card">
-        <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
-        <div class="row tight" style="margin-top:8px">
-          <button id="btn_audit" class="primary">开始对账</button>
-          <span class="small dim" id="audit_st">—</span>
-        </div>
-        <div id="audit_box" style="margin-top:8px"></div>
-        <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
-      </section>
-  </div>
-
-  <!-- 遥测暂存（隐藏）：两页共用同一份 JS，onTelem 会写这些 id；
-       本页不显示，只是数据落脚点。⚠️ 不要删。 -->
+  <!-- 遥测暂存（隐藏）：三页共用同一份 JS，onTelem 会写这些 id。
+       本页不画俯视图，但 JS 仍要往里写值（也让自测能验证解析）。
+       ⚠️ 不要删 —— 删了 web_logic_test 就报 "Cannot read properties of undefined"。 -->
   <span id="t_lrpm" style="display:none"></span>
   <span id="t_rrpm" style="display:none"></span>
   <span id="t_lspd" style="display:none"></span>
@@ -289,7 +276,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05p">
+<script data-ver="2026-10-05q">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

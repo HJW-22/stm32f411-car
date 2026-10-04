@@ -401,9 +401,9 @@ class Handler(BaseHTTPRequestHandler):
 
         # 🔴 2026-10-04：页面拆成两个文件（仪表盘 index.html / 调参台 tune.html）。
         #    ⚠️ 白名单：只服务 WEB_DIR 下的这几个名字，别让它变成任意文件读取。
-        PAGES = ('/', '/index.html', '/tune.html')
+        PAGES = ('/', '/index.html', '/tune.html', '/audit.html')
         if path in PAGES:
-            name = 'tune.html' if path == '/tune.html' else 'index.html'
+            name = path.lstrip('/') if path != '/' else 'index.html'
             fp = os.path.join(WEB_DIR, name)
             try:
                 with open(fp, 'rb') as f:
@@ -421,7 +421,7 @@ class Handler(BaseHTTPRequestHandler):
             for kv in query.split('&'):
                 if kv.startswith('p='):
                     cand = kv[2:]
-                    if cand in ('index.html', 'tune.html'):
+                    if cand in ('index.html', 'tune.html', 'audit.html'):
                         name = cand
             ver = '?'
             try:
