@@ -307,7 +307,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04f">
+<script data-ver="2026-10-04g">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -571,6 +571,10 @@ $('btn_audit').onclick = async () => {
 const keys = {};
 let drvMoving = false, drvL = 0, drvR = 0, rTimer = null, t1 = null, t2 = null;
 const KSPD = () => $('kspd').value / 100;
+/* 🔴 2026-10-04 修"松开还在前进"：这是**显式的**"滑块正在保持占空比"状态。
+ *    之前心跳直接读滑块 DOM 值 —— 而键盘开车会把速度写进滑块当显示用，
+ *    于是松手发的 X 会被 200 ms 后的心跳用旧值覆盖 ⇒ 车一直跑。*/
+let sliderHold = false;
 const anyHeld = () => ['w','a','s','d'].some(k => keys[k]);
 function cancelRun(){
   if (rTimer !== null){ clearTimeout(rTimer); rTimer = null; }
@@ -585,7 +589,7 @@ function sendPair(l, r){
 function estop(why){
   cancelRun();
   for (const k in keys) keys[k] = false;
-  drvMoving = false; drvL = drvR = 0;
+  drvMoving = false; drvL = drvR = 0; sliderHold = false;
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车' + (why ? '（' + why + '）' : '');
   send('X');
@@ -593,6 +597,7 @@ function estop(why){
 $('btn_estop').onclick = () => estop('急停');
 function releaseKeys(){
   for (const k in keys) keys[k] = false;
+  sliderHold = false;
   if (drvMoving){ drvMoving = false; drvL = drvR = 0; cancelRun(); send('X'); }
   $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（键盘已交出控制）';
 }
@@ -640,6 +645,8 @@ addEventListener('keyup', (e) => {
   keys[k] = false;
   if (k === 'shift') return;
   if (anyHeld()) driveFromKeys(); else { cancelRun(); send('X'); drvMoving = false;
+    sliderHold = false;   /* 🔴 关键：松手就放弃"滑块保持"，否则心跳会把旧值又发出去 */
+    $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
     $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（松开）'; }
 });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (drvMoving) estop('窗口失焦'); });
@@ -649,10 +656,11 @@ $('btn_zero').onclick = () => {
   cancelRun(); send('L 0');
   rTimer = setTimeout(() => { rTimer = null; send('R 0'); }, 120);
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
+  sliderHold = false;
 };
-$('sl').oninput = () => { const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys();
+$('sl').oninput = () => { const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
   clearTimeout(t1); t1 = setTimeout(() => send('L ' + v.toFixed(2)), 80); };
-$('sr').oninput = () => { const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys();
+$('sr').oninput = () => { const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
   clearTimeout(t2); t2 = setTimeout(() => send('R ' + v.toFixed(2)), 80); };
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
@@ -660,7 +668,7 @@ $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
  *    "占空比非零却收不到命令"时停车；键盘有 150 ms 心跳，**滑块是拖一次就不发了** ——
  *    所以这里每 200 ms 补一对 L/R（复用 sendPair：可取消、成对发），归零/急停/键盘接管时自动停。*/
 setInterval(() => {
-  if (!armed || anyHeld()) return;                 // 键盘在开车时不用补
+  if (!armed || !sliderHold || anyHeld()) return;  // 只有"用户正拖着滑块"才补
   const l = $('sl').value / 100, r = $('sr').value / 100;
   if (l === 0 && r === 0) return;                  // 已归零，不发
   sendPair(l, r);
