@@ -224,7 +224,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04x">
+<script data-ver="2026-10-04y">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -620,7 +620,9 @@ function onTelem(m){
   if (m.distl !== undefined) $('t_odom').textContent = `${m.distl}/${m.distr} mm`;
   hist.l.push(lr); hist.r.push(rr);
   if (hist.l.length > 120){ hist.l.shift(); hist.r.shift(); }
-  drawChart(); drawPose(m);
+  /* 🔴 两个绘制各自兜底：一个抛异常不许拖累另一个（踩过：drawChart 挂掉⇒俯视图空白）*/
+  try { drawChart(); } catch (e) { console.error('drawChart:', e); }
+  try { drawPose(m); } catch (e) { console.error('drawPose:', e); poseError(e); }
 }
 setInterval(() => {
   const age = lastTelemAt ? (performance.now() - lastTelemAt) : Infinity;
@@ -654,6 +656,21 @@ function drawChart(){
 if ($('chart_clr')) $('chart_clr').onclick = () => { hist.l = []; hist.r = []; drawChart(); };
 
 // ---------------------------------------------------------------- 画姿态
+/* 绘制出错时把原因画在 canvas 上 —— 空白画布什么都说明不了，字能说明 */
+function poseError(e){
+  try {
+    const c = $('pose'); if (!c) return;
+    const g = c.getContext('2d');
+    g.setTransform(1,0,0,1,0,0);
+    g.fillStyle = '#0d1117'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#ffb3ae'; g.font = 'bold 16px monospace';
+    g.fillText('俯视图绘制出错（把这条截图给 AI）:', 16, 36);
+    g.font = '14px monospace'; g.fillStyle = '#e6edf3';
+    g.fillText(String(e && (e.message || e)).slice(0, 80), 16, 62);
+    if (e && e.stack) g.fillText(String(e.stack).split('\n')[1].slice(0, 80), 16, 86);
+  } catch (_) {}
+}
+
 function drawPose(m){
   const c = $('pose');
   if (!c) return;                      /* 俯视图只在仪表盘 */
@@ -694,7 +711,10 @@ function drawPose(m){
   // ---------------- 读数面板：把遥测画在 canvas 上（原来是一张独立的卡片）
   function cell(x, y, cw, ch, k, v, hot){
     g.fillStyle = '#0d1117'; g.strokeStyle = '#232b34'; g.lineWidth = 1;
-    g.beginPath(); g.roundRect ? g.roundRect(x, y, cw, ch, 8) : g.rect(x, y, cw, ch); g.fill(); g.stroke();
+    g.beginPath();
+    /* ⚠️ roundRect 要 Chrome 99+；老浏览器没有它会抛异常 ⇒ 退回直角矩形 */
+    if (typeof g.roundRect === 'function') g.roundRect(x, y, cw, ch, 8); else g.rect(x, y, cw, ch);
+    g.fill(); g.stroke();
     g.fillStyle = '#8b949e'; g.font = '12px sans-serif';
     g.fillText(k, x + 10, y + 20);
     g.fillStyle = hot ? '#58a6ff' : '#e6edf3';
@@ -727,7 +747,8 @@ function drawPose(m){
       const cw2 = g.measureText(label).width + 18;
       if (x2 + cw2 > w - 12) return;
       g.fillStyle = '#161b22'; g.strokeStyle = '#2a333d';
-      g.beginPath(); g.roundRect ? g.roundRect(x2, y2, cw2, 26, 13) : g.rect(x2, y2, cw2, 26);
+      g.beginPath();
+      if (typeof g.roundRect === 'function') g.roundRect(x2, y2, cw2, 26, 13); else g.rect(x2, y2, cw2, 26);
       g.fill(); g.stroke();
       g.fillStyle = '#8b949e'; g.fillText(k, x2 + 9, y2 + 18);
       g.fillStyle = '#e6edf3'; g.fillText(v, x2 + 9 + g.measureText(k).width + 6, y2 + 18);
