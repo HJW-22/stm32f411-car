@@ -17,8 +17,7 @@ h1{font-size:16px;margin:0;font-weight:600}
 h2{font-size:13px;margin:0 0 8px;font-weight:600;color:var(--fg);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h2 .cmd{font:11px/1 var(--mono);color:var(--dim);font-weight:400}
 a{color:var(--blue)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
-/* 卡片间距统一由列的 gap 管（原来卡片自带 margin-bottom:12px ⇒ 与 gap 叠加成 24px）*/
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row.tight{gap:6px}
 .spread{justify-content:space-between}
@@ -56,11 +55,12 @@ header{position:sticky;top:0;z-index:9;background:#0e1116ee;backdrop-filter:blur
 /* 🔴 2026-10-05：改成 **2 列 × 2 行**
      左列跨两行（放按钮区），右列上=主视图/曲线、下=命令台。
      grid-auto-rows:min-content ⇒ 行高按内容，不写死。*/
-main{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1fr);gap:12px;padding:12px}
+main{display:grid;grid-template-columns:minmax(320px,360px) minmax(0,1fr);
+  gap:12px;padding:12px;align-items:start}
 @media(max-width:1200px){main{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){main{grid-template-columns:1fr}}
 .col{min-width:0;overflow:hidden}                 /* 允许列收缩（网格默认 min-width:auto 会撑破）*/
-.card{min-width:0;overflow:hidden;margin-bottom:0}                /* 同上：卡片也不许被内容撑破 */
+.card{min-width:0;overflow:hidden}                /* 同上：卡片也不许被内容撑破 */
 .card > *{max-width:100%}                         /* 卡片里的东西不许超出卡片 */
 canvas{max-width:100%;box-sizing:border-box;display:block}
 /* 卡片里的按钮排成网格：列宽固定，窄了自动少一列 ⇒ 长文案不会"突出来" */
@@ -132,7 +132,7 @@ table.t th{color:var(--dim);font-weight:400}
 
 <main>
   <!-- 第 1 列（跨两行）：调参 · 防撞/避障 · 闭环/里程 · 黑匣子/扫参 -->
-  <div class="col" style="grid-column:1;grid-row:1 / 3;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+  <div class="col" style="grid-column:1;grid-row:1 / 3;align-self:start">
     <section class="card">
       <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环</span></h2>
       <div class="tabs">
@@ -210,8 +210,8 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 
   <!-- 第 2 列（上：转速曲线 · 下：命令台）-->
-  <div class="col" style="grid-column:2;grid-row:1 / 3;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-    <section class="card" style="flex:1;min-height:320px">
+  <div class="col" style="grid-column:2;grid-row:1 / 3;display:flex;flex-direction:column;gap:12px">
+    <section class="card">
       <h2>转速曲线 <span class="cmd">最近 120 s</span></h2>
         <canvas id="chart" height="150"></canvas>
         <div class="row tight" style="margin-top:6px">
@@ -221,7 +221,7 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
   </div>
 
-      <section class="card" style="margin-top:auto">
+      <section class="card">
       <h2>命令台 / 日志 <span class="cmd">直接发一行</span></h2>
         <div class="row tight">
           <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
@@ -248,7 +248,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05s">
+<script data-ver="2026-10-05r">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
