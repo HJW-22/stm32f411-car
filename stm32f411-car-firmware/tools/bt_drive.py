@@ -14,11 +14,18 @@
 
   ② 车上现在有 **neutral-first 保护锁**：看门狗（默认 1500 ms 收不到"给动力"的命令）
      或 TCP 断开触发后，车会斜坡停车并上锁，**只认中位**（`X` 或 `L 0` + `R 0`）。
-     ⇒ 这个工具的心跳发的就是 `D <l> <r>`：按着键时它是"给动力"（喂狗），
-       松开时它是 `D 0 0`（**同时**喂狗 + 回中位）。所以锁会自己解开。
+     ⇒ 本工具：**刚按下键先补一条 `X`**（万一车还锁着，动力命令会被拒），
+        然后按 `D <l> <r>` 开车；**松开连发 3 次 `X`**（停车 + 解锁）；空闲什么都不发。
 
+     🔴 2026-10-05 改（用户："这网页的命令台怎么在传"）：原来空闲每 100 ms 发一条
+        `D 0 0`、每秒还发一次 `Q` ⇒ 车的回执把网页命令台刷爆（`Q` 一次回 8 行）。
+        其实**都不需要**：车静止时占空比=0，而看门狗只查"占空比/速度环目标非零"
+        ⇒ 它根本不会触发；WiFi 在线时车的 printf 全走 TCP，`Q` 的回执这边也看不到。
   ③ **松手必须发 X（连发 3 次）**：单发一条可能丢（串口抖动/模块忙），
      而"少发一条停车命令"的代价是车一直跑。
+
+  ④ **按着键时也不是每条都发**：占空比**变了才发**（手感不变），没变就只按
+     `--hb`（默认 800 ms，原来 100 ms）重复一条来喂狗 ⇒ 网页上的行数少 10 倍。
 
 用法：
     python tools\\bt_probe.py            # 先扫出蓝牙是哪个 COM 口、哪个波特率
@@ -72,7 +79,7 @@ def down(name: str) -> bool:
 # ---------------------------------------------------------------- 主控
 class BtDrive:
     def __init__(self, port: str, baud: int, speed: float, hb_ms: int,
-                 turn: float, steer: float):
+                 turn: float, steer: float, q_s: float = 0.0):
         self.port = port
         self.baud = baud
         self.speed = max(0.30, min(1.0, speed))   # 低于 0.30 过不了电机死区 0.42 太多
@@ -84,6 +91,7 @@ class BtDrive:
         #    （对比：原地转差速 = 2 × turn = 1.00）⇒ 前进转力度约为原地转的 30%。
         self.steer = max(0.05, min(0.50, steer))
         self.hb_ms = hb_ms
+        self.q_s = q_s              # 问 Q 的间隔（秒）；0 = 不问
         self.ser = None
         self.tx_count = 0
         self.last_cmd = ''          # 最后一条发出去的命令
@@ -177,9 +185,11 @@ class BtDrive:
         # 开场先把中位补上：万一是上次留下的非零占空比 / 车还锁着，这一条正好解锁
         self.send('X')
         time.sleep(0.1)
-        self.send('Q')
+        if self.q_s > 0:            # 只有明确要求才问（默认不问，见 --q）
+            self.send('Q')
         self.last_hb = 0.0
         self.last_q = 0.0
+        self.last_duty = None       # 上一次发出去的占空比（变了才发）
         self.held_prev = False
         try:
             while not self.stop.is_set():
@@ -200,22 +210,28 @@ class BtDrive:
                 duty = self.keys_to_duty()
                 held = duty is not None
 
-                # ---- 松手的那一刻：X 连发 3 次 ----
+                # ---- 松手的那一刻：X 连发 3 次（停车 + 解锁）----
                 if self.held_prev and not held:
                     self.hard_stop('松开')
+                    self.last_duty = None
 
-                # ---- 心跳（100 ms）：按着 = D l r（喂狗）；松开 = D 0 0（回中位）----
-                if (now - self.last_hb) * 1000.0 >= self.hb_ms:
-                    self.last_hb = now
-                    if held:
+                # ---- 刚按下：先补一条 X（万一车还锁着，动力命令会被拒）----
+                if held and not self.held_prev and self.last_duty is None:
+                    self.send('X')
+                    self.last_duty = duty
+
+                if held:
+                    # 占空比**变了立刻发**（手感不变）；没变就按 --hb 重复喂狗
+                    if duty != self.last_duty:
                         self.send(f'D {duty[0]:+.2f} {duty[1]:+.2f}')
-                    else:
-                        # 🔴 松开时发的也必须是"给动力"以外的**中位**：
-                        #    它同时干两件事 —— 喂狗（车知道链路还活着）+ 回中位（解锁）
-                        self.send('D 0.00 0.00')
+                        self.last_duty = duty
+                        self.last_hb = now
+                    elif (now - self.last_hb) * 1000.0 >= self.hb_ms:
+                        self.last_hb = now
+                        self.send(f'D {duty[0]:+.2f} {duty[1]:+.2f}')
 
-                # ---- 每 1 s 问一次车的保护状态 ----
-                if (now - self.last_q) >= 1.0:
+                # ---- 空闲时**什么都不发**（原来每 100 ms 一条 D 0 0，把网页刷爆了）----
+                if self.q_s > 0 and (now - self.last_q) >= self.q_s:
                     self.last_q = now
                     self.send('Q')
 
@@ -288,10 +304,14 @@ def main() -> int:
     ap.add_argument('--steer', type=float, default=0.25,
                     help='前进中转向（W+A / W+D）的差速比例，默认 0.25；'
                          '差速 = 2×steer×--speed，调大转得急（原来是 0.4，偏快）')
+    ap.add_argument('--q', type=float, default=0.0,
+                    help='每隔几秒问一次车的保护状态（Q，一次回 8 行）。默认 0 = 不问 —— '
+                         'WiFi 在线时回执走 TCP，工具这边看不到，只会刷爆网页命令台')
     ap.add_argument('--speed', type=float, default=0.60,
-                    help='键盘速度（占空比），默认 0.60；原地转夹在 [0.50,0.70]')
-    ap.add_argument('--hb', type=int, default=100,
-                    help='心跳周期 ms，默认 100（固件看门狗默认 1500 ms）')
+                    help='前进/后退的占空比（键盘速度），默认 0.60；原地转看 --turn')
+    ap.add_argument('--hb', type=int, default=800,
+                    help='按住键不放时重复发同一条的周期 ms，默认 800（固件看门狗 1500 ms，'
+                         '留 ~1.9 倍余量；改小只会更刷屏，没有别的好处）')
     a = ap.parse_args()
 
     if not a.port:
@@ -300,7 +320,7 @@ def main() -> int:
 
     print('⚠️ 这个工具会让轮子转。先确认：车是架空还是落地？前方净空多少？')
     print('   （固件侧 CMD_DUTY_MAX 现在是 1.0；落地跑之前应改回 0.5）')
-    d = BtDrive(a.port, a.baud, a.speed, a.hb, a.turn, a.steer)
+    d = BtDrive(a.port, a.baud, a.speed, a.hb, a.turn, a.steer, a.q)
     if not d.open():
         return 1
     return d.run()
