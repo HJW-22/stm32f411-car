@@ -109,7 +109,8 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .tabs button{padding:5px 12px;font-size:13px;border-radius:8px}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
 .panel{display:none}
-.panel.active{display:block;flex:1 1 0;min-height:0;overflow:auto}
+.panel.active{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:auto}
+.panel.active > .ack{margin-top:auto}   /* 回执行贴卡片底（用户："跟其它一样放底侧"）*/
 /* ⚠️ 卡片高度由列决定（等分），面板只占剩余空间并**自己滚动** ⇒
    切"速度环/巡迹环/转向环"不会再改变卡片高度、也就不会把下面那张卡挤走。*/
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
@@ -170,7 +171,7 @@ table.t th{color:var(--dim);font-weight:400}
 <main>
   <!-- 左列：一键对账 -->
   <div class="col" style="grid-column:1">
-    <section class="card">
+    <section class="card" style="flex:1.5 1 0">
       <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
       <div class="row tight" style="margin-top:8px">
         <button id="btn_audit" class="primary">开始对账</button>
@@ -196,14 +197,16 @@ table.t th{color:var(--dim);font-weight:400}
       <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
     </section>
 
-    <section class="card">
+    <section class="card" style="flex:0.8 1 0">
       <h2>闭环 / 里程 <span class="cmd">按速度跑 · 停 · 里程清零/回读</span></h2>
-      <div class="row tight">
-        <label class="small dim">目标速度</label><input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
-        <button id="btn_go" class="success" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑（闭环）</button>
+      <!-- 2 列网格：速度输入 | 跑 · 停 | 清零 · 回读 | —（留一格空着没关系）-->
+      <div class="btnrow" style="margin-top:8px">
+        <div class="ledrow" title="闭环目标速度（m/s）">
+          <label class="small dim">速度</label>
+          <input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
+        </div>
+        <button id="btn_go" class="success" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑</button>
         <button id="btn_z" class="danger" aria-label="Z 关速度环" title="发 Z">■ 停（关速度环）</button>
-      </div>
-      <div class="row tight" style="margin-top:8px">
         <button id="odom_clr" aria-label="O M 里程清零" title="发 O M">里程清零</button>
         <button id="odom_read" aria-label="O P 读里程" title="发 O P">回读里程</button>
       </div>
@@ -241,7 +244,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05w">
+<script data-ver="2026-10-05y">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

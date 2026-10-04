@@ -102,7 +102,7 @@ console.log('\n=== 4b. 一键对账已独立成第三页 audit.html');
   check('对账页有导航（回仪表盘 / 去调参台）',
         audit.includes('href="index.html"') && audit.includes('href="tune.html"'));
   check('对账已从另两页移走', !dash.includes('id="btn_audit"') && !tune.includes('id="btn_audit"'));
-  check('另两页导航都有一键对账入口',
+  check('另两页导航都有调试台入口',
         dash.includes('href="audit.html"') && tune.includes('href="audit.html"'));
   check('对账页版本号与另两页一致',
         (audit.match(/data-ver="([^"]+)"/) || [])[1] ===
@@ -215,7 +215,19 @@ console.log('\n=== 5c. 高度稳定（切标签 / 对账展开都不许把别的
 check('卡片高度 = 列高的等分（flex:1 1 0 + min-height:0，与内容多少无关）',
       [dash, tune, audit].every(h => h.includes('.col > .card{flex:1 1 0;min-height:0;margin-bottom:0;display:flex;flex-direction:column')));
 check('调参面板只占剩余空间并**内部滚动**（切环不改变卡片高度）',
-      tune.includes('.panel.active{display:block;flex:1 1 0;min-height:0;overflow:auto}'));
+      tune.includes('.panel.active{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:auto}'));
+check('调参的回执行贴卡片底（用户："跟其它一样放底侧"）',
+      tune.includes('.panel.active > .ack{margin-top:auto}'));
+check('闭环/里程 的 5 个控件排成 2 列网格（不再挤在两行 row 里）',
+      audit.includes('<div class="btnrow" style="margin-top:8px">') &&
+      ['mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read'].every(i => audit.includes(`id="${i}"`)) &&
+      audit.includes('<div class="ledrow" title="闭环目标速度'));
+check('对账卡比另两张高（flex 1.5 : 1 : 0.8）',
+      audit.includes('style="flex:1.5 1 0"') && audit.includes('style="flex:0.8 1 0"'));
+check('页面1 不再有通栏按钮（用户："不要站 2 列 1 行，缺一格没关系"）',
+      !dash.includes('class="full"'));
+check('导航里那一页改叫"调试台"（不再叫"一键对账"）',
+      dash.includes('🔧 调试台 →') && tune.includes('🔧 调试台 →') && !dash.includes('📋 一键对账 →'));
 check('对账结果 / 黑匣子倾倒：占剩余高度 + 内部滚动（展开不顶走下面的卡）',
       audit.includes('#audit_box{flex:1 1 auto;min-height:0;overflow:auto')
       && audit.includes('#tuneresult{flex:1 1 auto'));

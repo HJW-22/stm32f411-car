@@ -98,13 +98,17 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .btnrow .ledrow{display:flex;gap:6px;align-items:center;min-width:0}
 .btnrow .ledrow input[type=color]{width:38px;height:34px;flex:none;padding:1px}
 .btnrow .ledrow #led_hex{flex:none;font-size:11px;min-width:0}
+/* 标签+输入框也排进 2 列格：输入框自动伸缩，窄列里不会溢出去 */
+.btnrow .ledrow label{white-space:nowrap}
+.btnrow .ledrow input[type=number]{width:auto;min-width:0;flex:1 1 0}
 .btn2 .full{grid-column:1 / -1}
 .btn2 .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .tabs button{padding:5px 12px;font-size:13px;border-radius:8px}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
 .panel{display:none}
-.panel.active{display:block;flex:1 1 0;min-height:0;overflow:auto}
+.panel.active{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:auto}
+.panel.active > .ack{margin-top:auto}   /* 回执行贴卡片底（用户："跟其它一样放底侧"）*/
 /* ⚠️ 卡片高度由列决定（等分），面板只占剩余空间并**自己滚动** ⇒
    切"速度环/巡迹环/转向环"不会再改变卡片高度、也就不会把下面那张卡挤走。*/
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
@@ -156,7 +160,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span class="pill" id="h_ver">页面 —</span>
   <div class="hero">
     <a class="navlink" href="index.html">← 仪表盘</a>
-    <a class="navlink" href="audit.html">📋 一键对账 →</a>
+    <a class="navlink" href="audit.html">🔧 调试台 →</a>
     <button id="btn_arm" class="success">🔒 已锁定 · 点此解锁</button>
     <button id="btn_estop" class="d big">⛔ 急停 X</button>
   </div>
@@ -175,10 +179,10 @@ table.t th{color:var(--dim);font-weight:400}
 
       <div class="panel active" data-lpanel="spd">
         <div class="rb unknown" id="rb_spd">固件当前值：未回读</div>
-        <div class="row tight">
-          <label class="small dim">kp</label><input type="number" id="skp" value="0.00012" step="0.00001" min="0">
-          <label class="small dim">ki</label><input type="number" id="ski" value="0.002" step="0.0001" min="0">
-          <label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0">
+        <div class="btnrow">
+          <div class="ledrow" title="kp（速度环比例增益）"><label class="small dim">kp</label><input type="number" id="skp" value="0.00012" step="0.00001" min="0"></div>
+          <div class="ledrow" title="ki（积分增益）"><label class="small dim">ki</label><input type="number" id="ski" value="0.002" step="0.0001" min="0"></div>
+          <div class="ledrow" title="kd（微分增益）"><label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0"></div>
         </div>
         <div class="btnrow" style="margin-top:8px">
           <button id="apply_spd" class="primary" title="发 P &lt;kp&gt; &lt;ki&gt; &lt;kd&gt;（顺序 kp/ki/kd）">应用</button>
@@ -189,10 +193,10 @@ table.t th{color:var(--dim);font-weight:400}
 
       <div class="panel" data-lpanel="trk">
         <div class="rb unknown" id="rb_trk">固件当前值：未回读</div>
-        <div class="row tight">
-          <label class="small dim">kp</label><input type="number" id="tkp" value="0.13" step="0.01" min="0" max="0.6">
-          <label class="small dim">kd</label><input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.6">
-          <label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2">
+        <div class="btnrow">
+          <div class="ledrow" title="巡迹 kp"><label class="small dim">kp</label><input type="number" id="tkp" value="0.13" step="0.01" min="0" max="0.6"></div>
+          <div class="ledrow" title="巡迹 kd"><label class="small dim">kd</label><input type="number" id="tkd" value="0.03" step="0.01" min="0" max="0.6"></div>
+          <div class="ledrow" title="巡线基础速度（m/s）"><label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2"></div>
         </div>
         <div class="btnrow" style="margin-top:8px">
           <button id="apply_trk" class="primary" title="发 G K &lt;kp&gt; &lt;kd&gt; + G S &lt;m/s&gt;">应用</button>
@@ -205,10 +209,8 @@ table.t th{color:var(--dim);font-weight:400}
 
       <div class="panel" data-lpanel="turn">
         <div class="rb unknown" id="rb_turn">固件当前值：未回读</div>
-        <div class="row tight">
-          <label class="small dim">目标角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360">
-        </div>
-        <div class="btnrow" style="margin-top:8px">
+        <div class="btnrow">
+          <div class="ledrow" title="目标角度（正=左转）"><label class="small dim">角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360"></div>
           <button id="y_go" class="primary" aria-label="Y 转弯" title="发 Y &lt;度&gt;（正=左转，必须落地+原地净空）">应用并转弯</button>
           <button id="y_read" aria-label="Y 读航向" title="发 Y">回读</button>
           <button id="y_cal" aria-label="J C 零偏标定" title="发 J C（车要静止）">零偏标定</button>
@@ -221,9 +223,9 @@ table.t th{color:var(--dim);font-weight:400}
     <section class="card">
       <h2>防撞 / 避障 <span class="cmd">阈值 · 巡航速度 · 开关</span></h2>
       <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
-      <div class="row tight">
-        <label class="small dim">防撞阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000">
-        <label class="small dim">避障巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2">
+      <div class="btnrow">
+        <div class="ledrow" title="防撞阈值（mm）"><label class="small dim">阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000"></div>
+        <div class="ledrow" title="避障巡航速度（m/s）"><label class="small dim">巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2"></div>
       </div>
       <div class="btnrow" style="margin-top:8px">
         <button id="w_set" class="primary" aria-label="A P 应用防撞阈值" title="发 A P &lt;mm&gt;">应用阈值</button>
@@ -281,7 +283,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05w">
+<script data-ver="2026-10-05y">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state

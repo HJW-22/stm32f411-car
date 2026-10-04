@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小车控制台</title>
+<title>小车控制台 · 仪表盘</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#161b22; --panel2:#1c232c; --line:#2a333d;
@@ -180,7 +180,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span class="pill" id="h_ver">页面 —</span>
   <div class="hero">
     <a class="navlink" href="tune.html">⚙ 调参台 →</a>
-    <a class="navlink" href="audit.html">📋 一键对账 →</a>
+    <a class="navlink" href="audit.html">🔧 调试台 →</a>
     <button id="btn_arm" class="success">🔒 已锁定 · 点此解锁</button>
     <button id="btn_estop" class="d big">⛔ 急停 X</button>
   </div>
@@ -212,7 +212,7 @@ table.t th{color:var(--dim);font-weight:400}
         <button data-cmd="E R" title="发 E R">清零体检统计</button>
         <button data-cmd="T" title="发 T">遥测开关</button>
         <button data-cmd="?" title="发 ?（打印到下面的日志）">打印命令帮助</button>
-        <button data-cmd="W 2" class="full" title="发 W 2">重启 ESP 连接（烧录后连不上时先点这个）</button>
+        <button data-cmd="W 2" title="发 W 2">重启 ESP 连接（烧录后连不上时先点这个）</button>
       </div>
     </section>
   </div>
@@ -266,7 +266,7 @@ table.t th{color:var(--dim);font-weight:400}
 
 </main>
 
-<script data-ver="2026-10-05w">
+<script data-ver="2026-10-05y">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
