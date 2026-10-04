@@ -68,9 +68,15 @@ static uint8_t  s_lost = 0;
 static uint8_t  s_pressed = 0;
 static uint32_t s_lost_ms = 0;
 
-#define TRK_STEER_MAX   0.18f        /* 转向量限幅（m/s）—— 之前 0.35 太猛，一侧直接归零打转 */
-#define TRK_STEER_SLEW  2.0f         /* 转向量变化率上限（m/s²）—— 治画龙 */
-#define TRK_LOST_STOP   700U         /* 丢线超过这么久还找不回来 → 停车 */
+/* 🔴 2026-10-05：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
+#define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— 之前 0.35 太猛，一侧直接归零打转 */
+#define TRK_STEER_SLEW_DEF  2.0f     /* 转向量变化率上限（m/s²）—— 治画龙 */
+#define TRK_LOST_STOP_DEF   700U     /* 丢线超过这么久还找不回来 → 停车 */
+
+/* 🔴 2026-10-05 起，这三个是**运行时变量**（`M L` / `M S` 可改、`Q` 可读）*/
+static float    s_steer_max = TRK_STEER_MAX_DEF;
+static float    s_slew      = TRK_STEER_SLEW_DEF;
+static uint32_t s_lost_stop = TRK_LOST_STOP_DEF;
 
 /* 粗略微秒延时（100 MHz 内核；每轮约 4 个周期，多给一些不亏）*/
 static void trk_delay_us(uint32_t us)
@@ -161,6 +167,24 @@ float   track_speed(void)        { return s_base; }
 void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd = 0;
                                               s_kp = kp; s_kd = kd; }
 void    track_get_gains(float *kp, float *kd) { if (kp) *kp = s_kp; if (kd) *kd = s_kd; }
+
+/* 🔴 2026-10-05 加：转向限幅 / 斜率 / 丢线停车阈值 —— 运行时可变（原来都是宏）*/
+void track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms)
+{
+  if (steer_max < 0.02f) steer_max = 0.02f;
+  if (steer_max > 1.00f) steer_max = 1.00f;
+  if (slew      < 0.10f) slew      = 0.10f;
+  if (slew      > 50.0f) slew      = 50.0f;
+  if (lost_stop_ms < 100U)  lost_stop_ms = 100U;
+  if (lost_stop_ms > 5000U) lost_stop_ms = 5000U;
+  s_steer_max = steer_max; s_slew = slew; s_lost_stop = lost_stop_ms;
+}
+void track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms)
+{
+  if (steer_max)    *steer_max    = s_steer_max;
+  if (slew)         *slew         = s_slew;
+  if (lost_stop_ms) *lost_stop_ms = s_lost_stop;
+}
 float   track_last_error(void)   { return s_last_err; }
 /* 上一次算出的转向量（m/s）。给黑匣子/调参用 —— 自动调参要看
  * "偏差怎么变、转向量怎么跟"，只记偏差是不够的。*/
@@ -283,11 +307,11 @@ void track_tick(void)
       /* 丢线：先沿上次方向继续转，但**限时**——找不回来就停车，
        * 绝不能像之前那样原地无限打转（会撞东西 / 磨轮子）。*/
       s_lost_ms += (uint32_t)(dt * 1000.0f);
-      if (s_lost_ms > TRK_LOST_STOP) {
+      if (s_lost_ms > s_lost_stop) {
         speed_set_both(0.0f);
         speed_enable(0);
         s_on = 0;
-        printf("TRK: 丢线超过 %u ms，已停车\r\n", (unsigned)TRK_LOST_STOP);
+        printf("TRK: 丢线超过 %u ms，已停车\r\n", (unsigned)s_lost_stop);
         return;
       }
       err = (float)s_last_dir * 0.8f;
@@ -318,14 +342,14 @@ void track_tick(void)
     s_last_err = err;
 
     steer = s_kp * err + s_kd * d;
-    if (steer >  TRK_STEER_MAX) steer =  TRK_STEER_MAX;
-    if (steer < -TRK_STEER_MAX) steer = -TRK_STEER_MAX;
+    if (steer >  s_steer_max) steer =  s_steer_max;
+    if (steer < -s_steer_max) steer = -s_steer_max;
 
     /* 🔴 转向限速：每秒钟最多让转向量变化 TRK_STEER_SLEW（≈2 m/s²）。
      *    这一条是治"画龙"的关键 —— 数字量传感器给出的偏差是台阶，
      *    不限速的话车会一看到偏差就打满方向，然后冲过线再打回来。*/
     {
-      float dmax = TRK_STEER_SLEW * dt;
+      float dmax = s_slew * dt;
       if (steer > s_steer_prev + dmax) steer = s_steer_prev + dmax;
       if (steer < s_steer_prev - dmax) steer = s_steer_prev - dmax;
       s_steer_prev = steer;

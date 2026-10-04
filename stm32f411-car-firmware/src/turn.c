@@ -18,15 +18,22 @@
 /* 🔴 2026-10-02 实测：2600 counts/s 时原地转速约 **335 °/s**，太快了 ——
  *    电机停转后车身靠惯性还会续转近 100°（不是陀螺漂移，零偏只有 0.15 dps）。
  *    降到 1200 counts/s ≈ 155 °/s，到位误差和惯性都会明显变小。*/
-#define TURN_CPS        1200.0f     /* 原地转的轮速（counts/s）≈ 0.17 m/s，约 155°/s */
-#define TURN_TOL_DEG    2.0f        /* 到位容差 */
-#define TURN_TIMEOUT_MS 6000U       /* 超时保护 */
+/* 🔴 2026-10-05：从编译期宏改成"默认值 + 运行时变量"
+   （`M C` / `M T` / `M O` / `M P` 可改、`Q` 可读）—— 原来网页**根本调不了**转向环。*/
+#define TURN_CPS_DEF        1200.0f /* 原地转的轮速（counts/s）≈ 0.17 m/s，约 155°/s */
+#define TURN_TOL_DEG_DEF    2.0f    /* 到位容差 */
+#define TURN_TIMEOUT_MS_DEF 6000U   /* 超时保护 */
+#define TURN_PRED_K_DEF     0.15f   /* 预测系数：pred = err − 偏航率 × k */
 
 static uint8_t  s_busy   = 0;
 static float    s_target = 0.0f;
 static uint32_t s_t0     = 0;
 static float    s_err    = 0.0f;
 static float    s_start  = 0.0f;
+static float    s_cps        = TURN_CPS_DEF;         /* 🔴 运行时可变 */
+static float    s_tol_deg    = TURN_TOL_DEG_DEF;     /* 🔴 运行时可变 */
+static uint32_t s_timeout_ms = TURN_TIMEOUT_MS_DEF;  /* 🔴 运行时可变 */
+static float    s_pred_k     = TURN_PRED_K_DEF;      /* 🔴 运行时可变 */
 
 void turn_init(void)
 {
@@ -76,7 +83,7 @@ void turn_tick(void)
   s_err = err;
 
   /* 到位 或 超时 → 停 */
-  if ((fabsf(err) <= TURN_TOL_DEG) || ((uint32_t)(bsp_millis() - s_t0) > TURN_TIMEOUT_MS)) {
+  if ((fabsf(err) <= s_tol_deg) || ((uint32_t)(bsp_millis() - s_t0) > s_timeout_ms)) {
     speed_set_both(0.0f);
     speed_enable(0);
     s_busy = 0;
@@ -89,14 +96,14 @@ void turn_tick(void)
    *    实测（未加这条）：转到 90.0° 停手后车身还会靠惯性续转约 15°。
    *    做法：拿"预测误差" pred = err − 偏航率×0.15 来定转速 ——
    *    转得快时 pred 变小 → 提前减速；pred 变号说明要冲过头 → 直接反向制动。*/
-  pred = err - imu_yaw_rate() * 0.15f;
+  pred = err - imu_yaw_rate() * s_pred_k;
   if (pred >  60.0f) pred =  60.0f;
   if (pred < -60.0f) pred = -60.0f;
 
   scale = fabsf(pred) / 20.0f;
   if (scale > 1.0f)  scale = 1.0f;
   if (scale < 0.30f) scale = 0.30f;
-  cps = TURN_CPS * scale;
+  cps = s_cps * scale;
 
   if (pred > 0.0f) {                      /* 还要往左转：左轮后退、右轮前进 */
     speed_set_target(SPD_WHEEL_L, -cps);
@@ -108,3 +115,24 @@ void turn_tick(void)
 }
 
 float turn_last_error(void) { return s_err; }
+
+/* 🔴 2026-10-05 加：转向环参数运行时可变（原来只有宏，网页无从上手）*/
+void turn_set_cfg(float cps, float tol_deg, uint32_t timeout_ms, float pred_k)
+{
+  if (cps < 200.0f)    cps = 200.0f;
+  if (cps > 6000.0f)   cps = 6000.0f;
+  if (tol_deg < 0.3f)  tol_deg = 0.3f;
+  if (tol_deg > 20.0f) tol_deg = 20.0f;
+  if (timeout_ms < 500U)   timeout_ms = 500U;
+  if (timeout_ms > 30000U) timeout_ms = 30000U;
+  if (pred_k < 0.0f)   pred_k = 0.0f;
+  if (pred_k > 0.6f)   pred_k = 0.6f;
+  s_cps = cps; s_tol_deg = tol_deg; s_timeout_ms = timeout_ms; s_pred_k = pred_k;
+}
+void turn_get_cfg(float *cps, float *tol_deg, uint32_t *timeout_ms, float *pred_k)
+{
+  if (cps)        *cps        = s_cps;
+  if (tol_deg)    *tol_deg    = s_tol_deg;
+  if (timeout_ms) *timeout_ms = s_timeout_ms;
+  if (pred_k)     *pred_k     = s_pred_k;
+}

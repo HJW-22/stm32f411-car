@@ -20,4 +20,12 @@ uint8_t turn_busy(void);
 void    turn_stop(void);
 float   turn_last_error(void);      /* 最近一次的角度误差（度）*/
 
+/* 🔴 2026-10-05 加：转向环参数运行时可变（原来 TURN_CPS/容差/超时/预测系数都是宏）*/
+void    turn_set_cfg(float cps, float tol_deg, uint32_t timeout_ms, float pred_k);
+void    turn_get_cfg(float *cps, float *tol_deg, uint32_t *timeout_ms, float *pred_k);
+
+/* 🔴 2026-10-05 加：转向环参数运行时可变（原来 TURN_CPS/容差/超时/预测系数都是宏）*/
+void    turn_set_cfg(float cps, float tol_deg, uint32_t timeout_ms, float pred_k);
+void    turn_get_cfg(float *cps, float *tol_deg, uint32_t *timeout_ms, float *pred_k);
+
 #endif /* __TURN_H */

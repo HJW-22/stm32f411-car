@@ -34,9 +34,12 @@
  *      · 取 0.41：差一点点，积分补上那一丝就转，起步平顺
  *      · 取 0.38（旧值）：落在死区**里面**，前馈完全不起作用，全靠积分爬 —— 起步明显迟钝
  *    ⚠️ 重新测死区后，这个值要跟着改（`M D` 测完照抄过来）。*/
-#define SPD_FF_DUTY       0.41f
-#define SPD_DUTY_MAX      1.00f
-#define SPD_INT_MAX       0.85f     /* 积分**幅度**限幅（占空比单位）*/
+/* 🔴 2026-10-05：这几个原来是**编译期宏**（改一次就得重烧一次）。
+   现在改成"默认值宏 + 运行时变量"：`M F` / `M I` / `M R` 可改、`Q` 可读，
+   默认值与原来**逐字相同** ⇒ 不改任何控制行为。 */
+#define SPD_FF_DUTY_DEF    0.41f
+#define SPD_DUTY_MAX_DEF   1.00f
+#define SPD_INT_MAX_DEF    0.85f    /* 积分**幅度**限幅（占空比单位）*/
 
 /* 积分**变化率**限幅（占空比/秒）。
  *
@@ -52,7 +55,7 @@
  * 所以这里把限幅放到"基本不生效"的大值，保留代码结构以便以后真需要时再收：
  * 至于起步超调本身 —— 属于"空载 + 轻车 + 电机偏大"的物理特性，
  * 落地有负载时会明显减轻；靠调参消不干净。*/
-#define SPD_INT_RATE_MAX  99.0f
+#define SPD_INT_RATE_DEF  99.0f
 #define SPD_STALL_MS      400       /* 持续多久判堵转 */
 #define SPD_STALL_PV      120.0f    /* "转速上不去"的门限 counts/s */
 #define SPD_STALL_DUTY    0.85f     /* "已经给到底"的门限 */
@@ -76,7 +79,7 @@
  *    · `Q`/调参报文里报的"目标"仍是**最终目标**（不是斜坡中间值），看着更直观。
  *    · 要改快慢就改 SPD_RAMP_CPS_PER_S：值越大越接近原来的阶跃行为。
  */
-#define SPD_RAMP_CPS_PER_S  20000.0f    /* 斜坡速度 counts/s²（0.5 m/s² 量级）*/
+#define SPD_RAMP_DEF        20000.0f    /* 斜坡速度 counts/s²（0.5 m/s² 量级）*/
 
 typedef struct {
   float   sp;          /* 最终目标 counts/s（外部设的，不回改）*/
@@ -95,6 +98,13 @@ static float       s_kp = 0.00012f;    /* 1000 counts/s 误差 -> 0.12 占空比
  *    因为真正起作用的是**积分累积的速度**（见 SPD_INT_RATE_MAX）。*/
 static float       s_ki = 0.00200f;    /* 单位：占空比/(counts/s·s) */
 static float       s_kd = 0.0f;        /* 速度环一般不用 D（编码器噪声会被放大）*/
+/* 🔴 2026-10-05 起可运行时调（默认值 = 原来的宏值，见上面的 *_DEF）*/
+static float       s_ff_duty   = SPD_FF_DUTY_DEF;
+static float       s_duty_max  = SPD_DUTY_MAX_DEF;
+static float       s_int_max   = SPD_INT_MAX_DEF;
+static float       s_int_rate  = SPD_INT_RATE_DEF;
+static float       s_ramp_cps  = SPD_RAMP_DEF;
+static uint32_t    s_stall_cnt = 0;    /* 堵转累计次数（不再"读一次就清零"）*/
 static uint8_t     s_on = 0;
 static uint8_t     s_stall = 0;
 static uint32_t    s_t_last = 0;
@@ -107,6 +117,7 @@ void speed_init(void)
   memset(s_w, 0, sizeof(s_w));
   s_on = 0;
   s_stall = 0;
+  s_stall_cnt = 0;
   s_t_last = bsp_millis();
 }
 
@@ -144,7 +155,7 @@ void speed_set_target(int wheel, float cps)
   /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间。
    * ⚠️ 斜坡也要从 0 重新爬（下面 run_wheel 会做），这里只处理积分。*/
   if ((fabsf(old) < 1.0f) && (fabsf(cps) >= 1.0f)) {
-    s_w[wheel].integ    = (cps > 0.0f) ? SPD_FF_DUTY : -SPD_FF_DUTY;
+    s_w[wheel].integ    = (cps > 0.0f) ? s_ff_duty : -s_ff_duty;
     s_w[wheel].sp_ramp  = 0.0f;     /* 斜坡重新起步 */
     s_w[wheel].stall_ms = 0;
   }
@@ -193,7 +204,7 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
 
   /* ---------- 目标斜坡（见 SPD_RAMP_CPS_PER_S 的说明）
    * 把"阶跃"变成"斜坡"，误差就不会一步变得很大 ⇒ 输出不打满 ⇒ 不超调。*/
-  step = SPD_RAMP_CPS_PER_S * dt;
+  step = s_ramp_cps * dt;
   if (w->sp_ramp < w->sp) {
     w->sp_ramp += step;
     if (w->sp_ramp > w->sp) w->sp_ramp = w->sp;
@@ -205,8 +216,8 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
   /* 控制器用**斜坡后的目标**算误差；ff 的方向也跟着它走，
    * 否则"目标已给但斜坡还在 0"时前馈会朝一个还没到的方向硬推。*/
   err = w->sp_ramp - pv;
-  ff  = (w->sp_ramp > 0.0f) ? SPD_FF_DUTY :
-        ((w->sp_ramp < 0.0f) ? -SPD_FF_DUTY : 0.0f);
+  ff  = (w->sp_ramp > 0.0f) ? s_ff_duty :
+        ((w->sp_ramp < 0.0f) ? -s_ff_duty : 0.0f);
 
   /* 🔴 抗积分饱和 + 积分变化率限幅 —— 2026-10-02，超调的真正治法。
    *
@@ -234,10 +245,10 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
   {
     float out_now = ff + s_kp * err + w->integ - s_kd * ((pv - w->prev_pv) / dt);
     float out_new = out_now + s_ki * err * dt;
-    uint8_t sat_high = (out_now >=  SPD_DUTY_MAX) ? 1U : 0U;
-    uint8_t sat_low  = (out_now <= -SPD_DUTY_MAX) ? 1U : 0U;
+    uint8_t sat_high = (out_now >=  s_duty_max) ? 1U : 0U;
+    uint8_t sat_low  = (out_now <= -s_duty_max) ? 1U : 0U;
     float   d_ki     = s_ki * err * dt;                 /* 本周期想加的积分量 */
-    float   rate_cap = SPD_INT_RATE_MAX * dt;           /* 本周期允许加的上限 */
+    float   rate_cap = s_int_rate * dt;                 /* 本周期允许加的上限 */
 
     if (d_ki >  rate_cap) d_ki =  rate_cap;
     if (d_ki < -rate_cap) d_ki = -rate_cap;
@@ -247,16 +258,16 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
         (sat_low  && (out_new > out_now))) {                    /* 饱和在下限但积分在往回拉：允许 */
       w->integ += d_ki;
     }
-    if (w->integ >  SPD_INT_MAX) w->integ =  SPD_INT_MAX;
-    if (w->integ < -SPD_INT_MAX) w->integ = -SPD_INT_MAX;
+    if (w->integ >  s_int_max) w->integ =  s_int_max;
+    if (w->integ < -s_int_max) w->integ = -s_int_max;
   }
 
   d = (pv - w->prev_pv) / dt;
   w->prev_pv = pv;
 
   out = ff + s_kp * err + w->integ - s_kd * d;
-  if (out >  SPD_DUTY_MAX) out =  SPD_DUTY_MAX;
-  if (out < -SPD_DUTY_MAX) out = -SPD_DUTY_MAX;
+  if (out >  s_duty_max) out =  s_duty_max;
+  if (out < -s_duty_max) out = -s_duty_max;
 
   /* 堵转 / 顶死保护 */
   if ((fabsf(w->sp) > SPD_STALL_SP) &&
@@ -266,6 +277,7 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
     if (w->stall_ms > SPD_STALL_MS) {
       w->sp = 0.0f; w->out = 0.0f; w->integ = 0.0f; w->stall_ms = 0;
       s_stall |= (uint8_t)(1U << idx);
+      s_stall_cnt++;
       return;
     }
   } else {
@@ -301,9 +313,32 @@ float speed_target(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].s
 float speed_actual(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].pv  : 0.0f; }
 float speed_output(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].out : 0.0f; }
 
-uint8_t speed_stalled(void)
+/* 🔴 2026-10-05 改语义：**读不再清零**。
+   原来"读后自动清"会让 1 Hz 遥测把堵转事件吃掉（`Q` 也会吃）——
+   调参时看到"没堵转"，可能只是被读走了，不是真没发生。
+   现在：读只看；要清得显式发 `Z C`；另有累计计数 `speed_stall_count()`。 */
+uint8_t  speed_stalled(void)      { return s_stall; }
+void     speed_stall_clear(void)  { s_stall = 0; }
+uint32_t speed_stall_count(void)  { return s_stall_cnt; }
+
+/* 🔴 2026-10-05 加：前馈 / 积分幅度限幅 / 积分变化率 / 目标斜坡 / 输出上限
+   —— 运行时可变（原来全是宏，改一次要重烧一次）。默认值与宏值逐字相同。*/
+void speed_set_limits(float ff_duty, float int_max, float ramp_cps, float duty_max)
 {
-  uint8_t v = s_stall;
-  s_stall = 0;
-  return v;
+  if (ff_duty  < 0.0f)   ff_duty  = 0.0f;
+  if (ff_duty  > 1.0f)   ff_duty  = 1.0f;
+  if (int_max  < 0.0f)   int_max  = 0.0f;
+  if (int_max  > 1.0f)   int_max  = 1.0f;
+  if (ramp_cps < 100.0f) ramp_cps = 100.0f;
+  if (duty_max < 0.10f)  duty_max = 0.10f;
+  if (duty_max > 1.0f)   duty_max = 1.0f;
+  s_ff_duty = ff_duty; s_int_max = int_max; s_ramp_cps = ramp_cps; s_duty_max = duty_max;
+}
+
+void speed_get_limits(float *ff_duty, float *int_max, float *ramp_cps, float *duty_max)
+{
+  if (ff_duty)  *ff_duty  = s_ff_duty;
+  if (int_max)  *int_max  = s_int_max;
+  if (ramp_cps) *ramp_cps = s_ramp_cps;
+  if (duty_max) *duty_max = s_duty_max;
 }

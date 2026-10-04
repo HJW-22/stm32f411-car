@@ -37,6 +37,12 @@ void   track_set_speed(float mps);           /* 基础速度 */
 float  track_speed(void);
 void   track_set_gains(float kp, float kd);  /* 转向 P / D */
 void   track_get_gains(float *kp, float *kd);
+/* 🔴 2026-10-05 加：运行时可变（原来 TRK_STEER_MAX / SLEW / LOST_STOP 是宏）*/
+void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
+void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
+/* 🔴 2026-10-05 加：运行时可变（原来 TRK_STEER_MAX / SLEW / LOST_STOP 是宏）*/
+void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
+void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
 void   track_tick(void);                     /* 主循环里反复调用（内部 5 ms 自定时）*/
 float  track_last_error(void);
 float  track_last_steer(void);

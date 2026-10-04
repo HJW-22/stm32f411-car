@@ -39,6 +39,12 @@ float   speed_target(int wheel);            /* counts/s */
 float   speed_actual(int wheel);            /* counts/s */
 float   speed_output(int wheel);            /* 占空比 */
 
-uint8_t speed_stalled(void);                /* 堵转标志（读后自动清）*/
+uint8_t  speed_stalled(void);               /* 堵转标志（**读不清零**）*/
+void     speed_stall_clear(void);           /* 清堵转标志（`Z C`）*/
+uint32_t speed_stall_count(void);           /* 堵转累计次数（只增）*/
+
+/* 🔴 2026-10-05 加：运行时调参（原来这些是编译期宏；默认值见 speed.c 的 *_DEF）*/
+void    speed_set_limits(float ff_duty, float int_max, float ramp_cps, float duty_max);
+void    speed_get_limits(float *ff_duty, float *int_max, float *ramp_cps, float *duty_max);
 
 #endif /* __SPEED_H */
