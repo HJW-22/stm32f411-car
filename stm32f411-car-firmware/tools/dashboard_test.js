@@ -148,6 +148,25 @@ console.log('\n=== 4d. 三页都要有隐藏遥测暂存 span（共用 JS 的落
   }
 }
 
+console.log('\n=== 4f. HTML 结构健全（踩过：标签缺 > 导致整列塌掉）');
+{
+  const TAG = /^\s*<(div|section|span|button|input|canvas|pre)\b/;
+  for (const [name, h] of [['仪表盘', dash], ['调参台', tune], ['对账页', audit]]) {
+    const bad = h.split('\n').map((L, i) => [i + 1, L])
+      .filter(([, L]) => TAG.test(L) && !L.slice(L.indexOf('<') + 1).includes('>'))
+      .map(([i, L]) => i + ':' + L.trim().slice(0, 40));
+    check(`${name}：标签都有收尾 >`, bad.length === 0, bad.join(' '));
+    const o = (h.match(/<div\b/g) || []).length, c = (h.match(/<\/div>/g) || []).length;
+    check(`${name}：<div> 与 </div> 配平`, o === c, `${o} vs ${c}`);
+  }
+  for (const [name, h] of [['仪表盘', dash], ['调参台', tune]]) {
+    check(`${name}：两列等高（main 没有 align-items:start）`,
+          !/^main\{[^\n]*align-items:start/.test(h));
+    check(`${name}：两列都是 flex 纵向容器（等分/贴底）`,
+          (h.match(/display:flex;flex-direction:column;justify-content:space-between/g) || []).length === 2);
+  }
+}
+
 console.log('\n=== 5. 两页互链 + 版本自检各自的文件');
 check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"'));
 check('调参台顶部有回仪表盘的链接', tune.includes('href="index.html"'));
