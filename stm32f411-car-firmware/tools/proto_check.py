@@ -121,6 +121,36 @@ def motion(c):
 bad = [(c, want, motion(c)) for c, want in MOTION_CASES if motion(c) != want]
 check(f'运动命令判定 {len(MOTION_CASES)} 例全对（这些命令必须解锁才能发）', not bad, str(bad))
 
+print('\n=== 4. 遥测字段对账（页面读的 vs 桥接发的）')
+# 这正是 DIST 那个坑的通用检查：pc_web.py 正则里解析了、却没塞进 telem 字典 ⇒ 页面永远拿不到
+BRIDGE = Path(__file__).resolve().parent / 'pc_web.py'
+pj = BRIDGE.read_text(encoding='utf-8')
+lit = re.search(r"telem = \{(.*?)\n        \}", pj, re.S)
+sent = set(re.findall(r"'(\w+)'", lit.group(1))) if lit else set()
+sent |= set(re.findall(r"telem\['(\w+)'\]", pj))
+body = re.search(r"function onTelem\(m\)\{(.*?)\n\}", js, re.S)
+used = set(re.findall(r"\bm\.([a-z_][a-z0-9_]*)", body.group(1))) if body else set()
+print(f'  桥接能发 {len(sent)} 个字段：{sorted(sent)}')
+print(f'  页面在用 {len(used)} 个字段：{sorted(used)}')
+check('页面读的字段桥接都会发（不会永远是 undefined）', not (used - sent), str(sorted(used - sent)))
+dead = sorted(sent - used)
+print(f'  桥接发了但页面没用的：{dead if dead else "（无）"}')
+for f in ['distl', 'distr']:
+    check(f'里程 {f} 已接通（DIST= 那个坑）', f in sent and f in used, f'sent={f in sent} used={f in used}')
+
+print('\n=== 5. 三个环的命令字串顺序（写反 = 增益差 1000 倍且照样回 OK）')
+check("速度环用 P <kp> <ki> <kd>（顺序）",
+      "`P ${$('skp').value} ${$('ski').value} ${$('skd').value}`" in js)
+check("巡迹用 G K <kp> <kd>（顺序）", 'send(`G K ${kp} ${kd}`' in js)
+check("巡迹基础速度用 G S <m/s>", 'send(`G S ${v}`' in js)
+check("防撞阈值用 A P <mm>", 'send(`A P ${$(\'wmm\').value}`' in js)
+check("避障巡航用 A S <m/s>", 'send(`A S ${$(\'acr\').value}`' in js)
+check("闭环用 V <m/s>", 'send(`V ${$(\'mps\').value}`' in js)
+check("定角转弯用 Y <度>", 'send(`Y ${d}`' in js)
+check("一键对账的顺序：Q → G K → G S → A P → O P → G",
+      bool(re.search(r"const cmds = \['Q', `G K .*?`, `G S .*?`,\s*'A P ' \+ \$ \('wmm'\)", js)) or
+      bool(re.search(r"const cmds = \['Q', `G K[^\]]*'A P ' \+ \$\('wmm'\)\.value, 'O P', 'G'\]", js)))
+
 print(f'\n=== 结果：{ok} 通过 / {fail} 失败')
 print('提示：改了 index.html 的回读正则、或改了固件的回执 printf，都要重跑这个脚本。')
 sys.exit(1 if fail else 0)
