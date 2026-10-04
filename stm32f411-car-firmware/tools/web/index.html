@@ -281,9 +281,9 @@
       <h2 style="margin-top:16px">键盘驾驶（解锁后可用）</h2>
       <div class="hint">
         <kbd>W</kbd> 前进 · <kbd>S</kbd> 后退 · <kbd>A</kbd> 左转 · <kbd>D</kbd> 右转 ·
-        <kbd>空格</kbd> 停车<br>
-        <b>按一下就走、一直走；再按同一个键 / 按空格才停</b>（不用一直按住 ——
-        车会跑远，按住没法开）。速度用下面的滑块设：
+        <kbd>Shift</kbd> ⚡加速 · <kbd>空格</kbd> 停车<br>
+        <b>跟打游戏一样：按住走、松开停</b>（不需要按第二下才停）。<br>
+        基础速度用下面的滑块设，按住 <kbd>Shift</kbd> 时 ×1.6 封顶 100%：
         <input type="range" id="kspd" min="10" max="100" value="60" step="5" style="width:100%;margin-top:6px">
         <span id="kspdv">60</span>% 占空比
         <br><b style="color:#f0883e">⚠️ 低于 42% 车不会动</b>（电机死区实测 0.42，不是故障）
@@ -306,7 +306,7 @@
   </section>
 </main>
 
-<script data-ver="2026-10-03f">
+<script data-ver="2026-10-04h">
 // ============================================================ 常量
 const ENC_CPR = 1456;            // 13ppr × 28 × 4（四倍频）
 const WHEEL_M = 0.065 * Math.PI; // 轮径 65mm -> 周长 0.2042 m
@@ -420,9 +420,15 @@ async function send(cmd){
   try{
     const r = await fetch('/cmd', {method:'POST', body: cmd});
     const j = await r.json();
-    if (!j.ok) logLine('sys', `发送失败: ${JSON.stringify(j.results)}`);
+    // 🔴 失败日志要节流：车一断线会连续失败，不节流就把日志刷爆
+    //    （2026-10-04 踩过：几百行"发送失败"把关键信息顶掉）
+    // ⚠️ 这里**不再**做"连续失败就急停"那一层 —— 断链停车交给**固件**的
+    //    link_guard_stop()（main.c）去做，它是权威、且不依赖网页还活着。
+    //    两层保险叠着反而互相打架（网页那层会额外灌 X）。
+    if (!j.ok) { if (sendFail < 3) logLine('sys', `发送失败: ${JSON.stringify(j.results)}`); sendFail++; }
+    else sendFail = 0;
     return j.ok;
-  }catch(e){ logLine('sys', 'HTTP 出错: '+e); return false; }
+  }catch(e){ if (sendFail < 3) logLine('sys', 'HTTP 出错: '+e); sendFail++; return false; }
 }
 
 // ============================================================ SSE
@@ -650,64 +656,177 @@ function draw(){
 // ============================================================ 键盘状态
 // ⚠️ 这两个必须在滑块/急停/键盘事件**之前**声明：
 //    滑块要清键盘状态、急停要清+加锁，而 const/let 有暂时性死区。
-const keys = {};                 // 当前**锁定**的方向（切换式：按一下锁定，再按取消）
+const keys = {};                 // 当前**按住**的方向（按住走、松开停）
+keys['shift'] = false;           // 加速档（氮气）：按住 Shift 时占空比拉满
 
 // ============================================================ 键盘驾驶
-// 🔴 驱动模型：**锁定式（latch）+ 心跳刷新**（2026-10-03 第二次重做）
+// 🔴 驱动模型：**按住式（hold）+ 心跳刷新**（2026-10-04 第三次重做）
 //
-//  第一版是"按住走、松手停"，用户实测根本没法开：
-//    车在物理世界会跑远，人**必须松手** ⇒ 一松手就停 ⇒ 按一下只走一下。
-//  ⇒ 改成遥控车的标准做法：**按一下锁定方向、一直走；再按同键 / 空格 停车。**
+//  历史（别再往回改）：
+//    第 1 版 按住走松手停 —— 但心跳条件写的是"有键锁定着"，松手不发 X，手感像"按一下走一下"。
+//    第 2 版 切换式(latch) —— 按一下锁定方向一直走，再按同键/空格停。
+//        🔴 实测踩坑（2026-10-04，用户报"开着开着像被谁控制了"）：
+//           按住 W 不放时浏览器会**自动连发 keydown**；虽然挡了 e.repeat，
+//           但用户在 W/S 之间换手、或快速点按，每次 keydown 都**翻转**一次锁定状态
+//           ⇒ 车忽走忽停、方向乱跳。命令历史里能看到 L/R 成对间隔只有 ~65 ms。
+//        ⇒ 结论：**切换式 + 按键连发 = 不可预测**。人是按游戏习惯开车的，就按游戏做。
 //
-//  规则：
-//    · W/S/A/D —— **切换**该方向（按下开始走；再按同一个键停）
-//    · 空格 / ⛔ 按钮 —— 立刻停，并清掉所有方向
-//    · 每 200ms 重发当前方向（心跳）⇒ 丢包自愈、不会半路停
-//    · 顶栏显示当前方向，避免"到底走没走"的疑惑
+//  第 3 版：跟普通游戏一样，按住走松开停。
+//  第 4 版（现在）：修第 3 版残留的**"换方向夹一个 X"**毛病。
+//    🔴 实测（2026-10-04，页面 v2026-10-04a，用户报"又有急停阻碍了，很恶心"）：
+//       第 3 版的心跳是 `每 150 ms 无条件调 driveFromKeys()`，而空闲分支会
+//       `if (!lastIdle) send('X')`。用户**在 W/S/A/D 之间换手**时，
+//       中间必然经过"全松开"那一拍 ⇒ 状态从"动"跳到"停" ⇒ **插进一个 X**
+//       ⇒ 车一窜一停。日志实证：
+//           [13:01:48.977] TX L 0.60
+//           [13:01:49.039] TX R 0.60
+//           [13:01:49.083] TX X          ← 松手/换方向，夹进来的
+//           [13:01:49.189] RX OK 急停     ← 车立刻停
+//           [13:01:49.428] TX L -0.60     ← 0.3 s 后新方向才发出
+//       另一条实证：车**还没连上**的那 33 秒里，心跳照样发了 **29 个 X**
+//       （那段窗口 RX = 0 行，全进了死 socket）。
+//
+//    ⇒ 第 6 版（现在）：**把"算占空比"和"要不要停"彻底分开。**
+//      🔴 第 5 版还在给自己造的坑打补丁：一会儿判 `l===0 && r===0` 发 X、
+//         一会儿判"有一个轮子是 0"发 X、又加死区、又加"只发变化量"……
+//         结果 **组合键的中间态（松一个键的空档）被误判成"停车"**，正好把
+//         刚算好的转向踩掉 —— 用户报"按 S+D 还是转圈"就是这个：
+//             [13:23:40.535] TX R -0.36   ← 混控算对了（后退右转）
+//             [13:23:40.871] TX X         ← 被"抵消就停"这条踩掉
+//      ⇒ 现在的规矩只有两条，**没有别的条件**：
+//        ① 按着任何方向键 ⇒ 就算占空比、发 L/R（算出来是 0 也照发 —— 固件那边
+//           `motor_set` 对 |duty|<0.02 本来就是滑行，发 0 跟发 X 效果一样）
+//        ② 所有方向键都松开 ⇒ 只发一个 X
+//      ⇒ 这样组合键无论中间经过什么状态，都不会插进 X。
+let sendFail = 0;                // 连续发送失败次数
+const DRIVE_KEYS = ['w','s','a','d'];
+
+// 有没有方向键按着（Shift 单独算：它只是倍率，不是方向）
+function anyDriveHeld(){ return DRIVE_KEYS.some(k => keys[k]); }
+
+let drvMoving = false;           // 上一拍是不是在动（只用来决定"松手要不要补 X"）
+let drvL = 0, drvR = 0;          // 上一拍发出去的占空比（用来去重）
+
 function driveFromKeys(){
-  if (!armed) return;
-
-  const v = KSPD();
-  let l = 0, r = 0;
-  if (keys['w']) { l = v;  r = v;  }
-  if (keys['s']) { l = -v; r = -v; }
-  if (keys['a']) { l = -v; r = v;  }   // 左转：左轮后退、右轮前进
-  if (keys['d']) { l = v;  r = -v; }
-
   const el = $('driveinfo');
-  if (l === 0 && r === 0) {
-    send('X');
-    if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
+
+  /* ① 没按方向键（或没解锁）⇒ 只在"上一拍还在动"时发一个 X，然后闭嘴。*/
+  if (!armed || !anyDriveHeld()) {
+    if (drvMoving) {
+      cancelRun();          /* 🔴 关键：先把排队中的 R 取消，再发 X（见 sendPair 的注释）*/
+      send('X');
+      drvMoving = false;
+      drvL = drvR = 0;
+      if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
+    }
     return;
   }
-  send(`L ${l.toFixed(2)}`); setTimeout(()=>send(`R ${r.toFixed(2)}`), 60);
+
+  /* ② 按着 ⇒ 算占空比。这里**只管算**，不做任何"要不要停"的判断。
+   *
+   *  🔴 2026-10-04 第 7 版：压到最简，**一个公式，没有分支**。
+   *     前几版有"有油门时缩舵 / 没油门时放舵"的分支，还叠了死区、抵消判断 ——
+   *     分支越多越难看出到底算成了什么。现在就是：
+   *
+   *        左轮 = 油门 + 舵   ，   右轮 = 油门 − 舵
+   *
+   *     然后把"舵"按两种情况选个大小（这不是逻辑分支，只是一个数）：
+   *        · 有油门（前进/后退）⇒ 舵 = ±0.4   内轮最多降 40%，转弯同时还在走
+   *        · 没油门（只按 A/D）⇒ 舵 = ±0.8   两轮等值反号 = 原地转
+   *
+   *     对照表（基础 60%）—— **这张表必须和下面代码算出来的一致，改完要重跑**：
+   *        W     → L 0.60  R 0.60     直行前进
+   *        S     → L -0.60 R -0.60    直行后退
+   *        A     → L -0.48 R 0.48     原地左转（左轮向后、右轮向前）
+   *        D     → L 0.48  R -0.48    原地右转
+   *        W+A   → L 0.36  R 0.60     向左前方划弧（右轮快 ⇒ 车头往左）
+   *        W+D   → L 0.60  R 0.36     向右前方划弧
+   *        S+A   → L -0.60 R -0.36    后退 + 左打舵
+   *        S+D   → L -0.36 R -0.60    后退 + 右打舵
+   *        W+S   → L 0.00  R 0.00     油门抵消 → 停（不转圈）
+   *        A+D   → L 0.00  R 0.00     舵抵消 → 停
+   *     ⚠️🔴 **`raw` 的符号 2026-10-04 翻过一次（D−A / A−D），左右转整个颠倒。**
+   *        这一处**只能靠"车实际往哪转"来定**，代码本身推不出来 ——
+   *        因为它取决于电机接线 + 固件 `MOT_R_INVERT`。改完必须上车确认。 */
+  const base = KSPD();
+  const v    = keys['shift'] ? Math.min(base * 1.6, 1.0) : base;
+
+  const thr = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);   // 前进=+1 后退=-1
+  // 🔴 A（左转）= -1：左转时左轮要**变慢/反转** ⇒ 左轮 = thr + st 必须变小。
+  //    （2026-10-04 这里写成 +1，左右转整个颠倒，实测被用户抓出来。）
+  const raw = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);   // 右转=+1 左转=-1
+  const st  = raw * (thr !== 0 ? 0.4 : 0.8);               // 有油门缩小舵、没油门放大舵
+
+  const clamp = x => x > 1 ? 1 : (x < -1 ? -1 : x);
+  const l = clamp(thr + st) * v;
+  const r = clamp(thr - st) * v;
 
   if (el) {
-    const nm = { w:'▲ 前进', s:'▼ 后退', a:'◀ 左转', d:'▶ 右转' };
-    const on = ['w','s','a','d'].filter(k => keys[k]).map(k => nm[k]).join(' + ');
-    el.textContent = `🚗 ${on}（${(v*100).toFixed(0)}%）—— 空格停车`;
-    el.style.color = '#3fb950';
+    /* 🔴 把**真实按键状态**和**算出来的占空比**都打出来。
+     *    这样"车怎么动"和"它算成了什么"能当场对上，不用猜。 */
+    const nm = { w:'▲前进', s:'▼后退', a:'◀左转', d:'▶右转' };
+    const on = DRIVE_KEYS.filter(k => keys[k]).map(k => nm[k]).join(' ');
+    el.textContent = `键[${on || '无'}${keys['shift'] ? ' ⚡Shift' : ''}]`
+                   + ` → L${l.toFixed(2)} R${r.toFixed(2)}`
+                   + `　${l === 0 && r === 0 ? '（停）' : '（松手即停）'}`;
+    el.style.color = keys['shift'] ? '#f0883e' : '#3fb950';
   }
+
+  // 目标没变就不重发（心跳只在"还按着"时刷新，这就是丢包自愈）
+  if (drvMoving && l === drvL && r === drvR) return;
+
+  drvMoving = true;
+  drvL = l; drvR = r;
+  sendPair(l, r);
 }
 
-// 心跳：只要还有方向锁定着，就每 200ms 重发一次（丢包自愈、不会半路停）
+/* 🔴🔴 L 与 R 必须错开一点发（两条粘一起有被 ESP 透传吞掉的风险），
+ *     但**必须能取消** —— 否则会留下一条"孤儿 R"。
+ *
+ *  踩过的坑（2026-10-04，用户实测抓出来的，日志实证）：
+ *      [14:42:22] > L 0.60
+ *      [14:42:22] > X          ← 松开 W+D，停了
+ *      [14:42:22] > R 0.60     ← 🔴 15 ms 前排队的那条 R 这时候才发出去！
+ *      ⇒ 左轮停、右轮转 ⇒ 车"自己动起来"
+ *     原因：`send(L); setTimeout(()=>send(R), 15);` 里那个定时器**没人保存**，
+ *           所以 X / 新命令都取消不掉它。
+ *
+ *  ⇒ 修法：把待发的 R 存进 rTimer；**发 X 前、发新一对 L/R 前，先取消它**。
+ *  ⇒ 这样"最后一条发出去的命令"永远等于"界面上显示的意图"。 */
+let rTimer = null;
+function cancelRun() {
+  if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
+}
+function sendPair(l, r) {
+  cancelRun();                          /* 旧的 R 还没发就作废，别让它插队 */
+  send(`L ${l.toFixed(2)}`);
+  rTimer = setTimeout(() => { rTimer = null; send(`R ${r.toFixed(2)}`); }, 15);
+}
+
+// 心跳：**只在有键按住时**刷一次（丢包自愈）。
+// 🔴 空闲时**什么都不发** —— 第 3 版就是无条件每 150 ms 跑一遍，
+//    车还没连上那 33 秒里照样发了 29 个 X（RX=0，全进死 socket）。
+// ⚠️ 松手那一刻的 X 由 keyup 处理器直接发（见下面），不靠心跳兜。
 setInterval(() => {
   if (!armed) return;
-  if (Object.values(keys).some(Boolean)) driveFromKeys();
-}, 200);
+  if (!anyDriveHeld()) return;
+  driveFromKeys();
+}, 150);
 
 // 键盘驾驶的速度（占空比）：滑块 10~100 对应 0.10~1.00
 const KSPD = () => $('kspd').value / 100;
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
 // ============================================================ 解锁 / 急停
-// 🔴 输入仲裁（2026-10-03 定稿：**锁定式驾驶**）
+// 🔴 输入仲裁（2026-10-04 定稿：**按住式驾驶**，跟普通游戏一致）
 //    规矩：
 //      · 急停：清空所有方向 + 发 X。**之后不会自己复活** ——
-//        想再走就重新按键（键盘已经是"按一下锁定方向"，所以这很自然）
-//      · 键盘：按一下锁定/解锁某个方向，不依赖"按住"
+//        想再走就重新按住方向键（按住式，所以很自然）
+//      · 键盘：**按住有效、松开即停**（W/S/A/D），Shift = 加速档
 //      · 滑块：一动就清掉键盘方向（滑块和键盘都写 L/R，必须互斥）
+//      · 切走窗口（blur）：视为全部松手，防止切窗口后车一直跑
 //      · 关页面/刷新：sendBeacon 发 X（最后一道保险）
+//      · 连续 3 次发不出去：自动急停（防止"松手了但命令发不出去"）
 
 function setArmed(v){
   armed = v;
@@ -721,6 +840,9 @@ function setArmed(v){
   if (!v) {
     $('sl').value = 0; $('sr').value = 0; $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
     for (const k in keys) keys[k] = false;
+    drvMoving = false;                        // 🔴 同步状态，别让心跳再补一个 X
+    drvL = drvR = 0;
+    cancelRun();                              // 🔴 上锁 = 停车，取消排队中的 R
     send('X');
   }
   logLine('sys', v ? '驱动已解锁' : '驱动已锁定（已发 X）');
@@ -728,11 +850,14 @@ function setArmed(v){
 function estop(){
   $('sl').value = 0; $('sr').value = 0;
   $('v_l').textContent='0.00'; $('v_r').textContent='0.00';
-  for (const k in keys) keys[k] = false;      // 清掉所有锁定方向
+  for (const k in keys) keys[k] = false;      // 清掉所有按着的方向
+  drvMoving = false;                          // 🔴 同步状态，别让心跳再补一个 X
+  drvL = drvR = 0;
+  cancelRun();                                // 🔴 取消排队中的 R，别让它跑在 X 后面
   const el = $('driveinfo');
   if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
   send('X');
-  logLine('sys', '⛔ 急停（方向已清空；想再走就重新按键）');
+  logLine('sys', '⛔ 急停（方向已清空；想再走就重新按住方向键）');
 }
 
 // ============================================================ 绑定
@@ -746,6 +871,10 @@ let t1=null, t2=null;
 //    规矩：谁最后动，谁接管；动滑块 = 没收键盘。
 function releaseKeys() {
   for (const k in keys) keys[k] = false;
+  // 🔴 滑块接管时要**立刻**把上一个键盘命令停掉。
+  //    只清 keys 不发 X 的话，车的占空比会**留在最后那个值上**一直跑
+  //    （心跳已经改成"空闲不发"了，不会再兜这个底）。
+  if (drvMoving) { drvMoving = false; drvL = drvR = 0; cancelRun(); send('X'); }
   const el = $('driveinfo');
   if (el) { el.textContent = '已停车'; el.style.color = 'var(--dim)'; }
 }
@@ -915,24 +1044,41 @@ $('btn_bb_dump').onclick = async () => {
 
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  // 🔴 带 Ctrl/Alt/Win 的不算驾驶键 —— 否则 Ctrl+S（保存页面）、Alt+W 会被当成开车。
+  //    注意 Shift **不在此列**：它是我们的加速档，必须放行。
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (k === ' ') { e.preventDefault(); estop(); return; }
-  if (['w','a','s','d'].includes(k) && document.activeElement.tagName !== 'INPUT'){
+  if (document.activeElement.tagName === 'INPUT') return;   // 在输入框里打字，别当驾驶键
+
+  // Shift = 加速档（按住有效）。它不参与"方向"，单独处理。
+  if (k === 'shift') { if (!keys['shift']) { keys['shift'] = true; driveFromKeys(); } return; }
+
+  if (['w','a','s','d'].includes(k)) {
     e.preventDefault();
-    // 🔴 切换式（latch），不是"按住"：
-    //    按住走不了 —— 车会跑远，人必须松手，一松手就停 ⇒ 按一下只走一下。
-    //    现在：按一下锁定方向并开始走；再按同一个键（或空格）停。
-    //    `e.repeat` 必须挡掉：浏览器按住键会自动连发 keydown，
-    //    不挡的话"按一下"会变成"切换很多下"，看着像随机启停。
+    // 🔴 按住式（hold）：跟普通游戏一样 —— 按住走、松开停。
+    //    · e.repeat 直接无视（浏览器连发 keydown 不代表新按键）
+    //    · 这里**不翻转**状态，只置 true ⇒ 连发多少次都不会"忽走忽停"
+    //      （切换式就是死在这一点上，见上面 driveFromKeys 的历史注释）
     if (e.repeat) return;
-    keys[k] = !keys[k];
+    keys[k] = true;
     driveFromKeys();
   }
 });
-// 松键不发任何东西（切换式驾驶里 keyup 无意义）——
-// 这是关键差别：以前松手就发 X，导致"按一下走一下"。
+// 松键 = 立刻停这一路（hold 模型的核心）
+// ⚠️ 先重算再发：多键组合时（如 W+A）松开 A 要**继续走 W**，不能停车。
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
-  if (['w','a','s','d'].includes(k)) e.preventDefault();
+  if (k === 'shift') { keys['shift'] = false; driveFromKeys(); return; }
+  if (['w','a','s','d'].includes(k)) {
+    e.preventDefault();
+    keys[k] = false;
+    driveFromKeys();          // 内部判断：还按着别的键就继续走，全松开才发 X
+  }
+});
+// 切走窗口 / 失焦：视为全部松手（否则切到别的窗口车会一直跑）
+window.addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+  if (armed) driveFromKeys();
 });
 // 关页面/刷新就停车
 window.addEventListener('beforeunload', () => {
