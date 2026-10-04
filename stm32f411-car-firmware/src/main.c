@@ -713,8 +713,11 @@ static void cmd_handle(char *s) {
   }
 
   case 'Z': /* Z 退出速度环（回开环）· Z C 清堵转标志 */
-    /* 🔴 2026-10-05：堵转标志改成"读不清零"，所以要给它一个显式的清法 */
-    if (parse_count(s + 1) != 0) {
+    /* 🔴 2026-10-05：堵转标志改成"读不清零"，所以要给它一个显式的清法。
+     * ⚠️ 这里必须用 parse_sub() 取**字母**子命令 —— 不能像别的分支那样用 parse_count()：
+     *    `Z C` 后面跟的是字母不是数字，parse_count() 会返回 0，
+     *    结果落进下面"关速度环"的分支（2026-10-05 上车验收时抓到的真 bug）。*/
+    if (parse_sub(s + 1, 0, 0) == 'C') {
       speed_stall_clear();
       printf("OK  堵转标志已清除（累计 %lu 次）\r\n", (unsigned long)speed_stall_count());
       break;
