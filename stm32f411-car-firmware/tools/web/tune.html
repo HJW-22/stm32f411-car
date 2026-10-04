@@ -186,6 +186,32 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
     </section>
 
+    <!-- 遥测暂存（隐藏）：两页共用同一份 JS，onTelem 会写这些 id；
+         仪表盘拿它们画俯视图，这里只为让页面/单测能读同一份数据。 -->
+      <span id="t_lrpm" style="display:none"></span>
+      <span id="t_rrpm" style="display:none"></span>
+      <span id="t_lspd" style="display:none"></span>
+      <span id="t_enc" style="display:none"></span>
+      <span id="t_duty" style="display:none"></span>
+      <span id="t_tof" style="display:none"></span>
+      <span id="t_yaw" style="display:none"></span>
+      <span id="t_key" style="display:none"></span>
+      <span id="t_spd" style="display:none"></span>
+      <span id="t_trk" style="display:none"></span>
+      <span id="t_auto" style="display:none"></span>
+      <span id="t_imu" style="display:none"></span>
+      <span id="t_odom" style="display:none"></span>
+
+    <section class="card">
+      <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
+      <div class="row tight" style="margin-top:8px">
+        <button id="btn_audit" class="p">开始对账</button>
+        <span class="small dim" id="audit_st">—</span>
+      </div>
+      <div id="audit_box" style="margin-top:8px"></div>
+      <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
+    </section>
+
     <section class="card">
       <h2>命令台 / 转速曲线 <span class="cmd">直接发一行 · 最近 120 s</span></h2>
       <div class="tabs">
@@ -198,10 +224,6 @@ table.t th{color:var(--dim);font-weight:400}
         <button id="btn_free">发送</button>
         <button id="btn_clear">清屏</button>
       </div>
-      <div class="hint">🔴 会让轮子转的命令必须先解锁；<b>无参查询类</b>命令（<span class="mono">F P / Q B / A W / G K / G S / A P / A S / A T</span>）会被拦下并说明后果。
-        <br>🚗 <b>遥控请用蓝牙</b>（<span class="mono">tools/bt_drive.py</span>）。在这里手打
-        <span class="mono">D 0.3 0.7</span> 也能开，但<b>车端看门狗 1500 ms 后会自动停车并上锁</b> ——
-        想连续跑就连续发，停用 <span class="mono">X</span>，放宽用 <span class="mono">M W &lt;ms&gt;</span>。</div>
       <div id="log" style="margin-top:8px"></div>
     </section>
       </div>
@@ -224,7 +246,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04y">
+<script data-ver="2026-10-05b">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -233,7 +255,32 @@ table.t th{color:var(--dim);font-weight:400}
 //     ② 每条命令都有回执配对：OK/ERR 贴在对应卡片上，不再混在日志里
 //     ③ 危险的无参命令在 send() 里就拦掉（F P / Q B / A W / G K / G S / A P / A S / A T）
 // =====================================================================
-const $ = (id) => document.getElementById(id);
+/* 🔴 `$()` 做了"不存在就返回哑对象"的处理 —— 拆成两个页面后，
+ *    同一个 JS 会跑在没有对应控件的页面上（`$('read_spd').onclick=…` 曾经
+ *    直接抛 TypeError，把整个脚本后半段带走 ⇒ 俯视图一直是空白）。
+ *    规则：**本页 HTML 里声明过的 id** 才有真元素；不在声明里的 id 返回哑对象，
+ *    可读写属性、可挂事件、方法调用无效 ⇒ 永远不会炸。*/
+const _HTML_IDS = new Set(
+  [...document.querySelectorAll('*')].map(e => e.id).filter(Boolean));
+const _stub = () => new Proxy({ style: {}, dataset: {}, classList: {
+    add() {}, remove() {}, toggle() {}, contains: () => false } }, {
+  get(t, k) {
+    if (k in t) return t[k];
+    if (k === 'value' || k === 'textContent' || k === 'innerHTML' ||
+        k === 'title' || k === 'className' || k === 'checked') return '';
+    if (k === 'childNodes' || k === 'children') return [];
+    if (k === 'firstChild') return null;
+    if (k === 'disabled') return false;
+    if (typeof k === 'string' && k.startsWith('on')) return null;
+    return () => {};
+  },
+  set(t, k, v) { t[k] = v; return true; },
+});
+const $ = (id) => {
+  const el = document.getElementById(id);
+  if (el) return el;
+  return _HTML_IDS.has(id) ? _stub() : document.createElement('span');
+};
 const CPR = 1456;           // 编码器 counts/转（board.h）
 const CPS_PER_MPS = 7130.3; // speed.h SPD_COUNTS_PER_MPS
 const TRK_STEER_MAX = 0.18; // track.c（饱和判定用）

@@ -32,12 +32,13 @@ console.log('=== 1. 两页各自装了哪些卡片');
 const dCards = cards(dash), tCards = cards(tune);
 console.log('  仪表盘：' + dCards.join(' | '));
 console.log('  调参台：' + tCards.join(' | '));
-check('仪表盘有 6 张卡',
-      dCards.length === 6 &&
-      ['俯视图', '闭环', '一键对账', '黑匣子', '命令台', '外设']
+check('仪表盘有 5 张卡：俯视图 / 闭环 / 黑匣子 / 命令台 / 外设',
+      dCards.length === 5 &&
+      ['俯视图', '闭环', '黑匣子', '命令台', '外设']
         .every(k => dCards.some(c => c.includes(k))), dCards.join(' | '));
-check('调参台有 2 张卡：调参 + 命令台/曲线',
-      tCards.length === 2 && tCards[0].includes('调参') && tCards[1].includes('命令台'),
+check('调参台有 3 张卡：调参 / 一键对账 / 命令台·转速曲线',
+      tCards.length === 3 && tCards[0].includes('调参') &&
+      tCards.some(c => c.includes('一键对账')) && tCards.some(c => c.includes('命令台')),
       tCards.join(' | '));
 check('调参台有 4+2 两组标签',
       ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="wall"',
@@ -48,7 +49,7 @@ for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
                   't_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key',
                   't_spd', 't_trk', 't_auto', 't_imu', 't_odom',
                   'mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read', 'ack_close',
-                  'btn_audit', 'audit_raw', 'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep',
+                  'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep',
                   'led', 'led_hex', 'btn_led', 'free', 'btn_free', 'btn_clear', 'log']) {
   check(`  ${id}`, has(dash, id));
 }
@@ -56,6 +57,7 @@ for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
 console.log('\n=== 3. 仪表盘**不该有**调参页的东西（拆页要干净）');
 for (const [what, pat] of [
         ['调参卡片', '<h2>调参'], ['命令台/曲线双标签', 'data-t2="log"'],
+        ['一键对账卡片', '<h2>一键对账'], ['对账按钮', 'id="btn_audit"'],
         ['速度环参数输入框', 'id="skp"'], ['巡迹参数输入框', 'id="tkp"'],
         ['转向角输入框', 'id="ydeg"'], ['防撞阈值输入框', 'id="wmm"'],
         ['转速曲线 canvas', 'id="chart"'],
@@ -68,7 +70,8 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
                   'tkp', 'tkd', 'tbase', 'apply_trk', 'read_trk',
                   'ydeg', 'y_go', 'y_read', 'y_cal', 'y_zero',
                   'wmm', 'w_set', 'w_read', 'w_clr', 'acr', 'a_on', 'a_off',
-                  'chart', 'chart_clr', 'free', 'btn_free', 'log']) {
+                  'chart', 'chart_clr', 'free', 'btn_free', 'log',
+                  'btn_audit', 'audit_box', 'audit_raw', 'audit_st']) {
   check(`  ${id}`, tune.includes(id));
 }
 
@@ -82,6 +85,9 @@ check('两页版本号一致',
       `${(dash.match(/data-ver="([^"]+)"/) || [])[1]} vs ${(tune.match(/data-ver="([^"]+)"/) || [])[1]}`);
 
 // ================================================================ 6. 真跑一遍页面脚本
+/* 第 6/7 节要真跑脚本、喂遥测、等定时器 ⇒ 包进 async main
+   （CommonJS 顶层不能 await；结果输出与 exit 也必须在 await 之后）*/
+(async () => {
 console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有画');
 {
   const ids = [...dash.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
@@ -114,12 +120,28 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
     createRadialGradient: () => ({ addColorStop() {} }),
     measureText: () => ({ width: 40 }),
   });
+  /* ⚠️ 只给**页面里真有的 id** 造元素 —— 真浏览器不会凭空造元素。
+   *    这样"代码引用了别的页面的控件"就会在这里暴露成 null（而不是被桩掩盖）。*/
   for (const id of ids) els.set(id, mkEl(id));
+  const DECLARED = new Set(ids);
+  /* 🔴 必须把 HTML 里写死的 value 读进桩 —— 否则输入框是空串，
+   *    页面拼出来的命令是残缺的（对账曾经只发出第一条 Q 就卡住，就是这个原因）。*/
+  for (const tag of dash.match(/<input[^>]*>/g) || []) {
+    const id = (tag.match(/id="([^"]+)"/) || [])[1];
+    if (!id || !els.has(id)) continue;
+    const v = (tag.match(/value="([^"]*)"/) || [])[1];
+    if (v !== undefined) els.get(id).value = v;
+  }
   let esInstance = null;
+  const posts = [];
   const sandbox = {
     console,
     document: {
-      getElementById: (id) => { if (!els.has(id)) els.set(id, mkEl(id)); return els.get(id); },
+      getElementById: (id) => {
+        if (els.has(id)) return els.get(id);
+        if (DECLARED.has(id)) { els.set(id, mkEl(id)); return els.get(id); }
+        return null;                       /* 真浏览器：没这个 id 就是 null */
+      },
       querySelector: (s) => (String(s).includes('data-ver') ? { dataset: { ver: 'TEST' } } : mkEl('q')),
       querySelectorAll: () => [],
       createElement: (t) => mkEl('new-' + t),
@@ -129,7 +151,10 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
     performance: { now: () => Date.now() },
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     EventSource: class { constructor(u) { this.url = u; esInstance = this; } },
-    fetch: () => Promise.resolve({ json: async () => ({ ok: true, results: [] }), text: async () => 'TEST' }),
+    fetch: (url, opt) => {
+      if (String(url).includes('/cmd')) posts.push(String(opt && opt.body));
+      return Promise.resolve({ json: async () => ({ ok: true, results: [] }), text: async () => 'TEST' });
+    },
     addEventListener() {}, confirm: () => true,
     navigator: { sendBeacon() {} }, localStorage: { getItem: () => null, setItem() {} }, alert: () => {},
   };
@@ -157,5 +182,7 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
   }
 }
 
-console.log(`\n=== 结果：${pass} 通过 / ${fail} 失败`);
-process.exit(fail ? 1 : 0);
+  console.log(`\n=== 结果：${pass} 通过 / ${fail} 失败`);
+  process.exit(fail ? 1 : 0);
+})();
+

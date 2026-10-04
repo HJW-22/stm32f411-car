@@ -150,20 +150,6 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
 
     <section class="card">
-      <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
-      <div class="hint">按顺序发 <span class="mono">Q → G K → G S → A P → O P → G</span>，
-        把固件<b>回显的真实值</b>与页面上填的值逐项对比。
-        ⚠️ 其中 <span class="mono">G K / G S / A P</span> 是"把页面现有的值原样写回一次"——
-        不改变参数，只为拿到固件回显（固件没有纯查询）。</div>
-      <div class="row tight" style="margin-top:8px">
-        <button id="btn_audit" class="p">开始对账</button>
-        <span class="small dim" id="audit_st">—</span>
-      </div>
-      <div id="audit_box" style="margin-top:8px"></div>
-      <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
-    </section>
-
-    <section class="card">
       <h2>黑匣子 / 扫参 <span class="cmd">100 Hz 记录 · 事后分析</span></h2>
       <div class="btn2">
         <span class="sep">黑匣子（100 Hz 记录控制环波形）</span>
@@ -175,8 +161,6 @@ table.t th{color:var(--dim);font-weight:400}
         <span class="sep">上车扫参（固件自己跑 5 组参数）</span>
         <button id="sweep" class="full" title="发 G W">开始扫参（5 组 × 4 秒，车会自己跑）</button>
       </div>
-      <div class="hint">⚠️ 扫参会<b>覆盖</b>手改的 kp / kd / 基础速度，结束时停在最后一组，而且<b>没有回执</b> ——
-        所以它的进度只能看黑匣子 tag。上面这些的回执都打在下面的命令台日志里。</div>
       <div class="ack" id="tuneinfo">—</div>
       <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
     </section>
@@ -188,11 +172,6 @@ table.t th{color:var(--dim);font-weight:400}
         <button id="btn_free">发送</button>
         <button id="btn_clear">清屏</button>
       </div>
-      <div class="hint">🔴 会让轮子转的命令必须先解锁。<br>
-        🚗 <b>遥控请用蓝牙</b>（<span class="mono">tools/bt_drive.py</span>）：在这里手打
-        <span class="mono">D 0.3 0.7</span> 也能开，但<b>车端看门狗 1500 ms 后会自动停车并上锁</b> ——
-        想连续跑就连续发，停用 <span class="mono">X</span>，放宽用 <span class="mono">M W &lt;ms&gt;</span>。
-        转速曲线在 <a href="tune.html">调参台</a>。</div>
       <div id="log" style="margin-top:8px"></div>
     </section>
 
@@ -220,14 +199,11 @@ table.t th{color:var(--dim);font-weight:400}
         <button data-cmd="?" title="发 ?（打印到下面的日志）">打印命令帮助</button>
         <button data-cmd="W 2" class="full" title="发 W 2">重启 ESP 连接（烧录后连不上时先点这个）</button>
       </div>
-      <div class="hint">上面这些的回执都打在下面的<b>命令台日志</b>里（不占卡片位置）。
-        鼠标悬停能看到它实际发的是哪条固件命令。</div>
     </section>
-
   </div>
 </main>
 
-<script data-ver="2026-10-04y">
+<script data-ver="2026-10-05b">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -236,7 +212,32 @@ table.t th{color:var(--dim);font-weight:400}
 //     ② 每条命令都有回执配对：OK/ERR 贴在对应卡片上，不再混在日志里
 //     ③ 危险的无参命令在 send() 里就拦掉（F P / Q B / A W / G K / G S / A P / A S / A T）
 // =====================================================================
-const $ = (id) => document.getElementById(id);
+/* 🔴 `$()` 做了"不存在就返回哑对象"的处理 —— 拆成两个页面后，
+ *    同一个 JS 会跑在没有对应控件的页面上（`$('read_spd').onclick=…` 曾经
+ *    直接抛 TypeError，把整个脚本后半段带走 ⇒ 俯视图一直是空白）。
+ *    规则：**本页 HTML 里声明过的 id** 才有真元素；不在声明里的 id 返回哑对象，
+ *    可读写属性、可挂事件、方法调用无效 ⇒ 永远不会炸。*/
+const _HTML_IDS = new Set(
+  [...document.querySelectorAll('*')].map(e => e.id).filter(Boolean));
+const _stub = () => new Proxy({ style: {}, dataset: {}, classList: {
+    add() {}, remove() {}, toggle() {}, contains: () => false } }, {
+  get(t, k) {
+    if (k in t) return t[k];
+    if (k === 'value' || k === 'textContent' || k === 'innerHTML' ||
+        k === 'title' || k === 'className' || k === 'checked') return '';
+    if (k === 'childNodes' || k === 'children') return [];
+    if (k === 'firstChild') return null;
+    if (k === 'disabled') return false;
+    if (typeof k === 'string' && k.startsWith('on')) return null;
+    return () => {};
+  },
+  set(t, k, v) { t[k] = v; return true; },
+});
+const $ = (id) => {
+  const el = document.getElementById(id);
+  if (el) return el;
+  return _HTML_IDS.has(id) ? _stub() : document.createElement('span');
+};
 const CPR = 1456;           // 编码器 counts/转（board.h）
 const CPS_PER_MPS = 7130.3; // speed.h SPD_COUNTS_PER_MPS
 const TRK_STEER_MAX = 0.18; // track.c（饱和判定用）
