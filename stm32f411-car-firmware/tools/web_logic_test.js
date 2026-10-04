@@ -168,6 +168,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   check('回读值回填输入框', String($('skp').value) === '0.00012', String($('skp').value));
   ev({ t: 'line', line: '    转弯: 空闲 | 蓝牙 9600 bps' });
   check('Q 第三行解出转弯状态', $('rb_turn').textContent.includes('空闲'), $('rb_turn').textContent);
+  // 转向环读航向（实测原文：注意它是"转弯空闲"，没有冒号 —— 与 Q 的格式不同）
+  posts.length = 0;
+  $('y_read').onclick();
+  check('读航向发的是 Y', lastPost() === 'Y', JSON.stringify(posts));
+  ev({ t: 'line', line: 'OK  航向 -1.1°  转弯空闲' });
+  check('Y 的回显能解出航向与转弯状态',
+        $('rb_turn').textContent.includes('-1.1') && $('rb_turn').textContent.includes('空闲'),
+        $('rb_turn').textContent);
   posts.length = 0;
   $('apply_spd').onclick();
   ev({ t: 'line', line: 'ERR 用法: P <kp> <ki> [kd]   例: P 0.0002 0.002' });

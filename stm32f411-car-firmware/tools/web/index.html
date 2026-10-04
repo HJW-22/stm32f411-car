@@ -309,7 +309,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05b">
+<script data-ver="2026-10-05c">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-05）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -507,7 +507,14 @@ $('y_go').onclick = () => {
   if (!confirm(`定角转弯 ${d}°：车必须在【落地 + 原地净空】。继续？`)) return;
   send(`Y ${d}`, 'ack_turn');
 };
-$('y_read').onclick = () => send('Y', 'ack_turn');
+$('y_read').onclick = () => {
+  // 实测回显：`OK  航向 -1.1°  转弯空闲`（注意 Y 用的是"转弯空闲"，Q 用的是"转弯: 空闲"）
+  expectRb('yturn', /航向\s*([+-]?[\d.]+)°\s*转弯(\S+)/, (m) => {
+    rbText('rb_turn', `固件当前值：航向 ${m[1]}°，转弯 ${m[2]}` +
+      '（CPS/容差/超时/预测系数是编译期宏，读不到也改不了）', true);
+  });
+  send('Y', 'ack_turn');
+};
 $('y_cal').onclick  = () => { if (confirm('零偏标定 J C：车必须静止 1 s，会阻塞 500 ms')) send('J C', 'ack_turn'); };
 $('y_zero').onclick = () => send('J R', 'ack_turn');
 
