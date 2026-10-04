@@ -309,7 +309,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-05c">
+<script data-ver="2026-10-05d">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-05）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -831,7 +831,7 @@ function analyzeBB(){
   const dt = (bbLines[bbLines.length-1].t - bbLines[0].t) / 1000;
   let out = `抓到 ${bbLines.length} 条，约 ${dt.toFixed(1)} s（100 Hz）\n`;
   out += `\n═══ 按 tag 分组（扫参时 tag = 组号×1000 + kp×100，见 track.c:245）\n`;
-  out += ` 组    tag    kp    条数    丢线   偏差RMS   转向饱和%    里程增量 L/R (mm)\n`;
+  out += ` 组    tag    kp    条数    丢线   偏差RMS   转向饱和%    里程增量 L/R (cm)\n`;
   out += ` ──────────────────────────────────────────────────────────────────────────\n`;
   for (const [tag, a] of [...byTag.entries()].sort((x,y) => x[0]-y[0])){
     const kp  = (tag % 1000) / 100, grp = Math.floor(tag / 1000);
@@ -845,7 +845,7 @@ function analyzeBB(){
            `      ${String(dL).padStart(6)} / ${String(dR).padStart(6)}\n`;
   }
   out += `\n怎么看：丢线越少越好；偏差 RMS 越小越稳；转向饱和% 高 ⇒ 限幅顶住了（该改 TRK_STEER_MAX）；`;
-  out += `\n左右里程差 大 ⇒ 车在跑偏或打滑。\n⚠️ 里程列是 int16，±32767 mm（±32.8 m）就绕回（要跑整圈得看 O P）。`;
+  out += `\n左右里程差 大 ⇒ 车在跑偏或打滑。\n⚠️ 里程列是 int16，±32767 mm（±327 m）就绕回（要跑整圈得看 O P）。`;
   el.textContent = out;
   logLine('sys', `黑匣子分析完成：${bbLines.length} 条`);
 }

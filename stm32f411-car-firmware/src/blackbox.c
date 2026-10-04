@@ -76,8 +76,10 @@ typedef struct {
    *
    *    单位 **mm**：1 m = 1000，int16 能到 ±32.7 m，单次测量绰绰有余。
    *    ⚠️ 这是"从 O M 清零起"的累计值，不是增量 —— 所以最后一行的值就是总里程。*/
-  int16_t  odom_l_mm;
-  int16_t  odom_r_mm;
+  int16_t  odom_l_cm;   /* 🔴 2026-10-05 改单位：mm → cm。
+                         *    原因：int16 按 mm 存到 ±32.8 m 就静默绕回；
+                         *    换成 cm 后量程 ±327 m，列数与结构体大小都不变。*/
+  int16_t  odom_r_cm;
 } bb_sample_t;
 
 static bb_sample_t s_buf[BB_CAP];
@@ -135,8 +137,8 @@ void bb_record(void)
   b->trk_bits  = (int16_t)track_bitmap();
   b->tag       = s_tag;
   /* P1 里程：累计值（从 O M 清零起），最后一行的值就是总里程 */
-  b->odom_l_mm = (int16_t)odom_left_mm();
-  b->odom_r_mm = (int16_t)odom_right_mm();
+  b->odom_l_cm = (int16_t)(odom_left_mm() / 10);   /* mm → cm，见结构体里的说明 */
+  b->odom_r_cm = (int16_t)(odom_right_mm() / 10);
 
   s_n++;
 }
@@ -158,7 +160,7 @@ void bb_dump(void)
   }
 
   printf("BB: 共 %u 条\r\n", (unsigned)s_n);
-  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_mm,odomR_mm\r\n");
+  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_cm,odomR_cm\r\n");
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
@@ -175,7 +177,7 @@ void bb_dump(void)
            (int)b->err, (int)b->act_r, (int)b->out_r,
            (int)b->heading, (int)b->yawrate, (int)b->turn,
            (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag,
-           (int)b->odom_l_mm, (int)b->odom_r_mm);
+           (int)b->odom_l_cm, (int)b->odom_r_cm);
   }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
 }

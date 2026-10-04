@@ -381,7 +381,7 @@ def report_tags(rows):
 
     print("═══ tag 分组（上车自动扫参：tag = 组号×1000 + kp×100，见 track.c:245）")
     print("   组   tag    kp   条数   丢线  丢线段     RMS     峰值  转向饱和%  振荡/s"
-          "    末端里程 L / R (mm)")
+          "    末端里程 L / R (cm)")
     print("  " + "─" * 100)
     for tg in sorted(tags):
         grp = [r for r in ext if r.tag == tg]
@@ -457,12 +457,12 @@ def report(runs):
         od = a['odom']
         if a['trk']['has_odom']:
             note = "   ⚠️ 两列全 0（没推车 / 刚发过 O M 清零）" if a['trk']['odom_all_zero'] else ""
-            print(f"    里程 odomL/R   段内 {od['dl']:+d} / {od['dr']:+d} mm"
+            print(f"    里程 odomL/R（cm）   段内 {od['dl']:+d} / {od['dr']:+d} mm"
                   f"   末端累计 {od['l1']} / {od['r1']} mm"
                   f"   （左右差 {od['l1'] - od['r1']:+d} mm）{note}")
-            print(f"                   ⚠️ int16 上限 ±32767 mm ≈ ±32.8 m，超过就绕回")
+            print(f"                   ⚠️ int16 上限 ±32767 cm ≈ ±327 m，超过才绕回（2026-10-05 起单位是 cm）")
         else:
-            print(f"    里程 odomL/R   —（这段数据是 8 列老格式，没有 odom 列）")
+            print(f"    里程 odomL/R（cm）   —（这段数据是 8 列老格式，没有 odom 列）")
 
         # ---- 巡线 / 转弯（列 8~13）----
         t = a['trk']
