@@ -318,15 +318,58 @@ static uint8_t esp_errcode_get(void) { return s_errcode; }
 const char *esp_err_text(void)    { return esp_errcode_str(s_errcode); }
 uint8_t     esp_error_code(void)  { return esp_errcode_get(); }
 
+/* ================================================================ 硬件复位（**必须带延时**）
+ * 🔴🔴 2026-10-04 严重踩坑 —— 这是"车连不上"的真正根因：
+ *
+ *   原版（正点原子 `atk_mw8266d.c`）是**阻塞**写法，但它有延时：
+ *       RST = 低 → delay_ms(100) → RST = 高 → delay_ms(1500)
+ *   我改成非阻塞状态机时，**把两个延时弄丢了**：
+ *       esp_hw_reset_start();   // RST 拉低
+ *       esp_hw_reset_finish();  // RST 拉高   ← 紧挨着，相距约 **1 微秒**
+ *   ⇒ 复位脉冲只有 1 µs ⇒ **模块根本没复位**。
+ *   ⇒ 现象：模块一旦卡在**透传模式**，AT 指令被当 TCP 数据吞掉 ⇒
+ *      `最后原始应答 = []`（0 字节）、`err=AT 无应答` ⇒ **永远连不上**，
+ *      而且 `W 2`（+++ 退出透传）/ `W 3`（钉复位脚）都救不回来
+ *      —— 因为固件自己**从来没有真的复位过模块**。
+ *   ⇒ 只有**整车断电**才行（那才是真复位）。
+ *
+ * ⚠️ 更坑的是：我为了"回退测试"执行过一次 `git checkout -- src/esp8266.c`，
+ *    而当时的修复**只在工作区、还没提交** ⇒ **被一起冲掉**，
+ *    之后补回了别的改动、**唯独忘了这一处** ⇒ 又白查了几个小时。
+ *    ⇒ 教训：**没提交的修复，一次 checkout 就没了。改完就该提交。**
+ *
+ * 现在用 **bsp_millis() 时间戳**补回这两个延时，仍然不阻塞主循环：
+ *      RST 拉低 → 等 100 ms → 拉高 → 等 1500 ms → 才开始发 AT
+ * ⚠️ 这两个数字**别改小**：1500 ms 是实测值（官方给 500 ms 不够）。
+ */
+static uint32_t s_rst_t0;
+static uint8_t  s_rst_phase;      /* 1 = RST 已拉低，在等 100 ms；2 = 已拉高，在等启动 */
+
+/* 第一步：拉低 RST 并开始计时（**不阻塞**）*/
 static void esp_hw_reset_start(void)
 {
   HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_RESET);
-  s_cmd.t0 = bsp_millis();
-  s_cmd.st = CMD_IDLE;
+  s_rst_t0    = bsp_millis();
+  s_rst_phase = 1U;
 }
-static void esp_hw_reset_finish(void)
+
+/* 复位期间由 esp_task() 每拍调用。返回 1 = 还在复位（别发 AT），0 = 复位做完 */
+static uint8_t esp_hw_reset_poll(void)
 {
-  HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_SET);
+  if (s_rst_phase == 1U) {
+    if ((bsp_millis() - s_rst_t0) < 100U) return 1U;      /* ① RST 保持低 100 ms */
+    HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_SET);
+    s_rst_t0    = bsp_millis();
+    s_rst_phase = 2U;
+    return 1U;
+  }
+  if (s_rst_phase == 2U) {
+    if ((bsp_millis() - s_rst_t0) < 1500U) return 1U;     /* ② 放开后等它启动 1500 ms */
+    s_rst_phase = 0U;
+    rx_flush();                       /* 丢掉启动期间的噪声，别污染第一条 AT 的判据 */
+    return 0U;
+  }
+  return 0U;
 }
 
 /* ================================================================ AT 回显过滤
@@ -471,6 +514,19 @@ static int8_t esp_conn_tick(void)
   const esp_step_t *st;
   int8_t r;
 
+  /* --- 🔴 0：正在硬件复位模块（只有首次上电走这里）-------------------
+   *     这一段是 2026-10-04 补回来的。原版阻塞写法里是
+   *     `RST低 + delay(100) + RST高 + delay(1500)`，
+   *     我改状态机时把两个延时不慎丢掉 ⇒ 脉冲只剩 1 µs ⇒ 模块不复位 ⇒
+   *     卡在透传、AT 永远无应答、**车整个连不上，只有断电才能救**。
+   *     ⚠️ 这一段**必须**存在，删了就会重现那个 bug。*/
+  if (s_rst_phase != 0U) {
+    if (esp_hw_reset_poll() != 0U) return 0;      /* 还在复位，下一拍再来 */
+    s_boot_done = 1U;
+    esp_step_begin(ESP_STEP_RESTORE);             /* 复位做完，从头走完整初始化 */
+    return 0;
+  }
+
   if (s_step >= ESP_STEP_N) return -1;         /* 不该发生 */
 
   /* --- 上一步通过后要求等一会儿（RESTORE / CWJAP / CIPSTART 后面）--- */
@@ -515,10 +571,12 @@ static void esp_conn_start(void)
   s_connecting = 1U;
   s_errcode = ESP_E_NONE;
   if (s_boot_done == 0U) {
-    esp_hw_reset_start();                      /* 拉低 RST —— 释放交给下面第 0 步之后 */
-    esp_hw_reset_finish();                     /* 立刻释放，模块自己重启 */
-    s_boot_done = 1U;
-    esp_step_begin(ESP_STEP_RESTORE);
+    /* 🔴 首次上电：**必须真的复位模块**（见上面 esp_hw_reset_start 的长注释）。
+     *    复位由 esp_task() 分两段推进（拉低 100 ms → 放开等 1500 ms），
+     *    所以这里只"启动复位"，**AT+RESTORE 要等复位做完才开始发**。*/
+    esp_hw_reset_start();
+    s_step   = 0U;                    /* 复位中：s_step=0 表示"还没开始发指令" */
+    s_cmd.st = CMD_IDLE;
   } else {
     esp_step_begin(ESP_STEP_LIGHT);
   }
