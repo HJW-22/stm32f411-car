@@ -69,6 +69,7 @@ void wall_clear(void);
  *   20 kHz → 4999（默认）  25 kHz → 3999  30 kHz → 3332
  * ⚠️ A4950 的 I_BB 规格是按 f_PWM < 30 kHz 给的，别超过 30 kHz。*/
 static uint16_t s_pwm_arr = MOT_PWM_ARR;
+static uint32_t s_buzz_until = 0; /* 🔴 蜂鸣器到期时刻（0 = 没在响）；见 B 命令 */
 
 /* 某个轮子转的方向和命令相反时，把对应那行改成 1
  * 🔴 注意 09-26 定稿起 CN3/CN4 的 1/6 脚与 OUT1/OUT2 对应翻转过（硬件手册 §8.3）
@@ -560,7 +561,10 @@ static void cmd_handle(char *s) {
     break;
   }
 
-  case 'B': /* B <ms>  蜂鸣器响一下 */
+  case 'B': /* B <ms>  蜂鸣器响一下
+             * 🔴 2026-10-05：改成**非阻塞** —— 原来 `bsp_delay_ms(ms)` 最长把主循环卡 10 秒，
+             *    那期间调度器停摆、黑匣子出现大空洞（调参时最怕这个）。
+             *    现在只设一个到期时间，由 `task_enc()`（1 ms）负责关掉。*/
   {
     int ms = atoi(s + 1);
     if (ms <= 0)
@@ -568,9 +572,8 @@ static void cmd_handle(char *s) {
     if (ms > 10000)
       ms = 10000;
     HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_SET); /* 有源蜂鸣器：高 = 响 */
-    bsp_delay_ms((uint32_t)ms);
-    HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
-    printf("OK  蜂鸣器 %d ms\r\n", ms);
+    s_buzz_until = HAL_GetTick() + (uint32_t)ms;
+    printf("OK  蜂鸣器 %d ms（非阻塞，主循环照常跑）\r\n", ms);
     break;
   }
 
@@ -1145,6 +1148,11 @@ static void cmd_handle(char *s) {
  *    任何一个卡住都会把整张表的时序拖垮（调度器会记 miss，用 `E` 能看出来）。
  * ------------------------------------------------------------------------- */
 static void task_enc(void) {
+  /* 🔴 蜂鸣器到期就关（B 命令改成非阻塞之后，由这里兜底）*/
+  if (s_buzz_until && ((int32_t)(HAL_GetTick() - s_buzz_until) >= 0)) {
+    HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
+    s_buzz_until = 0;
+  }
   enc_poll();
   odom_tick(); /* 🔴 P1：吃自己那份增量、累计里程。
                 * ⚠️ 必须紧跟在 enc_poll() 后面 —— 它取走的是本轮刚攒的增量，
@@ -1153,6 +1161,11 @@ static void task_enc(void) {
 static void task_esp(void) {
   esp_task();
 } /* WiFi 维护/重连（非阻塞）*/
+/* 🔴 2026-10-05 新增：ToF 单独一个任务（50 ms / 预算 3000 µs）。
+ *    一次 poll ≈ 2.6 ms，放在这里记它自己的账，不再污染 10 ms 的 steer 环。*/
+static void task_tof(void) {
+  tof_poll();
+} /* VL53L1X 读数：走 I2C，50 ms 一次（传感器周期 100 ms）*/
 static void task_imu(void) {
   imu_read();
 } /* BMI270 读取 + 航向积分（100 Hz）*/
@@ -1507,11 +1520,22 @@ sched_task_t g_tasks[] = {
      *                      ③ 期间电机是停的（没人在跑车还去折腾模块）。
      *    ❌ 不可以接受的是：这个数再往上长。`E` 命令里看到 esp 超预算就要警惕。*/
     {"esp", task_esp, 2, 6000, 0, 0, 0, 0, 0, 0},           /* WiFi 维护（异常时可阻塞数秒）*/
-    {"imu", task_imu, 10, 1200, 0, 0, 0, 0, 0, 0},          /* 100 Hz，I2C 读+积分 */
+    /* 🔴 2026-10-05 实测：Bosch `bmi2_get_sensor_data()` 一次突发读 I2C **就是 ~2.0 ms**
+     *    （400 kHz + 多次寄存器访问），100 Hz 下 = 20% CPU。
+     *    原来的 1200 µs 预算是拍脑袋写的 ⇒ `E` 里 imu 永远"超预算 100%"，
+     *    那是**预算写错**，不是环变慢了。改成 2500 µs：既符合实测，又还能抓住"以后变慢"的回归。*/
+    {"imu", task_imu, 10, 2500, 0, 0, 0, 0, 0, 0},          /* 100 Hz，I2C 读+积分（一次突发 ≈2 ms）*/
     {"speed", task_speed, 10, 800, 0, 0, 0, 0, 0, 0},       /* 100 Hz，速度环 ×2 */
     {"bb", task_bb, 10, 200, 0, 0, 0, 0, 0, 0},             /* 100 Hz 黑匣子（只写 RAM，默认关）*/
     {"sweep", task_sweep, 100, 200, 0, 0, 0, 0, 0, 0},      /* 上车自动扫参：切组计时（默认闲）*/
+    /* 🔴 2026-10-05：`task_steer` 里 `wall_guard_tick()` 原来每 10 ms 真读一次 ToF
+     *    （实测 626 µs/次、10% 超预算）。ToF 加了 50 ms 门控后应回落到 µs 级。
+     *    剩下的开销只在"巡线真的在跑"时出现（8 路灰度 ADC ≈ 500 µs，属正常）。*/
     {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},      /* 100 Hz，巡线/转弯二选一 */
+    /* 🔴 2026-10-05 加：ToF 独立任务。实测一次 poll **avg 2621 µs / max 4937 µs**
+     *    （ULD 的 DataReady + 测量读 + 清中断，好几条 I2C 事务），50 ms 一次 ⇒ 约 5% CPU。
+     *    预算按**最坏值**给 5000：既符合实测，又还能抓住"以后更慢"的回归。*/
+    {"tof", task_tof, 50, 5000, 0, 0, 0, 0, 0, 0},          /* VL53L1X 读数（50 ms / 20 Hz，一次 ≈2.6 ms）*/
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},         /* 避障状态机 */
     {"yawfast", task_yaw_fast, 10, 400, 0, 0, 0, 0, 0, 0},  /* 高频航向（默认关）*/
     {"tune", task_tune, 20, 800, 0, 0, 0, 0, 0, 0},         /* 调参模式（默认关）*/

@@ -200,26 +200,50 @@ void tof_init(void)
 
 uint8_t tof_online(void) { return s_online; }
 
-/* ---------------------------------------------------------------- 读数（非阻塞）*/
-uint16_t tof_read_mm(void)
+/* ---------------------------------------------------------------- 读数
+ * 🔴 2026-10-05 重构：**读数走 I2C，取数只读缓存**。
+ *
+ *  实测（`E R` → 静置 16 s → `E`）：一次 `tof_poll()` 要 **~2.6 ms**（ULD 的
+ *  `GetMeasurementDataReady` + `GetRangingMeasurementData` + `ClearInterrupt`，
+ *  每个都是好几条 I2C 事务）。而它原来被 `wall_guard_tick()` 放在 **10 ms 的 `steer` 任务**里，
+ *  于是控制环的耗时曲线被这个 2.6 ms 的尖峰污染（avg 525 µs、165 次超预算）。
+ *
+ *  ⇒ 拆开：
+ *      `tof_poll()`    —— 真正走 I2C，由**独立的 50 ms `tof` 任务**调用；
+ *      `tof_read_mm()` —— **纯取缓存**，不碰 I2C（wall_guard / fin_tick / 遥测都调它）；
+ *      `tof_read_mm_force()` —— 立刻 poll 一次再取（`D` 命令用）。
+ *    这样：控制环只花几个周期读一个变量；ToF 的 2.6 ms 记在它自己头上（预算 3000 µs）。
+ *    传感器周期本来就是 100 ms，50 ms 轮询仍是它的 2 倍，不漏帧。*/
+void tof_poll(void)
 {
   VL53L1_RangingMeasurementData_t d;
   uint8_t ready = 0;
 
-  if (!s_online) return TOF_MM_INVALID;
+  if (!s_online) return;
 
-  if (VL53L1_GetMeasurementDataReady(s_Dev, &ready) != VL53L1_ERROR_NONE) return s_last_mm;
-  if (!ready) return s_last_mm;               /* 还没测完：返回上一次的结果 */
+  if (VL53L1_GetMeasurementDataReady(s_Dev, &ready) != VL53L1_ERROR_NONE) return;
+  if (!ready) return;                         /* 还没测完：保留上一次的结果 */
 
-  if (VL53L1_GetRangingMeasurementData(s_Dev, &d) != VL53L1_ERROR_NONE) return s_last_mm;
+  if (VL53L1_GetRangingMeasurementData(s_Dev, &d) != VL53L1_ERROR_NONE) return;
   VL53L1_ClearInterruptAndStartMeasurement(s_Dev);   /* 必须清，否则不出下一帧 */
 
   s_status  = (uint8_t)d.RangeStatus;
   s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;
-  return s_last_mm;
+}
+
+uint16_t tof_read_mm(void)
+{
+  return s_online ? s_last_mm : TOF_MM_INVALID;      /* 纯缓存，无 I2C */
 }
 
 uint8_t tof_range_status(void) { return s_status; }
+
+/* 🔴 2026-10-05：立刻 poll 一次再取（给 `D` 命令和人工排查用）*/
+uint16_t tof_read_mm_force(void)
+{
+  tof_poll();
+  return tof_read_mm();
+}
 
 /* BMI270（imu.c）要借用同一条 I2C1 */
 I2C_HandleTypeDef *board_i2c1(void) { return &hi2c1; }
