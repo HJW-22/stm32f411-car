@@ -12,13 +12,14 @@
  *
  *  ⚠️ ④⑤ 最容易漏 —— 2026-10-04 就是漏了这两个，车直接连不上（详见下面静态 IP 段）。
  *
- *  改完记得重新编译 + 烧录：
- *      powershell -ExecutionPolicy Bypass -File build.ps1
- *      powershell -ExecutionPolicy Bypass -File flash-dap.ps1
- *  或用 EIDE 点一下（构建 / 烧录到设备）—— 见 交接/命令速查.md
+ *  改完记得重新编译 + 烧录 —— 🔴 **统一用 EIDE 点两下**（构建 / 烧录到设备）：
+ *      VS Code 打开本工程 → EIDE 侧边栏 → 项目 → 构建 → 烧录到设备
+ *      （2026-10-04：`build.ps1` / `flash-dap.ps1` 已删除，别再用命令行编）
+ *      详见 `交接/命令速查.md` §四
  *
- *  ⚠️ 烧录只复位 MCU，**不复位 ESP 模块**。所以烧完必须**整车断电再上电**，
+ *  ⚠️ 烧录只复位 MCU，**不复位 ESP 模块**。所以烧完可能要**整车断电再上电**，
  *     否则模块可能还卡在透传模式，新固件发的 AT 指令会被当数据吞掉。
+ *     （2026-10-04 实测：改了连接流程后只按复位键不够，关电池开关才行。）
  */
 #ifndef __WIFI_CONFIG_H
 #define __WIFI_CONFIG_H

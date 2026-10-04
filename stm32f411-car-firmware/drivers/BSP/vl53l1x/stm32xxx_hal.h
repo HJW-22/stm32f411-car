@@ -45,7 +45,7 @@
 #include "mxconstants.h"
 
 /* 🔴 2026-10-02 本工程修正：原文件只有 STM32F401xE / STM32L476xx 两个分支，
- *    而本工程 build.ps1 定义的是 **STM32F411xE** → 两个分支都不进，
+ *    而本工程（EIDE，`.eide/eide.yml` 的 defineList）定义的是 **STM32F411xE** → 两个分支都不进，
  *    stm32f4xx_hal.h 根本没被包含 → 报 `unknown type name 'I2C_HandleTypeDef'`。
  *    这里补上 F411 分支。*/
 #ifdef STM32F411xE

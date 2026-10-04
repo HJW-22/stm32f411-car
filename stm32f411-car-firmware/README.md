@@ -35,51 +35,49 @@ STM32F411 校赛小车扩展板的固件工程。**板子已焊完装车，车�
 
 ---
 
-## 二、构建与烧录
+## 二、构建与烧录 —— 🔴 **统一用 EIDE**
 
-### ⌨️ 现在能用的方式：命令行
+> **2026-10-04 定稿**：`build.ps1` / `flash-dap.ps1` **已删除**。
+> 原因：那是**另一套工具链**（xpack GCC 15.2.1）**全量编 56 个文件**，实测约 **40 秒**；
+> EIDE 用**它自带的 GCC**（10.2.1）且**增量编译**。两套并存只会浪费时间，还容易编出不一致的二进制。
 
-```powershell
-cd $env:USERPROFILE\Desktop\Harness\stm32f411-car-firmware
+### 🖱️ 完整构建 + 烧录 = EIDE 点两下
 
-powershell -ExecutionPolicy Bypass -File build.ps1          # 构建
-powershell -ExecutionPolicy Bypass -File build.ps1 -Clean   # 清理
+| 步骤 | 操作 |
+|---|---|
+| 1 | VS Code 打开 `stm32f411-car-firmware` 文件夹 |
+| 2 | EIDE 侧边栏 → 项目 → **构建**（或 `Ctrl+Shift+B`）|
+| 3 | **烧录到设备** |
 
-# 烧录（自制 DAP，不是 ST-Link）
-powershell -ExecutionPolicy Bypass -File flash-dap.ps1
-```
+`.eide/eide.yml` 已修好（原来点会报错，四处都改了）：
 
-> ⚠️ `flash-dap.ps1` 的参数只有 `-File` / `-Target` / `-OnlyConnect` / `-Speed` / `-Interface`，
-> **没有 `-Flash`** —— 它默认就是"烧录"。（本文档早先写错过，2026-10-04 订正）
-
-### 🖱️ EIDE 点一下烧录 —— 🔴 **还没修，待办**
-
-**目标**：VS Code 里 EIDE → Build 编译、→ Upload 烧录，不用敲命令。
-
-**现在点会报错**，原因已定位（四处，全在 `.eide/eide.yml`）：
-
-| # | 位置 | 问题 |
+| # | 位置 | 改成 |
 |---|---|---|
-| 1 | `excludeList` | 少了 `drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c`（参考例程）→ `X-NUCLEO-53L1A1.h: No such file` |
-| 2 | `incList` | 少了 `drivers/BSP/vl53l1x` 和 `drivers/BSP/bmi270` → 修好 #1 之后会死在 `imu.c` / `tof.c` |
-| 3 | `uploadConfigMap.OpenOCD` | 还是过期模板 `interface: stlink` + `target: stm32f1x`（本机是自制 CMSIS-DAP + STM32F4）|
-| 4 | `outDir` | 与 `build.ps1` **共用 `build/Debug`**，但浮点 ABI 不同（EIDE 用 `softfp`、`build.ps1` 用 `hard`）→ 交叉编译时链接会莫名失败 |
+| 1 | `excludeList` | 加 `drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c`（它 include 的 `X-NUCLEO-53L1A1.h` 不在项目里，补 include 也救不了）|
+| 2 | `incList` | 加 `drivers/BSP/vl53l1x`、`drivers/BSP/bmi270` |
+| 3 | `uploadConfigMap.OpenOCD` | `interface: ${workspaceFolder}/custom-dap`、`target: stm32f4x` |
+| 4 | `outDir` | **实测没冲突**（两边浮点 ABI 一致），不动 |
 
-**注意**：
-- `.eide/eide.yml` 是 **EIDE 自己的工程文件** —— 改它最好**从 EIDE 的图形界面改**（在 EIDE 里右键文件"排除构建"、在项目设置里加 include 路径），让 IDE 自己写盘；手改容易被它覆盖。
-- 还有个前提没确认：**EIDE 的 OpenOCD 认不认你的自制 DAP**（自定义 VID/PID `0xFAED:0x4873`，EIDE 只按默认搜索）。若认不出，即使 #3 改对了也烧不了 → 那就走"外部工具"路线。
-- 详细待办见 `../看板/待办.md` 第 20 条。
+> 🔴 **EIDE 支持"项目内的 cfg"，但只扫 `.` / `.eide` / `tools` 三个目录**
+> ⇒ `custom-dap.cfg`（绑定自制 DAP 的 VID/PID `0xFAED:0x4873`）**必须放项目根**。
+> 机制：带 `${workspaceFolder}/` 前缀的值，EIDE 当**项目内相对路径**用；
+> 否则拼成 `interface/<名字>.cfg`。
+
+### ⌨️ 只校验语法 = 命令行调 **EIDE 自带那个 GCC**（AI 用，秒级）
+
+完整用法见 `../交接/命令速查.md` §4.2。
+一句话：EIDE 的 `arm-none-eabi-gcc` 就是个普通 gcc，`-fsyntax-only` 单文件秒级出结果。
+> ⚠️ 那是**校验**不是**构建**。EIDE 的完整构建逻辑在它自己的 builder 里、依赖 VS Code 运行时，**命令行调不了**。
 
 ### ⚠️ 本机坑（都踩过）
 
 | 坑 | 说明 |
 |---|---|
 | **只有 Windows PowerShell 5.1，没有 `pwsh` 7** | 所以用 `powershell` 而不是 `pwsh` |
-| **`.ps1` 必须存成 UTF-8 with BOM** | PS 5.1 按 ANSI 读无 BOM 的脚本 → 中文注释变乱码 → 语法错误。**改这些文件时保持 BOM** |
-| **不要改 `build.ps1` 里的工具链路径** | 它写死了 `%USERPROFILE%\.embedded\tools\...`，换路径就建**目录联接**，别改文件（一改就容易丢 BOM）|
-| **自制 DAP 要指定 VID/PID** | `-c "cmsis_dap_vid_pid 0xFAED 0x4873"`（已固化进 `flash-dap.ps1`）|
-| **EIDE 与 `build.ps1` 是两套源文件清单** | `build.ps1` 用显式清单（`$HAL_SRCS`/`$BSP_SRCS`），EIDE 靠 `eide.yml` 的 `srcDirs` + `excludeList`。**加新 .c 时两边都要管**，否则一边能编一边编不过 |
-| **EIDE 的输出目录和 `build.ps1` 是同一个** | 都是 `build/Debug`，但两边浮点 ABI 不同（`softfp` vs `hard`）→ 交叉编译会链接失败。**待办第 20 条要一起处理** |
+| **`.ps1` 必须存成 UTF-8 with BOM** | PS 5.1 按 ANSI 读无 BOM 的脚本 → 中文注释变乱码 → 语法错误 |
+| **自制 DAP 要指定 VID/PID** | `-c "cmsis_dap_vid_pid 0xFAED 0x4873"` —— 已固化进项目根的 `custom-dap.cfg` |
+| 🔴 **烧录后 ESP 可能要断电** | DAP 的 reset **只复位 MCU、不复位 ESP**。模块若还卡在透传，新固件发的 AT 指令会被当 TCP 数据吞掉 ⇒ 整车断电（不是按复位键）|
+| 🔴 **桥接服务挂了 = "车坏了"的假象** | 车连不上时**先查 8080 有没有在监听**（2026-10-04 白查很久）|
 
 ### 工具链位置（别删）
 
@@ -126,10 +124,10 @@ powershell -ExecutionPolicy Bypass -File flash-dap.ps1
 | `heartbeat.c` | 72 | PC13 心跳灯（**在 SysTick 中断里**，主循环卡住也能看出中断活着）|
 | `esp8266.c` | 334 | ESP8266 AT 驱动（3 s 预算 + 环形缓冲，**不再阻塞控制环**）|
 | `esp_diag.c` | 28 | ESP 诊断辅助 |
-| `wifi_config.h` | 49 | ⚠️ **换环境只改这一个文件**：SSID / 密码 / PC 的 IP |
+| `wifi_config.h` | 49 | ⚠️ **换环境改这一个文件**（但**是 5 个值**，不是 1 个 —— 见该文件头部清单）|
 
-> 💡 **加外设时**：往 `build.ps1` 的 `$HAL_SRCS` 加一行对应的 `stm32f4xx_hal_xxx.c`，
-> 并从 `.eide/eide.json` 的 `excludeList` 里把那条删掉。
+> 💡 **加外设时**：从 `.eide/eide.yml` 的 `excludeList` 里把对应的 `stm32f4xx_hal_xxx.c` 删掉。
+> （2026-10-04 起只有**一套**源文件清单了 —— `build.ps1` 那份已随脚本删除。）
 
 ---
 
