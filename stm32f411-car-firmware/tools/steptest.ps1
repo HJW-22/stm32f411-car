@@ -1,4 +1,4 @@
-﻿# 阶跃响应测试 —— S4 速度环调参用
+# 阶跃响应测试 —— S4 速度环调参用
 #
 # 干的事（全自动，一条命令跑完）：
 #   1. 关常规遥测（日志干净）+ 开调参模式
@@ -33,7 +33,11 @@ function Cmd([string]$c) {
 function Wait-Car([int]$timeoutSec = 120) {
   $t0 = Get-Date
   while (((Get-Date) - $t0).TotalSeconds -lt $timeoutSec) {
-    $c = netstat -ano | Select-String ":8080" | Select-String "ESTABLISHED" | Select-String "192.168.5."
+    # ⚠️ 2026-10-04 修：原来写死 "192.168.5." 过滤远端地址，换网络后（现在是 192.168.6.x）
+    #    这个过滤永远匹配不上 ⇒ 脚本干等到超时，误报"等不到小车"。
+    #    改成"8080 上有来自非本机地址的 ESTABLISHED" —— 跟网段无关，换网络不用再改。
+    $c = netstat -ano | Select-String ":8080" | Select-String "ESTABLISHED" |
+         Where-Object { $_ -notmatch "127\.0\.0\.1" }
     if ($c) {
       Start-Sleep -Seconds 3
       return $true

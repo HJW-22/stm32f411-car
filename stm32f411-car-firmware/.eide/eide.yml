@@ -26,8 +26,11 @@ targets:
         - drivers/CMSIS/Device/ST/STM32F4xx/Include
         - drivers/STM32F4xx_HAL_Driver/Inc
         - drivers/STM32F4xx_HAL_Driver/Inc/Legacy
+        - drivers/BSP/vl53l1x
+        - drivers/BSP/bmi270
       libList: []
     excludeList:
+      - drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c
       - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.c
       - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cec.c
       - drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_crc.c
@@ -156,6 +159,6 @@ targets:
       OpenOCD:
         baseAddr: "0x08000000"
         bin: ""
-        interface: stlink
-        target: stm32f1x
+        interface: ${workspaceFolder}/custom-dap
+        target: stm32f4x
     uploader: OpenOCD

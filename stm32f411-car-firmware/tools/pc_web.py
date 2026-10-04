@@ -171,6 +171,21 @@ def car_thread():
             _car_sock = conn
             _state['car_connected'] = True
             _state['car_addr'] = f'{addr[0]}:{addr[1]}'
+
+        # 🔴 2026-10-04 加：关掉 Nagle 算法。
+        #    为什么：驾驶命令是**很小**的报文（"L 0.60" 只有 6 字节），
+        #    Nagle 会把它们攒起来等前一个的 ACK；而车那边（ESP8266 透传）也会延迟 ACK，
+        #    两者凑一起就是典型的 **40~200 ms 白等**，驾驶手感直接变"糊"。
+        #    TCP_NODELAY = 有数据立刻发，不等。这条对流式遥测无影响，只帮小命令。
+        try:
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        try:
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        except OSError:
+            pass
+
         if old is not None:
             try:
                 old.close()
@@ -384,6 +399,58 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, 'text/plain; charset=utf-8', b'not found')
 
 
+def probe_car(ip=None, port=None, cmd='AT'):
+    """🔴 直连体检（2026-10-04 加）。
+
+    为什么需要它：车连不上时**分不清是"车没来连"还是"我这边收不到"**。
+    这个函数**反过来**：由 PC 主动去连车的 ESP 并问一条 AT，能区分三种情况：
+      · TCP 连不上    ⇒ 车的 ESP 没在这个端口监听（卡在旧连接 / 没进透传）
+      · 连上但不回执  ⇒ ESP 在，串口那头（MCU）没在收
+      · 连上且回 OK   ⇒ 链路是好的，问题在 8080 那一侧
+
+    ⚠️ 车同一时刻只认一条 TCP 连接，所以**要先停桥接**再用它，否则会抢。
+       用法：python pc_web.py --probe [车的IP]
+    """
+    ip = ip or '192.168.6.50'
+    port = port or CAR_PORT
+    log(f'体检：尝试直连车 {ip}:{port} …')
+    try:
+        s = socket.create_connection((ip, port), timeout=4)
+    except OSError as e:
+        log(f'  ❌ TCP 连不上：{e}')
+        log('  ⇒ 车的 ESP 没在这个端口监听（可能卡在旧连接，或没进透传）')
+        return 1
+    log('  ✅ TCP 连上了')
+    try:
+        s.settimeout(3)
+        got = b''
+        try:
+            got = s.recv(4096)
+        except socket.timeout:
+            pass
+        if got:
+            log(f'  ✅ 收到车主动推的数据 {len(got)} 字节（遥测在流）：')
+            log('     ' + got.decode('utf-8', 'replace').strip()[:200])
+        else:
+            log('  ⚠️ 3 秒内没收到车主动推的数据（遥测没在流）')
+        s.sendall((cmd + '\r\n').encode())
+        log(f'  已发 {cmd!r}，等回执 2 秒 …')
+        try:
+            r = s.recv(4096)
+            if r:
+                log('  ✅ 回执：' + r.decode('utf-8', 'replace').strip()[:200])
+            else:
+                log('  ⚠️ 连上了但没回执（ESP 在，串口那头可能没在收）')
+        except socket.timeout:
+            log('  ⚠️ 2 秒没回执')
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+    return 0
+
+
 def main():
     # 控制台强制 UTF-8，避免 GBK 编不出 '²' 之类的字符
     try:
@@ -391,6 +458,10 @@ def main():
         sys.stderr.reconfigure(encoding='utf-8', errors='replace')
     except Exception:
         pass
+    if '--probe' in sys.argv:
+        i = sys.argv.index('--probe')
+        tip = sys.argv[i + 1] if len(sys.argv) > i + 1 else None
+        sys.exit(probe_car(ip=tip))
     log('=' * 52)
     log(f'网页控制台启动：http://127.0.0.1:{WEB_PORT}')
     log(f'（小车请连到本机 {CAR_PORT} 端口；日志写到 {os.path.basename(LOG_FILE)}）')
