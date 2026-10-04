@@ -31,6 +31,23 @@ void     bsp_tx6_isr(void);                               /* USART6 TXE 中断�
 uint32_t bsp_tx_drop(void);                               /* 缓冲满丢掉的字节总数 */
 uint32_t bsp_tx6_pending(void);                           /* USART6 缓冲里还没发出去的字节数 */
 
+/* ---------------------------------------------------------------- USART1 接收（蓝牙 JDY-31）
+ * 🔴 2026-10-04 加。**原状**：USART1 只有发送，接收那段代码根本没写 ——
+ *    中断里只看 TXE 不看 RXNE，且 RXNE 中断从未使能 ⇒ JDY-31 发来的字节没人读。
+ *    （这不是"printf 占了串口"：USART1 一直是 TX_RX 双向配置。）
+ *  ⇒ 现在补上环形缓冲 + RXNE 中断，用法与 ESP8266 的 esp_get_line() 对称。*/
+void     bsp_rx1_isr(void);                               /* RXNE 中断里调（stm32f4xx_it.c）*/
+void     bsp_rx1_enable(void);                            /* 使能 RXNE 中断（bsp_uart_init 里调）*/
+void     bsp_rx1_flush(void);
+uint32_t bsp_rx1_ovf(void);                               /* 接收缓冲溢出次数（诊断用）*/
+int      bsp_rx1_get_line(char *out, int maxlen);         /* 取一行，**不阻塞**；有行返回 1 */
+
+/* ---------------------------------------------------------------- 蓝牙波特率（运行时可切）
+ * 2026-10-04 加：JDY-31 出厂默认 9600，本固件默认 BT_BAUD(115200)。
+ * 手上模块不确定是哪个 ⇒ 用 `Q B 0/1` 运行时切，不用重烧。*/
+uint32_t bsp_bt_baud(void);
+void     bsp_bt_set_baud(uint32_t baud);                  /* 只接受 9600 / 115200 */
+
 /* ---------------------------------------------------------------- 心跳灯
  * 🔴 已搬进 SysTick 中断（heartbeat.h），主循环版的 bsp_heartbeat() 已删除。
  *    现在：灯还在闪 = 中断活着 = MCU 没死；灯完全不闪 = 真死机。

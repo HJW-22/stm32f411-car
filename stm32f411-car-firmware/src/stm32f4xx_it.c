@@ -210,14 +210,22 @@ void SysTick_Handler(void)
 /* USER CODE BEGIN 1 */
 
 /**
-  * @brief USART1 中断 —— 只为**发送**服务（调试口/蓝牙）。
+  * @brief USART1 中断 —— **收发都服务**（调试口 / 蓝牙 JDY-31）。
   *
-  * 🔴 为什么要有它：printf 改走环形缓冲后，必须有人在后台把缓冲里的字节喂给串口。
+  * 🔴 为什么要有它（发送）：printf 改走环形缓冲后，必须有人在后台把缓冲里的字节喂给串口。
   *    主循环只负责"塞进缓冲"（几十个周期），发送交给这里。
   *    这样一行 60 字节的日志不会再卡住控制环 5.2 ms（见 bsp.c 的 txring 说明）。
+  *
+  * 🔴 2026-10-04 加接收：在此之前**只处理 TXE、不处理 RXNE**，
+  *    而且 RXNE 中断从没使能过 ⇒ JDY-31 发来的字节没人读、烂在 DR 里。
+  *    （不是"printf 占了串口"—— USART1 一直是 TX_RX 双向配置。）
+  *    ⚠️ `bsp_rx1_isr()` 里**必须读 DR** 才清 RXNE，否则中断会立刻重进、主循环假死。
   */
 void USART1_IRQHandler(void)
 {
+  if ((USART1->SR & USART_SR_RXNE) != 0U) {
+    bsp_rx1_isr();
+  }
   if ((USART1->SR & USART_SR_TXE) != 0U) {
     bsp_tx1_isr();
   }

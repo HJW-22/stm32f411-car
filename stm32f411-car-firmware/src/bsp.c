@@ -247,6 +247,80 @@ void bsp_tx6_isr(void)
   }
 }
 
+/* ================================================================ USART1 接收（蓝牙 JDY-31）
+ * 🔴 2026-10-04 加。**原状**：USART1 只实现了**发送**（printf 的出口）——
+ *    中断处理里只看 TXE 不看 RXNE，而且 **RXNE 中断从来没使能过**
+ *    ⇒ JDY-31 发来的字节不触发中断、没人读，烂在数据寄存器里。
+ *
+ *    ⚠️ 这不是"printf 占了串口"（那是误解）：USART1 本来就是
+ *       `UART_MODE_TX_RX` 双向配置、NVIC 也已使能，**只是接收那段代码没写**。
+ *
+ *  ⇒ 这里补上：环形缓冲 + RXNE 中断，对外和 ESP8266 那条路（`esp_get_line`）对称。
+ *
+ *  ⚠️ 中断里**必须读 DR** —— 读 DR 才清 RXNE 标志。不读就退出的话，
+ *     中断会立刻**再进来**，主循环永远不前进（表现为整机假死）。*/
+#define BSP_RX1_SZ   256U
+#define BSP_RX1_MASK (BSP_RX1_SZ - 1U)
+
+static volatile uint8_t  s_rx1[BSP_RX1_SZ];
+static volatile uint16_t s_rx1_head;
+static volatile uint16_t s_rx1_tail;
+static volatile uint32_t s_rx1_ovf;
+
+void bsp_rx1_isr(void)
+{
+  /* 一次中断可能积压多个字节：一直读到 RXNE 清掉为止 */
+  while ((USART1->SR & USART_SR_RXNE) != 0U) {
+    uint8_t  b    = (uint8_t)(USART1->DR & 0xFF);      /* ← 读 DR 清标志 */
+    uint16_t next = (uint16_t)((s_rx1_head + 1U) & BSP_RX1_MASK);
+    if (next == s_rx1_tail) {
+      s_rx1_ovf++;                                     /* 满：丢，绝不阻塞 */
+    } else {
+      s_rx1[s_rx1_head] = b;
+      s_rx1_head = next;
+    }
+  }
+}
+
+void bsp_rx1_enable(void) { __HAL_UART_ENABLE_IT(&huart1, UART_IT_RXNE); }
+
+void bsp_rx1_flush(void)
+{
+  s_rx1_head = 0U;
+  s_rx1_tail = 0U;
+}
+
+uint32_t bsp_rx1_ovf(void) { return s_rx1_ovf; }
+
+/* 取一行（\n 或 \r 结尾）。有完整行返回 1，否则 0。**不阻塞** */
+int bsp_rx1_get_line(char *out, int maxlen)
+{
+  static char     line[BSP_RX1_SZ];
+  static uint16_t len;
+  int got = 0;
+
+  if ((out == NULL) || (maxlen < 2)) return 0;
+
+  while (s_rx1_tail != s_rx1_head) {
+    char c = (char)s_rx1[s_rx1_tail];
+    s_rx1_tail = (uint16_t)((s_rx1_tail + 1U) & BSP_RX1_MASK);
+
+    if ((c == '\n') || (c == '\r')) {
+      if (len > 0U) {
+        int i;
+        for (i = 0; (i < (int)len) && (i < (maxlen - 1)); i++) out[i] = line[i];
+        out[i] = '\0';
+        len = 0U;
+        got = 1;
+        break;
+      }
+    } else if (len < (uint16_t)(sizeof(line) - 1U)) {
+      line[len++] = c;
+    }
+  }
+  return got;
+}
+
 /* 给外面的入口：把数据塞进 USART1 / USART6 的发送缓冲并启动中断发送 */
 void bsp_tx1_write(const uint8_t *p, uint16_t len)
 {
@@ -302,6 +376,11 @@ void bsp_uart_init(uint32_t baud)
   txring_reset(&s_tx1);
   HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
   HAL_NVIC_EnableIRQ(USART1_IRQn);
+
+  /* 🔴 2026-10-04 加：打开**接收**中断 —— 蓝牙 JDY-31 的命令从这条口进来。
+   *    在此之前只开发送，RXNE 从未使能 ⇒ 蓝牙发来的字节没人读（见 bsp.h 说明）。*/
+  bsp_rx1_flush();
+  bsp_rx1_enable();
 }
 
 int bsp_putchar(int c)
@@ -309,6 +388,34 @@ int bsp_putchar(int c)
   uint8_t b = (uint8_t)c;
   bsp_tx1_write(&b, 1U);          /* 走缓冲，不阻塞 */
   return c;
+}
+
+/* ---------------------------------------------------------------- 蓝牙波特率（运行时可切）
+ * 🔴 2026-10-04 加。为什么需要：JDY-31 **出厂默认 9600**（手册第 7 页），
+ *    而本固件 USART1 用 `BT_BAUD`（115200）。手上的模块哪个是哪个说不准，
+ *    做成运行时可切就不用为了试另一个模块重烧固件。
+ *
+ *  ⚠️ 只改 USART1 —— USART6（ESP8266）是固定 115200，别动。*/
+static uint32_t s_bt_baud = BT_BAUD;
+
+uint32_t bsp_bt_baud(void) { return s_bt_baud; }
+
+void bsp_bt_set_baud(uint32_t baud)
+{
+  if ((baud != 9600U) && (baud != 115200U)) return;   /* 只允许这两档，防手滑 */
+
+  /* 先把待发队列清空再改，否则新波特率下会吐出一串乱码 */
+  bsp_rx1_flush();
+  txring_reset(&s_tx1);
+
+  s_bt_baud = baud;
+  huart1.Init.BaudRate = baud;
+  (void)HAL_UART_Init(&huart1);          /* 重新初始化 USART1 */
+
+  /* ⚠️ HAL_UART_Init 会把中断配置清掉，必须重新使能，否则收发全哑 */
+  bsp_rx1_enable();
+  __HAL_UART_ENABLE_IT(&huart1, UART_IT_TXE);
+  __HAL_UART_DISABLE_IT(&huart1, UART_IT_TXE);   /* 队列是空的，先关掉发送中断 */
 }
 
 /* newlib 的 printf 走这里
