@@ -21,8 +21,9 @@
         `D 0 0`、每秒还发一次 `Q` ⇒ 车的回执把网页命令台刷爆（`Q` 一次回 8 行）。
         其实**都不需要**：车静止时占空比=0，而看门狗只查"占空比/速度环目标非零"
         ⇒ 它根本不会触发；WiFi 在线时车的 printf 全走 TCP，`Q` 的回执这边也看不到。
-  ③ **松手必须发 X（连发 3 次）**：单发一条可能丢（串口抖动/模块忙），
-     而"少发一条停车命令"的代价是车一直跑。
+  ③ **松手发 X**（默认 **1 条**，`--stop-n` 可调）。原来固定连发 3 条是为了防串口丢帧；
+     2026-10-05 用户实测："太多急停了,目前很稳定,不需要 3 条" ⇒ 有线链路稳，1 条足够。
+     ⚠️ 如果哪天链路开始抖（丢命令），把它加回去：`--stop-n 3`。
 
   ④ **按着键时也不是每条都发**：占空比**变了才发**（手感不变），没变就只按
      `--hb`（默认 800 ms，原来 100 ms）重复一条来喂狗 ⇒ 网页上的行数少 10 倍。
@@ -79,7 +80,7 @@ def down(name: str) -> bool:
 # ---------------------------------------------------------------- 主控
 class BtDrive:
     def __init__(self, port: str, baud: int, speed: float, hb_ms: int,
-                 turn: float, steer: float, q_s: float = 0.0):
+                 turn: float, steer: float, q_s: float = 0.0, stop_n: int = 1):
         self.port = port
         self.baud = baud
         self.speed = max(0.30, min(1.0, speed))   # 低于 0.30 过不了电机死区 0.42 太多
@@ -92,6 +93,8 @@ class BtDrive:
         self.steer = max(0.05, min(0.50, steer))
         self.hb_ms = hb_ms
         self.q_s = q_s              # 问 Q 的间隔（秒）；0 = 不问
+        self.stop_n = max(1, min(5, stop_n))   # 停车时连发几条 X（默认 1）
+        self.last_x_at = 0.0        # 最近一次发 X 的时刻（避免按下时重复补 X）
         self.ser = None
         self.tx_count = 0
         self.last_cmd = ''          # 最后一条发出去的命令
@@ -215,9 +218,12 @@ class BtDrive:
                     self.hard_stop('松开')
                     self.last_duty = None
 
-                # ---- 刚按下：先补一条 X（万一车还锁着，动力命令会被拒）----
+                # ---- 刚按下：补一条 X（万一车还锁着，动力命令会被拒）
+                #      但 5 秒内刚发过 X（比如上一个动作是松手停车）就跳过，别刷屏 ----
                 if held and not self.held_prev and self.last_duty is None:
-                    self.send('X')
+                    if (now - self.last_x_at) > 5.0:
+                        self.send('X')
+                        self.last_x_at = now
                     self.last_duty = duty
 
                 if held:
@@ -246,11 +252,17 @@ class BtDrive:
         return 0
 
     def hard_stop(self, why: str) -> None:
-        """停车：X **连发 3 次**（单发可能丢，而丢一条停车命令的代价是车一直跑）"""
-        for _ in range(3):
+        """停车：发 X（默认 1 条，`--stop-n` 可调）。
+
+        🔴 原来固定连发 3 条（怕串口丢帧）。2026-10-05 用户："太多急停了,目前很稳定,
+           不需要 3 条" ⇒ 默认改成 1 条。链路开始丢命令时再加回 3 条。
+        """
+        for _ in range(self.stop_n):
             self.send('X')
             time.sleep(0.06)
-        self.rx_lines.append(f'>> 停车（{why}）：已连发 3 次 X')
+        self.last_x_at = time.time()
+        w = f'{self.stop_n} 次' if self.stop_n > 1 else '1 次'
+        self.rx_lines.append(f'>> 停车（{why}）：已发 {w} X')
         del self.rx_lines[:-6]
 
     # ---- 屏显 ----
@@ -304,6 +316,8 @@ def main() -> int:
     ap.add_argument('--steer', type=float, default=0.25,
                     help='前进中转向（W+A / W+D）的差速比例，默认 0.25；'
                          '差速 = 2×steer×--speed，调大转得急（原来是 0.4，偏快）')
+    ap.add_argument('--stop-n', type=int, default=1,
+                    help='松开/退出时连发几条 X（默认 1）。链路丢帧时改 3')
     ap.add_argument('--q', type=float, default=0.0,
                     help='每隔几秒问一次车的保护状态（Q，一次回 8 行）。默认 0 = 不问 —— '
                          'WiFi 在线时回执走 TCP，工具这边看不到，只会刷爆网页命令台')
@@ -320,7 +334,8 @@ def main() -> int:
 
     print('⚠️ 这个工具会让轮子转。先确认：车是架空还是落地？前方净空多少？')
     print('   （固件侧 CMD_DUTY_MAX 现在是 1.0；落地跑之前应改回 0.5）')
-    d = BtDrive(a.port, a.baud, a.speed, a.hb, a.turn, a.steer, a.q)
+    d = BtDrive(a.port, a.baud, a.speed, a.hb, a.turn, a.steer, a.q,
+                getattr(a, 'stop_n', 1))
     if not d.open():
         return 1
     return d.run()
