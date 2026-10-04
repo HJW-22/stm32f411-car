@@ -241,7 +241,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   console.log('\n=== 5c. 小车失联：提示"请重新操作"');
   ev({ t: 'car', connected: false });      // 掉线沿
   await sleep(20);
-  check('失联提示"重新操作"', $('driveinfo').textContent.includes('重新操作'), $('driveinfo').textContent);
+  /* 🔴 2026-10-04 第八轮：`driveinfo` 随"驾驶卡片"一起删了 ⇒ 提示改到日志里看 */
+  check('失联时在日志里提示重新操作',
+        $('log').childNodes.some(c => c.textContent.includes('失联')), '');
   ev({ t: 'car', connected: true, addr: '192.168.6.50:56640' });
   await sleep(20);
   if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  /* 后面用例还要发命令 */
