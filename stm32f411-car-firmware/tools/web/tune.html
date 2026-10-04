@@ -106,8 +106,8 @@ table.t th{color:var(--dim);font-weight:400}
 </header>
 
 <main>
-  <!-- ============================ 调参台（调参 + 命令台/曲线）============================ -->
-  <div class="col">
+  <!-- 第 1 列 -->
+  <div class="col" style="grid-column:1">
     <section class="card">
       <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环 · 防撞避障</span></h2>
       <div class="tabs">
@@ -185,68 +185,52 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="ack" id="ack_wall">—</div>
       </div>
     </section>
+  </div>
 
-    <!-- 遥测暂存（隐藏）：两页共用同一份 JS，onTelem 会写这些 id；
-         仪表盘拿它们画俯视图，这里只为让页面/单测能读同一份数据。 -->
-      <span id="t_lrpm" style="display:none"></span>
-      <span id="t_rrpm" style="display:none"></span>
-      <span id="t_lspd" style="display:none"></span>
-      <span id="t_enc" style="display:none"></span>
-      <span id="t_duty" style="display:none"></span>
-      <span id="t_tof" style="display:none"></span>
-      <span id="t_yaw" style="display:none"></span>
-      <span id="t_key" style="display:none"></span>
-      <span id="t_spd" style="display:none"></span>
-      <span id="t_trk" style="display:none"></span>
-      <span id="t_auto" style="display:none"></span>
-      <span id="t_imu" style="display:none"></span>
-      <span id="t_odom" style="display:none"></span>
-
+  <!-- 第 2 列 -->
+  <div class="col" style="grid-column:2">
     <section class="card">
-      <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
-      <div class="row tight" style="margin-top:8px">
-        <button id="btn_audit" class="p">开始对账</button>
-        <span class="small dim" id="audit_st">—</span>
-      </div>
-      <div id="audit_box" style="margin-top:8px"></div>
-      <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
+      <h2>转速曲线 <span class="cmd">最近 120 s</span></h2>
+        <canvas id="chart" height="150"></canvas>
+        <div class="row tight" style="margin-top:6px">
+          <span class="small dim">纵轴自适应</span>
+          <button id="chart_clr" class="small">清空曲线</button>
+        </div>
     </section>
+  </div>
 
+  <!-- 第 3 列 -->
+  <div class="col" style="grid-column:3">
     <section class="card">
-      <h2>命令台 / 转速曲线 <span class="cmd">直接发一行 · 最近 120 s</span></h2>
-      <div class="tabs">
-        <button class="l2 active" data-t2="log">命令台 / 日志</button>
-        <button class="l2" data-t2="curve">转速曲线</button>
-      </div>
-      <div class="panel active" data-p2="log">
-      <div class="row tight">
-        <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
-        <button id="btn_free">发送</button>
-        <button id="btn_clear">清屏</button>
-      </div>
-      <div id="log" style="margin-top:8px"></div>
+      <h2>命令台 / 日志 <span class="cmd">直接发一行</span></h2>
+        <div class="row tight">
+          <input type="text" id="free" placeholder="例如：Q / G / O S / V 0.2" style="flex:1;min-width:120px">
+          <button id="btn_free">发送</button>
+          <button id="btn_clear">清屏</button>
+        </div>
+        <div id="log" style="margin-top:8px"></div>
     </section>
-      </div>
-      <div class="panel" data-p2="curve">
-      <canvas id="chart" height="150"></canvas>
-      <div class="row tight" style="margin-top:6px">
-        <span class="small dim">纵轴自适应</span>
-        <button id="chart_clr" class="small">清空曲线</button>
-      </div>
-    </section>
-      </div>
-    </section>
-
   </div>
 
-  <div class="col">
-  </div>
-
-  <div class="col">
-  </div>
+  <!-- 遥测暂存（隐藏）：两页共用同一份 JS，onTelem 会写这些 id。
+       仪表盘拿它们画俯视图；这里只是数据落脚点（本页不显示）。
+       ⚠️ 不要删 —— 删了 web_logic_test 就没法验证遥测解析。 -->
+  <span id="t_lrpm" style="display:none"></span>
+  <span id="t_rrpm" style="display:none"></span>
+  <span id="t_lspd" style="display:none"></span>
+  <span id="t_enc" style="display:none"></span>
+  <span id="t_duty" style="display:none"></span>
+  <span id="t_tof" style="display:none"></span>
+  <span id="t_yaw" style="display:none"></span>
+  <span id="t_key" style="display:none"></span>
+  <span id="t_spd" style="display:none"></span>
+  <span id="t_trk" style="display:none"></span>
+  <span id="t_auto" style="display:none"></span>
+  <span id="t_imu" style="display:none"></span>
+  <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05e">
+<script data-ver="2026-10-05g">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -571,12 +555,6 @@ function onCarLocked(){
 }
 
 // ---------------------------------------------------------------- 左列标签页
-/* 第二组标签（命令台 / 转速曲线）：按类名选择，不动上面那组 */
-document.querySelectorAll('.l2').forEach(b => b.onclick = () => {
-  const k = b.dataset.t2;
-  document.querySelectorAll('.l2').forEach(x => x.classList.toggle('active', x === b));
-  document.querySelectorAll('[data-p2]').forEach(p => p.classList.toggle('active', p.dataset.p2 === k));
-});
 document.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => {
   const k = b.dataset.ltab;
   document.querySelectorAll('[data-ltab]').forEach(x => x.classList.toggle('active', x === b));

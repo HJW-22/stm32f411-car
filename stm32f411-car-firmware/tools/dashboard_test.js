@@ -32,23 +32,25 @@ console.log('=== 1. 两页各自装了哪些卡片');
 const dCards = cards(dash), tCards = cards(tune);
 console.log('  仪表盘：' + dCards.join(' | '));
 console.log('  调参台：' + tCards.join(' | '));
-check('仪表盘有 5 张卡：俯视图 / 闭环 / 黑匣子 / 命令台 / 外设',
-      dCards.length === 5 &&
-      ['俯视图', '闭环', '黑匣子', '命令台', '外设']
+/* 2026-10-05 最终布局：左列=对账/外设/黑匣子/闭环，中列=俯视图，右列=命令台 */
+check('仪表盘有 6 张卡：一键对账 / 外设 / 黑匣子 / 闭环 / 俯视图 / 命令台',
+      dCards.length === 6 &&
+      ['一键对账', '外设', '黑匣子', '闭环', '俯视图', '命令台']
         .every(k => dCards.some(c => c.includes(k))), dCards.join(' | '));
-check('调参台有 3 张卡：调参 / 一键对账 / 命令台·转速曲线',
+check('调参台有 3 张卡：调参 / 转速曲线 / 命令台（已拆成独立卡片）',
       tCards.length === 3 && tCards[0].includes('调参') &&
-      tCards.some(c => c.includes('一键对账')) && tCards.some(c => c.includes('命令台')),
+      tCards.some(c => c.includes('转速曲线')) && tCards.some(c => c.includes('命令台')),
       tCards.join(' | '));
-check('调参台有 4+2 两组标签',
-      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="wall"',
-       'data-t2="log"', 'data-t2="curve"'].every(k => tune.includes(k)));
+check('调参台只剩调参那一组标签（4 个）',
+      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="wall"']
+        .every(k => tune.includes(k)) && !tune.includes('data-t2'));
 
 console.log('\n=== 2. 仪表盘该有的控件');
 for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
                   't_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key',
                   't_spd', 't_trk', 't_auto', 't_imu', 't_odom',
                   'mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read', 'ack_close',
+                  'btn_audit', 'audit_box', 'audit_raw', 'audit_st',
                   'bb_on', 'bb_off', 'bb_stat', 'bb_dump', 'sweep',
                   'led', 'led_hex', 'btn_led', 'free', 'btn_free', 'btn_clear', 'log']) {
   check(`  ${id}`, has(dash, id));
@@ -57,7 +59,6 @@ for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
 console.log('\n=== 3. 仪表盘**不该有**调参页的东西（拆页要干净）');
 for (const [what, pat] of [
         ['调参卡片', '<h2>调参'], ['命令台/曲线双标签', 'data-t2="log"'],
-        ['一键对账卡片', '<h2>一键对账'], ['对账按钮', 'id="btn_audit"'],
         ['速度环参数输入框', 'id="skp"'], ['巡迹参数输入框', 'id="tkp"'],
         ['转向角输入框', 'id="ydeg"'], ['防撞阈值输入框', 'id="wmm"'],
         ['转速曲线 canvas', 'id="chart"'],
@@ -71,7 +72,7 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
                   'ydeg', 'y_go', 'y_read', 'y_cal', 'y_zero',
                   'wmm', 'w_set', 'w_read', 'w_clr', 'acr', 'a_on', 'a_off',
                   'chart', 'chart_clr', 'free', 'btn_free', 'log',
-                  'btn_audit', 'audit_box', 'audit_raw', 'audit_st']) {
+                  ]) {
   check(`  ${id}`, tune.includes(id));
 }
 

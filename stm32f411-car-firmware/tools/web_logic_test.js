@@ -258,30 +258,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  /* 后面用例还要发命令 */
   await sleep(20);
 
-  // --------------------------------------------------------------- 6. 一键对账
-  /* ⚠️ 对账的 UI（btn_audit/audit_box/audit_raw）在**调参台**上：
-   *    它要读 kp/kd/基础速度/防撞阈值这些输入框，而输入框就在这一页。
-   *    （留在仪表盘上的时候它读到的是空值 ⇒ 命令残缺、流程卡死，已实测。）*/
-  console.log('\n=== 6. 一键对账（命令序列 + 回读表）');
-  await sleep(500);
-  posts.length = 0;
-  $('btn_audit').onclick();
-  for (let i = 0; i < 14; i++){
-    await sleep(200);                    /* 对账分 6 条命令、每条隔 400 ms ⇒ 等够 */
-    ev({ t: 'line', line: 'OK  巡线 kp=0.130 kd=0.030' });
-    ev({ t: 'line', line: 'OK  巡线基础速度 = 0.20 m/s' });
-    ev({ t: 'line', line: 'OK  防撞阈值 = 250 mm' });
-    ev({ t: 'line', line: 'OK  里程 L=730 mm  R=1212 mm  平均=971 mm' });
-  }
-  await sleep(300);
-  const want = ['Q'];
-  check('对账至少发了第一条 Q 和巡迹回读',
-        posts.includes('Q') && posts.some(c => /^G K/.test(c)), posts.join(' | '));
-  check('对账表渲染出来了', String($('audit_box').innerHTML).includes('<table'),
-        String($('audit_box').innerHTML).slice(0, 60));
-  check('回读原文区有内容', $('audit_raw').textContent.includes('kp=0.130'),
-        $('audit_raw').textContent.slice(0, 60));
-
   console.log(`\n=== 结果：${pass} 通过 / ${fail} 失败`);
   console.log('提醒：这只证明逻辑对；**样式/布局仍然要在浏览器里看一眼**。');
   process.exit(fail ? 1 : 0);

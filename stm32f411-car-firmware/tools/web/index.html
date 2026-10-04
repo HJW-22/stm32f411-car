@@ -111,46 +111,16 @@ table.t th{color:var(--dim);font-weight:400}
 </header>
 
 <main>
-  <!-- ============================ 中列：遥测 / 姿态 / 曲线 ============================ -->
-  <div class="col" style="grid-column:3">
+  <!-- 第 1 列 -->
+  <div class="col" style="grid-column:1">
     <section class="card">
-      <h2>闭环 / 里程 <span class="cmd">按速度跑 · 停 · 里程清零/回读</span></h2>
-      <div class="row tight">
-        <label class="small dim">目标速度</label><input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
-        <button id="btn_go" class="p" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑（闭环）</button>
-        <button id="btn_z" aria-label="Z 关速度环" title="发 Z">■ 停（关速度环）</button>
-      </div>
+      <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
       <div class="row tight" style="margin-top:8px">
-        <button id="odom_clr" aria-label="O M 里程清零" title="发 O M">里程清零</button>
-        <button id="odom_read" aria-label="O P 读里程" title="发 O P">回读里程</button>
+        <button id="btn_audit" class="p">开始对账</button>
+        <span class="small dim" id="audit_st">—</span>
       </div>
-      <div class="ack" id="ack_close">—</div>
-    </section>
-
-    <section class="card">
-      <h2>黑匣子 / 扫参 <span class="cmd">100 Hz 记录 · 事后分析</span></h2>
-      <div class="btn2">
-        <span class="sep">黑匣子（100 Hz 记录控制环波形）</span>
-        <button id="bb_on" title="发 O 1">开始记录</button>
-        <button id="bb_off" title="发 O 0">停止记录</button>
-        <button id="bb_stat" title="发 O S">看缓冲状态</button>
-        <button id="bb_dump" class="p" title="发 O D，本页自动收集 26 s 并出分析表">倒出数据并分析</button>
-
-        <span class="sep">上车扫参（固件自己跑 5 组参数）</span>
-        <button id="sweep" class="full" title="发 G W">开始扫参（5 组 × 4 秒，车会自己跑）</button>
-      </div>
-      <div class="ack" id="tuneinfo">—</div>
-      <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
-    </section>
-
-    <section class="card">
-      <h2>命令台 / 日志 <span class="cmd">直接发一行 · 遥控走蓝牙</span></h2>
-      <div class="row tight">
-        <input type="text" id="free" placeholder="例如：Q / G / O S / M W 3000" style="flex:1;min-width:120px">
-        <button id="btn_free">发送</button>
-        <button id="btn_clear">清屏</button>
-      </div>
-      <div id="log" style="margin-top:8px"></div>
+      <div id="audit_box" style="margin-top:8px"></div>
+      <pre class="out" id="audit_raw" style="margin-top:8px">（固件回读原文会显示在这里）</pre>
     </section>
 
     <section class="card">
@@ -178,8 +148,39 @@ table.t th{color:var(--dim);font-weight:400}
         <button data-cmd="W 2" class="full" title="发 W 2">重启 ESP 连接（烧录后连不上时先点这个）</button>
       </div>
     </section>
+
+    <section class="card">
+      <h2>黑匣子 / 扫参 <span class="cmd">100 Hz 记录 · 事后分析</span></h2>
+      <div class="btn2">
+        <span class="sep">黑匣子（100 Hz 记录控制环波形）</span>
+        <button id="bb_on" title="发 O 1">开始记录</button>
+        <button id="bb_off" title="发 O 0">停止记录</button>
+        <button id="bb_stat" title="发 O S">看缓冲状态</button>
+        <button id="bb_dump" class="p" title="发 O D，本页自动收集 26 s 并出分析表">倒出数据并分析</button>
+
+        <span class="sep">上车扫参（固件自己跑 5 组参数）</span>
+        <button id="sweep" class="full" title="发 G W">开始扫参（5 组 × 4 秒，车会自己跑）</button>
+      </div>
+      <div class="ack" id="tuneinfo">—</div>
+      <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
+    </section>
+
+    <section class="card">
+      <h2>闭环 / 里程 <span class="cmd">按速度跑 · 停 · 里程清零/回读</span></h2>
+      <div class="row tight">
+        <label class="small dim">目标速度</label><input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
+        <button id="btn_go" class="p" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑（闭环）</button>
+        <button id="btn_z" aria-label="Z 关速度环" title="发 Z">■ 停（关速度环）</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button id="odom_clr" aria-label="O M 里程清零" title="发 O M">里程清零</button>
+        <button id="odom_read" aria-label="O P 读里程" title="发 O P">回读里程</button>
+      </div>
+      <div class="ack" id="ack_close">—</div>
+    </section>
   </div>
 
+  <!-- 第 2 列 -->
   <div class="col" style="grid-column:2">
     <section class="card">
       <h2>俯视图 · 遥测 <span class="cmd">1 Hz 刷新</span></h2>
@@ -200,11 +201,23 @@ table.t th{color:var(--dim);font-weight:400}
       <span id="t_odom" style="display:none"></span>
       <canvas id="pose" height="400"></canvas>
     </section>
+  </div>
 
+  <!-- 第 3 列 -->
+  <div class="col" style="grid-column:3">
+    <section class="card">
+      <h2>命令台 / 日志 <span class="cmd">直接发一行 · 遥控走蓝牙</span></h2>
+      <div class="row tight">
+        <input type="text" id="free" placeholder="例如：Q / G / O S / M W 3000" style="flex:1;min-width:120px">
+        <button id="btn_free">发送</button>
+        <button id="btn_clear">清屏</button>
+      </div>
+      <div id="log" style="margin-top:8px"></div>
+    </section>
   </div>
 </main>
 
-<script data-ver="2026-10-05e">
+<script data-ver="2026-10-05g">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -529,12 +542,6 @@ function onCarLocked(){
 }
 
 // ---------------------------------------------------------------- 左列标签页
-/* 第二组标签（命令台 / 转速曲线）：按类名选择，不动上面那组 */
-document.querySelectorAll('.l2').forEach(b => b.onclick = () => {
-  const k = b.dataset.t2;
-  document.querySelectorAll('.l2').forEach(x => x.classList.toggle('active', x === b));
-  document.querySelectorAll('[data-p2]').forEach(p => p.classList.toggle('active', p.dataset.p2 === k));
-});
 document.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => {
   const k = b.dataset.ltab;
   document.querySelectorAll('[data-ltab]').forEach(x => x.classList.toggle('active', x === b));
