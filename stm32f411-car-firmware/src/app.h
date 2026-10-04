@@ -19,7 +19,6 @@ extern float    g_duty_l;        /* 左轮手动占空比命令 -1.0~+1.0（开�
 extern float    g_duty_r;        /* 右轮手动占空比命令 */
 extern uint8_t  g_telemetry;     /* 1 = 每秒打一行遥测（T 命令切换）*/
 extern uint8_t  g_tune;          /* 1 = 调参模式（每 20 ms 一行，M 1）*/
-extern uint8_t  g_yaw_fast;      /* 1 = 高频航向输出（每 10 ms 一行，Y H 1）*/
 extern uint16_t g_pwm_arr;       /* TIM2 的 ARR（PWM 频率 = 100 MHz/(ARR+1)）*/
 extern uint32_t g_buzz_until;    /* 蜂鸣器到期时刻（0 = 没在响）；由 task_enc 负责关 */
 
@@ -45,7 +44,6 @@ void     cmd_handle(char *s);
 /* ---- 从 main.c 挪过来的周期/阈值宏（cmd.c 与 task.c 都要用）---- */
 #define WALL_GUARD_MM 250U /* 默认：前方 25 cm 内停车 */
 #define TUNE_PERIOD_MS 20U
-#define YAW_FAST_MS 10U
 
 /* ---- 电机输出（实现在 main.c）---- */
 void    motor_set(uint32_t ch_fwd, uint32_t ch_rev, float duty);

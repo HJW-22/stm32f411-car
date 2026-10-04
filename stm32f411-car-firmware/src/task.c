@@ -169,14 +169,6 @@ static void task_steer(void) {
     track_tick(); /* 否则走巡线闭环 */
 }
 
-/* ---------- 高频航向输出（`Y H 1`）----------
- * 每 10 ms 一行短报文，用来观察转弯的抖动 / 惯性续转 / 收敛过程。*/
-static void task_yaw_fast(void) {
-  if (!g_yaw_fast)
-    return;
-  printf("H %+6.1f %+6.1f %u\r\n", /* H 航向 偏航率 转弯中? */
-         (double)imu_heading(), (double)imu_yaw_rate(), (unsigned)turn_busy());
-}
 
 /* ---------- 按键轮询（50 ms）：键值一变就打一行 ---------- */
 static void task_key(void) {
@@ -418,7 +410,6 @@ sched_task_t g_tasks[] = {
      *    预算按**最坏值**给 5000：既符合实测，又还能抓住"以后更慢"的回归。*/
     {"tof", task_tof, 50, 5000, 0, 0, 0, 0, 0, 0},          /* VL53L1X 读数（50 ms / 20 Hz，一次 ≈2.6 ms）*/
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},         /* 避障状态机 */
-    {"yawfast", task_yaw_fast, 10, 400, 0, 0, 0, 0, 0, 0},  /* 高频航向（默认关）*/
     {"tune", task_tune, 20, 800, 0, 0, 0, 0, 0, 0},         /* 调参模式（默认关）*/
     {"deadzone", task_deadzone, 50, 400, 0, 0, 0, 0, 0, 0}, /* 死区自测（默认关）*/
     {"key", task_key, 50, 300, 0, 0, 0, 0, 0, 0},           /* 按键轮询 */
