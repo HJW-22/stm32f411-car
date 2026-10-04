@@ -187,11 +187,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   posts.length = 0;
   handlers.keydown({ key: 'w', preventDefault() {} });
   await sleep(30);
-  check('按住 W：L 0.60 + R 0.60', posts.join(' | ') === 'L 0.60 | R 0.60', posts.join(' | '));
+  check('按住 W：原子 D 0.60 0.60（不是 L/R 两条）', posts.join(' | ') === 'D 0.60 0.60', posts.join(' | '));
   posts.length = 0;
   handlers.keydown({ key: 'a', preventDefault() {} });
   await sleep(30);
-  check('W+A：内轮降速不归零（0.84 / 0.36）', posts.join(' | ') === 'L 0.84 | R 0.36', posts.join(' | '));
+  check('W+A：内轮降速不归零（0.84 / 0.36）', posts.join(' | ') === 'D 0.84 0.36', posts.join(' | '));
   handlers.keyup({ key: 'a', preventDefault() {} });
   handlers.keyup({ key: 'w', preventDefault() {} });
   await sleep(30);
@@ -200,6 +200,51 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   $('btn_estop').onclick();
   await sleep(20);
   check('急停发 X 且清空滑块', lastPost() === 'X' && $('sl').value === 0, `${posts.join('|')} sl=${$('sl').value}`);
+
+  // --------------------------------------------------------------- 5b. 车端保护锁
+  console.log('\n=== 5b. 车端保护锁（neutral-first）：清空输入 + 拒绝下发动力 + 只补中位');
+  // 车端 Q 报"锁=ON"（这就是固件新加的那一行）
+  ev({ t: 'line', line: '    保护 锁=ON（只认中位：X 或 L0+R0） 看门狗=1500ms 已触发=1 斜坡=150ms | 收到命令=42 条' });
+  await sleep(20);
+  check('从 Q 认出车端已锁', $('driveinfo').textContent.includes('车端保护停车'),
+        $('driveinfo').textContent);
+  check('锁定即清空键盘与滑块', $('sl').value === 0 && $('sr').value === 0,
+        `sl=${$('sl').value} sr=${$('sr').value}`);
+  posts.length = 0;
+  handlers.keydown({ key: 'w', preventDefault() {} });   // 用户按 W：必须**发不出去**
+  await sleep(30);
+  check('车端锁着时不发动力命令', posts.filter(p => /^D /.test(p)).length === 0, posts.join(' | '));
+  check('  日志说明了原因', $('log').childNodes.some(c => c.textContent.includes('车端保护锁')), '');
+  handlers.keyup({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  check('松手回中位发的是一条 X（neutral-first）', posts.includes('X'), posts.join(' | '));
+  // 车端解锁后再按 W，应该恢复
+  ev({ t: 'line', line: '    保护 锁=OFF 看门狗=1500ms 已触发=0 斜坡=150ms | 收到命令=45 条' });
+  await sleep(20);
+  posts.length = 0;
+  handlers.keydown({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  check('车端解锁后 W 能重新下发', posts.includes('D 0.60 0.60'), posts.join(' | '));
+  handlers.keyup({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  $('btn_arm').onclick();   // 交回"已上锁"状态，后面的用例接着用
+
+  // --------------------------------------------------------------- 5c. 失联清场
+  console.log('\n=== 5c. 小车失联：清空键盘/滑块 + 提示"已停车，请重新操作"');
+  $('btn_arm').onclick();
+  handlers.keydown({ key: 'w', preventDefault() {} });
+  await sleep(20);
+  posts.length = 0;
+  ev({ t: 'car', connected: false });      // 掉线沿
+  await sleep(20);
+  check('失联即清空按键与滑块', $('sl').value === 0 && $('sr').value === 0,
+        `sl=${$('sl').value} sr=${$('sr').value}`);
+  check('失联提示"重新操作"', $('driveinfo').textContent.includes('重新操作'), $('driveinfo').textContent);
+  check('失联后驱动回到锁定态', $('btn_arm').textContent.includes('已锁定'), $('btn_arm').textContent);
+  ev({ t: 'car', connected: true, addr: '192.168.6.50:56640' });
+  await sleep(20);
+  $('btn_arm').onclick();   // 解锁：后面用例还要发命令
+  await sleep(20);
 
   // --------------------------------------------------------------- 6. 对账
   console.log('\n=== 6. 一键对账（命令序列 + 回读表）');

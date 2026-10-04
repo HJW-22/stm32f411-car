@@ -75,6 +75,18 @@ check('里程 L/R 解析（实测 L=730 R=1212）',
       (lambda m: bool(m) and m.groups() == ('730', '1212'))(
           re.search(RX['odom'], 'OK  里程 L=730 mm  R=1212 mm  平均=971 mm')))
 
+print('\n  —— 🔴 车端保护锁（neutral-first）：Q 最后一行 → 页面 carLock ——')
+lock_re = grab(r"const CARLOCK_RE = (/.+?/);", '车端保护锁')
+for line, want in [
+        ('    保护 锁=ON（只认中位：X 或 L0+R0） 看门狗=1500ms 已触发=1 斜坡=150ms | 收到命令=42 条', 'ON'),
+        ('    保护 锁=OFF 看门狗=1500ms 已触发=0 斜坡=150ms | 收到命令=45 条', 'OFF')]:
+    m = re.search(lock_re, line)
+    check(f'锁定状态解析 -> {want}', bool(m) and m.group(1) == want, f'{line!r} -> {m.group(1) if m else None}')
+# ⚠️ 这一行是**新增在 Q 末尾**的：老固件没有它 ⇒ 解析不到就什么都不做（不能报错、不能当成锁）
+check('老固件没有这一行时不误判为已锁', re.search(lock_re, 'OK  速度环 OFF | kp=0.000120') is None)
+check('页面会周期性主动问 Q（蓝牙那条是只写的）',
+      'startCarLockPoll' in js and bool(re.search(r"if \(carUp\) send\('Q'\)", js)))
+
 print('\n  —— 巡迹/防撞没有纯查询，靠"原值回写看回显"；格式取自固件 printf 原文 ——')
 for key, line, want in [('trk', 'OK  巡线 kp=0.130 kd=0.030', ('0.130', '0.030')),
                         ('trkbase', 'OK  巡线基础速度 = 0.20 m/s', ('0.20',)),
@@ -108,14 +120,19 @@ MOTION_CASES = [('L 0.6', True), ('R -0.8', True), ('V 0.2', True), ('U B 3000',
                 ('Y 90', True), ('N L', True), ('G 1', True), ('A 1', True), ('F 1', True),
                 ('M D', True), ('Q', False), ('G', False), ('O P', False), ('E', False),
                 ('A P 250', False), ('G K 0.13 0.03', False), ('P 0.00012 0.002', False),
-                ('J C', False), ('T', False), ('X', False)]
+                ('J C', False), ('T', False), ('X', False),
+                # 🔴 2026-10-04 第二轮：原子双轮命令。⚠️ 只有"两个数字"才算运动 ——
+                #    裸 `D`（测距）和 `D R`（重扫 I2C）必须放行，否则每次测距都要先解锁。
+                ('D 0.60 0.60', True), ('D -0.3 +0.3', True),
+                ('D', False), ('D R', False), ('M Z 150', False)]
 
 
 def motion(c):
     """与 index.html 里 MOTION 的语义保持一致（页面用的是同一组判定）"""
     return (bool(re.match(r'(L|R|V|U|Y|N)\b', c, re.I)) or bool(re.match(r'G\s+1\b', c, re.I))
             or bool(re.match(r'A\s+1\b', c, re.I)) or bool(re.match(r'F\s+1\b', c, re.I))
-            or bool(re.match(r'M\s+D\b', c, re.I)))
+            or bool(re.match(r'M\s+D\b', c, re.I))
+            or bool(re.match(r'D\s+[+-]?[\d.]+\s+[+-]?[\d.]+\s*$', c, re.I)))
 
 
 bad = [(c, want, motion(c)) for c, want in MOTION_CASES if motion(c) != want]
