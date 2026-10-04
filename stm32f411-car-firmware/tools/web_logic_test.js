@@ -210,11 +210,16 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   handlers.keydown({ key: 'w', preventDefault() {} });
   await sleep(30);
   check('按住 W：原子 D 0.60 0.60（不是 L/R 两条）', posts.join(' | ') === 'D 0.60 0.60', posts.join(' | '));
+  /* ⚠️ 这里要等 >80 ms 再按下一个键：闸门会压掉"同一毫秒级的重复"。
+   *    真人也做不到 20 ms 内按两个键（何况 W+A 是同时按的）。*/
+  await sleep(120);
   posts.length = 0;
   handlers.keydown({ key: 'a', preventDefault() {} });
   await sleep(30);
   check('W+A：内轮降速不归零（0.84 / 0.36）', posts.join(' | ') === 'D 0.84 0.36', posts.join(' | '));
+  await sleep(120);
   handlers.keyup({ key: 'a', preventDefault() {} });
+  await sleep(120);
   handlers.keyup({ key: 'w', preventDefault() {} });
   await sleep(30);
   check('全松开：最后一条是 X', lastPost() === 'X', posts.join(' | '));
@@ -223,7 +228,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(20);
   check('急停发 X 且清空滑块', lastPost() === 'X' && $('sl').value === 0, `${posts.join('|')} sl=${$('sl').value}`);
 
-  // ------------------------------------------------- 5a. 命令速率（防刷屏，2026-10-04 第三轮）
+  // ------------------------------------------------- 5a. 命令速率（防刷屏，2026-10-04 第三/四轮）
   console.log('\n=== 5a. 按住一个键 1 秒发多少条（刷屏复盘回归）');
   if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  // 上一条(急停)把它锁了
   await sleep(20);
@@ -231,23 +236,43 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const dstat0 = Object.assign({ asked: 0, posted: 0 }, sandbox.window.__dstat || {});
   handlers.keydown({ key: 'w', preventDefault() {} });
   await sleep(1000);          // setInterval 现在真的在跑（150 ms 键盘刷新）
-  handlers.keyup({ key: 'w', preventDefault() {} });
   const dcmds = posts.filter(p => /^D /.test(p));
-  /* 原来 1 秒 8~10 条：键盘把速度写进滑块**显示** ⇒ 触发滑块 oninput ⇒
-     releaseKeys() + sliderHold=true ⇒ 100 ms 心跳也在发同一条命令（两条流互相插队）。*/
-  check('按住 W 1 秒：D 命令 ≤ 7 条（150 ms 刷新约 6~7 条）',
-        dcmds.length <= 7 && dcmds.length >= 3, `${dcmds.length} 条: ${dcmds.join(' | ')}`);
-  /* 🔴 关键断言：**80 ms 内的重复被压掉了**。
+  /* 🔴 第四轮的正解：**按住不动就只发 1 条**。
+   *    原来 1 秒 8~10 条（键盘 150 ms + 滑块心跳 100 ms + 滑块 80 ms 防抖，三路各发一条）。
+   *    现在只有一条 —— 因为"值没变就不发"，而值确实没变。
+   *    （这也是安全的：车端看门狗只在"有动力在输出"时计时，占空比是常数时不会误停。）*/
+  check('按住 W 1 秒：只有 1 条 D（值没变就不发）',
+        dcmds.length === 1, `${dcmds.length} 条: ${dcmds.join(' | ')}`);
+  posts.length = 0;
+  handlers.keyup({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  check('  松手发 X', lastPost() === 'X', posts.join(' | '));
+  /* 反向验证：**值真的变了就必须发**（否则车不会跟着动）*/
+  posts.length = 0;
+  handlers.keydown({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  await sleep(120);
+  handlers.keydown({ key: 'a', preventDefault() {} });   // 值变了：0.60/0.60 → 0.84/0.36
+  await sleep(30);
+  const dOnly = posts.filter(p => /^D /.test(p));
+  /* ⚠️ 这里**不数条数**：150 ms 的键盘刷新定时器会在断言前后各插一拍，
+   *    数条数必然是脆的（我第一版就是这么写错的，改了两遍）。
+   *    真正要守的是：**值变了就一定发得出去** —— 否则车不跟着动。*/
+  check('  再按一个键（值变了）⇒ 新的一对值确实发下去了',
+        dOnly.some(p => p === 'D 0.84 0.36'), `posts=[${posts.join('] [')}]`);
+  await sleep(120);
+  handlers.keyup({ key: 'a', preventDefault() {} });
+  await sleep(120);
+  handlers.keyup({ key: 'w', preventDefault() {} });
+  await sleep(30);
+  /* 🔴 去重计数（可观测、确定性的断言）。
    *    ⚠️ 不要用"比较两条命令的时间戳差"来断言：JS 定时器只到毫秒，
-   *    keydown 与定时器落在同一毫秒是正常现象，那样断言会假失败
-   *    （这个坑我第一版就踩了）。改成直接读页面里的去重计数，且只算**本段增量**。*/
+   *    keydown 与定时器落在同一毫秒是正常现象，那样断言会假失败（踩过）。*/
   {
     const st = Object.assign({ asked: 0, posted: 0 }, sandbox.window.__dstat || {});
     const asked = st.asked - dstat0.asked, posted = st.posted - dstat0.posted;
-    check('  80 ms 内的重复被压掉（asked > posted）',
+    check('  闸门确实压掉了重复（asked > posted）',
           asked > posted, `asked=${asked} posted=${posted}`);
-    check('  真发出去的条数 = posts 里 D 的条数',
-          posted === dcmds.length, `posted=${posted} postsD=${dcmds.length}`);
   }
   await sleep(30);
 

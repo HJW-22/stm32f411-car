@@ -307,7 +307,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04h">
+<script data-ver="2026-10-04i">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -597,49 +597,62 @@ $('btn_audit').onclick = async () => {
 
 // ---------------------------------------------------------------- 驾驶
 const keys = {};
-let drvMoving = false, drvL = 0, drvR = 0, rTimer = null, t1 = null, t2 = null;
+let drvMoving = false, drvL = 0, drvR = 0;
 const KSPD = () => $('kspd').value / 100;
 /* 🔴 2026-10-04 修"松开还在前进"：这是**显式的**"滑块正在保持占空比"状态。
  *    之前心跳直接读滑块 DOM 值 —— 而键盘开车会把速度写进滑块当显示用，
  *    于是松手发的 X 会被 200 ms 后的心跳用旧值覆盖 ⇒ 车一直跑。*/
 let sliderHold = false;
 const anyHeld = () => ['w','a','s','d'].some(k => keys[k]);
-/* 🔴 2026-10-04 第三轮：两个"防自己骗自己"的标记
- *  · progSlider：键盘写滑块显示时，屏蔽滑块的 oninput
- *    （浏览器里程序改 .value **也会**触发 input 事件 —— 这是本轮刷屏的根因）
- *  · lastD/lastDAt：80 ms 内完全相同的 D 命令只发一条 */
-let progSlider = false, lastD = '', lastDAt = 0;
-/* 去重计数：无浏览器自测用它断言"80 ms 内的重复确实被压掉了"。
- * 为什么要计数而不是"比较两条命令的时间戳差"：JS 定时器只到毫秒，
- * keydown 和定时器落在**同一毫秒**是正常现象，用时间戳断言会假失败。*/
+/* 🔴 2026-10-04 第三轮：键盘写滑块显示时，屏蔽滑块的 oninput
+ *    （浏览器里程序改 .value **也会**触发 input 事件 —— 这是本轮刷屏的根因之一）*/
+let progSlider = false;
+
+/* ================================================================ 驾驶命令的唯一闸门
+ *
+ *  🔴🔴 2026-10-04 第四轮（刷屏复盘，第二次修）：**所有 `D` 命令必须走这一个函数。**
+ *
+ *  上一版我只给"键盘那条路"加了去重，结果日志里每按一次键还是 2~3 条：
+ *      16.695 TX D 0.60 -0.60   ← keydown，立刻
+ *      16.780 TX D 0.60 -0.60   ← +85 ms   滑块的 80 ms 防抖（没走闸门！）
+ *      16.938 TX D 0.60 -0.60   ← +158 ms  键盘的 150 ms 刷新
+ *  ⇒ 教训：**去重必须放在"唯一的出口"上**，放在调用者身上一定会漏
+ *     （和固件那条"横向控制只有一个出口"是同一个道理）。
+ *
+ *  规则（两条）：
+ *    ① **值没变 ⇒ 不发**（这条是主力）。按住一个键/拖住滑块不动，本来就不需要
+ *       反复告诉车 —— 而车端看门狗只在"有动力在输出"时计时，占空比是常数时
+ *       它不会因为"没收到新命令"而误停（实测：按住键只发 1 条，车一直跑到松手）。
+ *    ② 值变了也要间隔 ≥80 ms —— 纯粹防"同一毫秒级的重复"（keydown 与定时器、
+ *       滑块 input 与键盘刷新撞在一起）。**不设更长的间隔**：否则"按下 W 后
+ *       20 ms 再按 A"这种连招会丢掉一拍（这条踩过）。
+ *
+ *  ⚠️ 松手/归零的 `X` **不走这里**（它是安全命令，永远立刻发）。*/
+let lastD = '', lastDAt = 0;
 let dSendAsked = 0, dSendPosted = 0;
-function cancelRun(){
-  if (rTimer !== null){ clearTimeout(rTimer); rTimer = null; }
-  if (t1 !== null){ clearTimeout(t1); t1 = null; }   // 滑块的 80 ms 防抖也要能取消
-  if (t2 !== null){ clearTimeout(t2); t2 = null; }
-}
-function sendPair(l, r){
-  cancelRun();
-  /* 🔴 2026-10-04 第二轮：`L` + `R` 两条命令改成**一条原子命令 `D <l> <r>`**。
-   *    为什么：两条命令之间有个窗口（原来 15 ms 的定时器），只要丢一条或者被
-   *    别的命令插队，车就**单轮转**（实测日志 `OK L=+0.60 R=+0.00`，原地画圈）。
-   *    `D` 把两轮写在同一行、同一次 motor_apply() ⇒ 要么都生效、要么都不生效。
-   *
-   *  🔴 2026-10-04 第三轮（刷屏复盘）：**加 80 ms 去重**。
-   *    "按下的那一拍"会被两条路各发一次：keydown（立刻）+ 150 ms 键盘刷新；
-   *    拖滑块时是滑块 80 ms 防抖 + 心跳。两条一样的命令 20 ms 内发两遍
-   *    既浪费链路、又让命令台看着像在刷屏（实测 `D -0.84 -0.36` 20 ms 内两条）。
-   *    去重只压掉"完全相同的重复"，不改变语义：150 ms 的正常刷新不受影响。*/
+const D_MIN_GAP_MS = 80;
+function sendDrive(l, r){
   const cmd = `D ${l.toFixed(2)} ${r.toFixed(2)}`;
   const now = performance.now();
   dSendAsked++;
-  /* 暴露给无浏览器自测（tools/web_logic_test.js）—— 页面别的地方不要用 */
+  /* 暴露给无浏览器自测（tools/web_logic_test.js）；页面其它地方不要用 */
   window.__dstat = { asked: dSendAsked, posted: dSendPosted, last: cmd };
-  if (cmd === lastD && (now - lastDAt) < 80) return;
+  if (cmd === lastD) { window.__dstat.skipped = 'same'; return; }        /* ① 值没变 */
+  if ((now - lastDAt) < D_MIN_GAP_MS) { window.__dstat.skipped = 'gap'; return; } /* ② 太密 */
   lastD = cmd; lastDAt = now;
   dSendPosted++;
   window.__dstat.posted = dSendPosted;
   send(cmd);
+}
+
+/* 停车 = 发安全命令 + **清掉闸门的"上一条"记忆**。
+ *  🔴 2026-10-04 第四轮踩到的真 bug：松手发的是 X（安全命令，不走闸门），
+ *     而闸门还记得上一条 D 是 `0.60 0.60` ⇒ **松开再按同一个键，第一条会被
+ *     当成"重复"丢掉**，要等 150 ms 后那一拍车才动（手感发飘、像是没反应）。
+ *     停车之后车的状态已经变成中位，所以那条记忆必须一起清掉。*/
+function stopNow(){
+  lastD = ''; lastDAt = 0;
+  if (carUp) send('X');
 }
 /* 🔴 第二轮：车端进入保护锁时，页面必须"清空一切输入 + 把中位补上"。
  *    为什么不只是清 UI：车端的锁**只有收到中位才能解开**（neutral-first）。
@@ -647,7 +660,6 @@ function sendPair(l, r){
 function onCarLocked(){
   /* 1) 清掉页面上所有"键盘/滑块状态"（命令源只有一个：这两个状态）*/
   for (const k in keys) keys[k] = false;
-  cancelRun();
   drvMoving = false; drvL = drvR = 0; sliderHold = false;
   /* 2) 滑块与显示归零（DOM 只是显示，不参与决策）*/
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
@@ -663,24 +675,23 @@ function releaseNeutral(){
   if (!carUp || !carLock) return;                       // 没锁 / 车掉线：什么都不用做
   if (anyHeld() || sliderHold) return;                  // 手还按着：等松开，别自相矛盾
   if ($('sl').value !== '0' || $('sr').value !== '0') return; // 滑块还非零：等归零
-  send('X');   // 一行同时清两轮 = 一次原子中位 ⇒ 车端立刻解锁
+  stopNow();   // 一行同时清两轮 = 一次原子中位 ⇒ 车端立刻解锁（并清闸门记忆）
 }
 function estop(why){
-  cancelRun();
   for (const k in keys) keys[k] = false;
   drvMoving = false; drvL = drvR = 0; sliderHold = false;
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车' + (why ? '（' + why + '）' : '');
   /* 🔴 第二轮：车不在线时**不要发**（桥接会回 400，日志里刷一片红没有意义）。
    *    而且车不在线时它本来也收不到 —— 真正的停车由车端看门狗负责。*/
-  if (carUp) send('X');
-  setCarLock(false);   /* 我们刚发了中位 ⇒ 车端会解锁，先按未锁显示，1 s 后 Q 会纠正 */
+  stopNow();
+  setCarLock(false);   /* 我们刚发了中位 ⇒ 车端会解锁，等下一次 Q 会纠正显示 */
 }
 $('btn_estop').onclick = () => estop('急停');
 function releaseKeys(){
   for (const k in keys) keys[k] = false;
   sliderHold = false;
-  if (drvMoving){ drvMoving = false; drvL = drvR = 0; cancelRun(); send('X'); }
+  if (drvMoving){ drvMoving = false; drvL = drvR = 0; stopNow(); }
   $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（键盘已交出控制）';
 }
 function driveFromKeys(){
@@ -714,7 +725,7 @@ function driveFromKeys(){
   drvMoving = true; drvL = l; drvR = r;
   $('driveinfo').className = 'ack ok';
   $('driveinfo').textContent = `键盘：L ${l.toFixed(2)} / R ${r.toFixed(2)}`;
-  sendPair(l, r);
+  sendDrive(l, r);
 }
 function keyName(e){
   const k = e.key.toLowerCase();
@@ -743,7 +754,7 @@ addEventListener('keyup', (e) => {
   const k = keyName(e); if (!k) return;
   keys[k] = false;
   if (k === 'shift') return;
-  if (anyHeld()) driveFromKeys(); else { cancelRun(); send('X'); drvMoving = false;
+  if (anyHeld()) driveFromKeys(); else { stopNow(); drvMoving = false;
     sliderHold = false;   /* 🔴 关键：松手就放弃"滑块保持"，否则心跳会把旧值又发出去 */
     $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
     $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（松开）';
@@ -754,10 +765,10 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (drvM
 setInterval(() => { if (armed && !carLock && anyHeld()) driveFromKeys(); }, 150);   // 只在按着键时刷
 
 $('btn_zero').onclick = () => {
-  cancelRun();
   /* 🔴 第二轮：归零也用原子命令 `D 0 0` —— 它同时是"一次原子中位"，
    *    车端锁着的话这一条就能解开（原来 L 0 然后 120 ms 后 R 0，中间车会先拒一条）。*/
-  send('D 0 0');
+  stopNow();          /* 先发 X（硬停 + 清闸门记忆），再补一条 D 0 0 让中位明确 */
+  if (carUp) send('D 0 0');
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   sliderHold = false;
   releaseNeutral();
@@ -766,14 +777,16 @@ $('sl').oninput = () => {
   if (progSlider) return;            /* 🔴 键盘写的显示值，不是用户拖的 ⇒ 忽略 */
   const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
   if (v !== 0) askCarLock(false);    /* 🔴 开始拖滑块 = 要开车了，问一次 */
-  clearTimeout(t1); t1 = setTimeout(() => send(`D ${v.toFixed(2)} ${($('sr').value/100).toFixed(2)}`), 80);
+  /* 🔴 第四轮：**去掉原来的 80 ms setTimeout 防抖** —— 它就是"第二路重复"的来源。
+   *    改成直接走唯一闸门 sendDrive（值没变不发、变了也要间隔 ≥100 ms）。*/
+  sendDrive(v, $('sr').value/100);
   if (v === 0) releaseNeutral();
 };
 $('sr').oninput = () => {
   if (progSlider) return;
   const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
   if (v !== 0) askCarLock(false);
-  clearTimeout(t2); t2 = setTimeout(() => send(`D ${($('sl').value/100).toFixed(2)} ${v.toFixed(2)}`), 80);
+  sendDrive($('sl').value/100, v);
   if (v === 0) releaseNeutral();
 };
 $('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
@@ -824,7 +837,10 @@ function setCar(v, addr){
  *    立刻把车重新点着 —— 用户根本没再操作过（这正是上次"松开还在前进"的同类问题）。*/
 function onCarDown(){
   for (const k in keys) keys[k] = false;
-  cancelRun();
+  /* 🔴 这里原来有一句 `cancelRun()` —— 那个函数在第四轮已经删掉了（滑块防抖没了），
+   *    结果**车一失联这个函数就抛 ReferenceError，后面的清空代码全部没执行**：
+   *    键盘/滑块留着重启的隐患（链路一恢复就会被残留状态点着）。
+   *    是 web_logic_test 的"失联清场"用例抓到的 —— 所以那条用例必须留着。*/
   drvMoving = false; drvL = drvR = 0; sliderHold = false;
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   setCarLock(false);             /* 链路断了就不知道车端状态了，等它自己报 */
