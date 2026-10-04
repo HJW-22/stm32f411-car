@@ -77,11 +77,11 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
   check(`  ${id}`, tune.includes(id));
 }
 
-console.log('\n=== 4b. 一键对账的位置（用户要求：放在命令台/日志正上方，两页各一份）');
-check('页面一：对账在命令台上方',
-      dash.indexOf('id="btn_audit"') > 0 && dash.indexOf('id="btn_audit"') < dash.indexOf('id="log"'));
-check('页面二：对账在命令台上方',
-      tune.indexOf('id="btn_audit"') > 0 && tune.indexOf('id="btn_audit"') < tune.indexOf('id="log"'));
+console.log('\n=== 4b. 一键对账的位置（用户要求：放在命令台/日志**下面**，两页各一份）');
+check('页面一：对账在命令台下面',
+      dash.indexOf('id="btn_audit"') > dash.indexOf('id="log"'));
+check('页面二：对账在命令台下面',
+      tune.indexOf('id="btn_audit"') > tune.indexOf('id="log"'));
 check('两页各有一份对账（id 重复是刻意的：每页各自找自己那页的元素）',
       dash.split('id="btn_audit"').length - 1 === 1 &&
       tune.split('id="btn_audit"').length - 1 === 1);
