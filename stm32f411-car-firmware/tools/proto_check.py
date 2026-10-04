@@ -89,12 +89,19 @@ check('老固件没有这一行时不误判为已锁', re.search(lock_re, 'OK  �
 #    Q 是"给人看的一次性对账"，不是心跳 ⇒ 现在只在"真要开车"时按需问 1~2 条。
 check('页面**不再**定时发 Q（刷屏防回归）',
       not re.search(r"setInterval\([^;]*send\('Q'\)", js) and 'askCarLock' in js)
-check('按需问 Q：解锁时 1 条 + 开始驾驶时 1 条',
+check('按需问 Q：解锁时 1 条 + 开始拖动滑块时 1 条',
       bool(re.search(r"else askCarLock\(true\)", js)) and
-      bool(re.search(r"if \(!drvMoving\) askCarLock\(false\)", js)))
-check('键盘写滑块显示时屏蔽 oninput（否则触发 heartbeat 造成命令翻倍）',
-      bool(re.search(r"if \(progSlider\) return", js)) and
-      bool(re.search(r"progSlider = true", js)))
+      bool(re.search(r"if \(v !== 0\) askCarLock\(false\)", js)))
+# 🔴 2026-10-04 第六轮：WASD 键盘驾驶已砍掉 ⇒ 页面里**不该再有**键盘事件、
+#    键盘速度滑块、混控、progSlider/sliderHold 那套互相接管的机制。
+# 只查 **WASD 专属**标识符。
+# ⚠️ 别把 `addEventListener('keydown'` 算进来：页面上还有一处**合法**用途 ——
+#    自由命令输入框的"回车发送"（`$('free').addEventListener('keydown', …)`）。
+_KB = ['driveFromKeys', 'KSPD', 'id="kspd"', 'anyHeld', 'sliderHold = true']
+check('WASD 键盘驾驶已彻底移除（驱动函数 / 键盘速度滑块 都不剩）',
+      all(w not in js for w in _KB), str([w for w in _KB if w in js]))
+check('滑块用的防抖已删（发送是同步的，重复由闸门压）',
+      'clearTimeout(tL)' not in js and 'setTimeout' in js)  # 其它功能仍在用 setTimeout
 
 print('\n  —— 巡迹/防撞没有纯查询，靠"原值回写看回显"；格式取自固件 printf 原文 ——')
 for key, line, want in [('trk', 'OK  巡线 kp=0.130 kd=0.030', ('0.130', '0.030')),

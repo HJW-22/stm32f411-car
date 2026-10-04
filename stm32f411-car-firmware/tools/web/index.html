@@ -224,7 +224,7 @@ table.t th{color:var(--dim);font-weight:400}
   <!-- ============================ 右列：驾驶 / 对账 / 数据 / 日志 ============================ -->
   <div class="col">
     <section class="card" id="drivecard">
-      <h2>驾驶 <span class="cmd">滑块 / 键盘 WASD</span></h2>
+      <h2>驾驶 <span class="cmd">左滑块 = 左轮 · 右滑块 = 右轮</span></h2>
       <div class="row tight"><span class="small dim" style="width:44px">左轮</span>
         <input type="range" id="sl" min="-100" max="100" value="0" step="5" disabled style="flex:1">
         <span class="mono" id="v_l" style="width:52px;text-align:right">0.00</span></div>
@@ -233,11 +233,7 @@ table.t th{color:var(--dim);font-weight:400}
         <span class="mono" id="v_r" style="width:52px;text-align:right">0.00</span></div>
       <div class="row tight" style="margin-top:8px">
         <button id="btn_zero">归零 L/R</button>
-        <label class="small dim">键盘速度</label>
-        <input type="range" id="kspd" min="10" max="100" value="60" step="5" style="flex:1">
-        <span class="mono" id="kspdv">60</span>
-      </div>
-      <div class="hint">按住 W/S 前后、A/D 转向（可组合）；Shift 加速 ×1.6；空格 = 急停。低于 <b>42%</b> 车不会动（死区 0.42）。</div>
+      <div class="hint">拖滑块直接给占空比：左滑块 = 左轮、右滑块 = 右轮（可反号 ⇒ 原地转）。低于 <b>42%</b> 车不会动（死区 0.42）。归零 / 急停 / 失联都会立刻停车。</div>
       <div class="ack" id="driveinfo">已停车</div>
     </section>
 
@@ -307,7 +303,7 @@ table.t th{color:var(--dim);font-weight:400}
   </div>
 </main>
 
-<script data-ver="2026-10-04i">
+<script data-ver="2026-10-04l">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -373,6 +369,12 @@ const DANGER = [
   [/^A\s+S\s*$/i, '无参 A S 会**把避障巡航速度改成 0.05 m/s**'],
   [/^A\s+T\s*$/i, '无参 A T 会**把避障阈值改成 50 mm**'],
 ];
+/* 🔴 2026-10-04 第六轮：**停车命令永远放行**。
+ *    为什么单列出来：车端上锁后"只认中位解锁"，而中位就是靠 X / D 0 0 发过去的。
+ *    如果这些也被"锁着就不发动力命令"挡住，就变成**把解锁的钥匙锁在门里**（死锁）。
+ *    实测现场：carLock=1、两滑块=0、定时器在跑，却一条都发不出去。*/
+const STOP_CMD = (c) => /^X$/i.test(c) || /^L\s*0*(\.0+)?$/i.test(c) ||
+                       /^R\s*0*(\.0+)?$/i.test(c) || /^D\s*0*(\.0+)?\s+0*(\.0+)?$/i.test(c);
 const MOTION = (c) => /^(L|R|V|U|Y|N)\b/i.test(c) || /^G\s+1\b/i.test(c) ||
                       /^A\s+1\b/i.test(c) || /^F\s+1\b/i.test(c) || /^M\s+D\b/i.test(c) ||
                       /* 🔴 2026-10-04 第二轮：`D <l> <r>` 是**原子双轮驾驶**。
@@ -407,14 +409,14 @@ function send(cmd, ackEl){
   for (const [re, why] of DANGER){
     if (re.test(cmd)){ logLine('err', `⛔ 已拦下「${cmd}」：${why.replace(/\*\*/g,'')}`); return false; }
   }
-  if (MOTION(cmd) && !armed){
+  if (MOTION(cmd) && !STOP_CMD(cmd) && !armed){
     logLine('err', `⛔ 已锁定，忽略运动命令「${cmd}」（先点解锁）`);
     return false;
   }
   /* 🔴 第二轮：车端锁着时，动力命令**一条都不往车上发**。
    *    为什么不在页面拦、让车上拒就行：车上拒了会回 ERR，而 ERR 会参与
    *    "回执配对"（FIFO）⇒ 一堆被拒的 ERR 会把后面正常命令的回执挤错位。*/
-  if (MOTION(cmd) && carLock){
+  if (MOTION(cmd) && !STOP_CMD(cmd) && carLock){
     logLine('err', `⛔ 车端保护锁生效中，不发「${cmd}」（回中位后自动解锁）`);
     return false;
   }
@@ -595,217 +597,98 @@ $('btn_audit').onclick = async () => {
   logLine('sys', '对账完成');
 };
 
-// ---------------------------------------------------------------- 驾驶
-const keys = {};
-let drvMoving = false, drvL = 0, drvR = 0;
-const KSPD = () => $('kspd').value / 100;
-/* 🔴 2026-10-04 修"松开还在前进"：这是**显式的**"滑块正在保持占空比"状态。
- *    之前心跳直接读滑块 DOM 值 —— 而键盘开车会把速度写进滑块当显示用，
- *    于是松手发的 X 会被 200 ms 后的心跳用旧值覆盖 ⇒ 车一直跑。*/
-let sliderHold = false;
-const anyHeld = () => ['w','a','s','d'].some(k => keys[k]);
-/* 🔴 2026-10-04 第三轮：键盘写滑块显示时，屏蔽滑块的 oninput
- *    （浏览器里程序改 .value **也会**触发 input 事件 —— 这是本轮刷屏的根因之一）*/
-let progSlider = false;
+// ---------------------------------------------------------------- 驾驶（只有两个滑块）
+/* 🔴 2026-10-04 第六轮：**砍掉 WASD 键盘驾驶**。
+ *
+ *  为什么砍：键盘那一套自己长出了一整串复杂度 —— 键盘状态、150 ms 刷新、混控符号、
+ *  sliderHold（键盘与滑块互相接管）、progSlider（键盘写滑块显示会触发 input 事件）、
+ *  80 ms 去重、失联清场里的键盘部分……而它的手感还出了方向问题
+ *  （用户实测 "W+D 往左转"）。用户判定："没必要那么复杂，容易石山代码"。
+ *
+ *  ⇒ 驾驶只剩：**左滑块给左轮、右滑块给右轮**。所见即所得，零歧义、零耦合。
+ *    （两个滑块互相独立，不是"前进 + 转向"混控：想右转就左轮给大、右轮给小。）*/
+let sliderHold = false;      /* 有滑块非零 = 正在保持占空比（心跳要用）*/
 
 /* ================================================================ 驾驶命令的唯一闸门
- *
- *  🔴🔴 2026-10-04 第四轮（刷屏复盘，第二次修）：**所有 `D` 命令必须走这一个函数。**
- *
- *  上一版我只给"键盘那条路"加了去重，结果日志里每按一次键还是 2~3 条：
- *      16.695 TX D 0.60 -0.60   ← keydown，立刻
- *      16.780 TX D 0.60 -0.60   ← +85 ms   滑块的 80 ms 防抖（没走闸门！）
- *      16.938 TX D 0.60 -0.60   ← +158 ms  键盘的 150 ms 刷新
- *  ⇒ 教训：**去重必须放在"唯一的出口"上**，放在调用者身上一定会漏
- *     （和固件那条"横向控制只有一个出口"是同一个道理）。
- *
- *  规则（两条）：
- *    ① **值没变 ⇒ 不发**（这条是主力）。按住一个键/拖住滑块不动，本来就不需要
- *       反复告诉车 —— 而车端看门狗只在"有动力在输出"时计时，占空比是常数时
- *       它不会因为"没收到新命令"而误停（实测：按住键只发 1 条，车一直跑到松手）。
- *    ② 值变了也要间隔 ≥80 ms —— 纯粹防"同一毫秒级的重复"（keydown 与定时器、
- *       滑块 input 与键盘刷新撞在一起）。**不设更长的间隔**：否则"按下 W 后
- *       20 ms 再按 A"这种连招会丢掉一拍（这条踩过）。
- *
- *  ⚠️ 松手/归零的 `X` **不走这里**（它是安全命令，永远立刻发）。*/
+ *  🔴 所有 `D` 命令都从这里出去。规则两条：
+ *    ① **值没变 ⇒ 不发**（拖住不动不需要反复告诉车；车端看门狗只在"有动力在输出"时
+ *       计时，占空比是常数时不会因为我们没发而误停）
+ *    ② 值变了但距上一条 <80 ms ⇒ 不发（防同一毫秒级的重复）
+ *  ⚠️ 松手/归零的 `X` **不走这里**（安全命令永远立刻发）。
+ *  ⚠️ 教训：**收敛必须放在唯一出口上** —— 之前让每个调用者各自去重，漏了一路就刷屏。*/
 let lastD = '', lastDAt = 0;
-let dSendAsked = 0, dSendPosted = 0;
 const D_MIN_GAP_MS = 80;
 function sendDrive(l, r){
   const cmd = `D ${l.toFixed(2)} ${r.toFixed(2)}`;
   const now = performance.now();
-  dSendAsked++;
-  /* 暴露给无浏览器自测（tools/web_logic_test.js）；页面其它地方不要用 */
-  window.__dstat = { asked: dSendAsked, posted: dSendPosted, last: cmd };
-  if (cmd === lastD) { window.__dstat.skipped = 'same'; return; }        /* ① 值没变 */
-  if ((now - lastDAt) < D_MIN_GAP_MS) { window.__dstat.skipped = 'gap'; return; } /* ② 太密 */
+  if (cmd === lastD) return;
+  if ((now - lastDAt) < D_MIN_GAP_MS) return;
   lastD = cmd; lastDAt = now;
-  dSendPosted++;
-  window.__dstat.posted = dSendPosted;
   send(cmd);
 }
-
-/* 停车 = 发安全命令 + **清掉闸门的"上一条"记忆**。
- *  🔴 2026-10-04 第四轮踩到的真 bug：松手发的是 X（安全命令，不走闸门），
- *     而闸门还记得上一条 D 是 `0.60 0.60` ⇒ **松开再按同一个键，第一条会被
- *     当成"重复"丢掉**，要等 150 ms 后那一拍车才动（手感发飘、像是没反应）。
- *     停车之后车的状态已经变成中位，所以那条记忆必须一起清掉。*/
+/* 停车 = 发安全命令 + 清掉闸门记忆
+ * （否则"归零后再给同一个值"的第一条会被当成重复丢掉）*/
 function stopNow(){
   lastD = ''; lastDAt = 0;
   if (carUp) send('X');
 }
-/* 🔴 第二轮：车端进入保护锁时，页面必须"清空一切输入 + 把中位补上"。
- *    为什么不只是清 UI：车端的锁**只有收到中位才能解开**（neutral-first）。
- *    页面如果不补一条 X，车会一直锁着 —— 用户看到的是"网页按了没反应"。*/
-function onCarLocked(){
-  /* 1) 清掉页面上所有"键盘/滑块状态"（命令源只有一个：这两个状态）*/
-  for (const k in keys) keys[k] = false;
-  drvMoving = false; drvL = drvR = 0; sliderHold = false;
-  /* 2) 滑块与显示归零（DOM 只是显示，不参与决策）*/
-  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
-  /* 3) 提示 —— 文案要和车端语义对得上："已停车，回中位后自动解锁"*/
-  $('driveinfo').className = 'ack bad';
-  $('driveinfo').textContent = '⚠️ 车端保护停车（看门狗/链路守护）—— 已清空键盘与滑块，回中位中…';
-  logLine('err', '⚠️ 车端进入保护锁：已清空键盘/滑块，正在补中位（X）。回中位后可继续操作。');
-}
-/* 收到中位之后车会自己解锁（neutral-first），这里只负责把那条中位补上。
- * ⚠️ 守卫条件很重要：用户还按着键 / 滑块还非零时**不补** ——
- *    否则会一边补中位、一边被解锁后的下一条心跳重新点着。*/
-function releaseNeutral(){
-  if (!carUp || !carLock) return;                       // 没锁 / 车掉线：什么都不用做
-  if (anyHeld() || sliderHold) return;                  // 手还按着：等松开，别自相矛盾
-  if ($('sl').value !== '0' || $('sr').value !== '0') return; // 滑块还非零：等归零
-  stopNow();   // 一行同时清两轮 = 一次原子中位 ⇒ 车端立刻解锁（并清闸门记忆）
-}
+
 function estop(why){
-  for (const k in keys) keys[k] = false;
-  drvMoving = false; drvL = drvR = 0; sliderHold = false;
+  sliderHold = false;
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车' + (why ? '（' + why + '）' : '');
-  /* 🔴 第二轮：车不在线时**不要发**（桥接会回 400，日志里刷一片红没有意义）。
-   *    而且车不在线时它本来也收不到 —— 真正的停车由车端看门狗负责。*/
   stopNow();
-  setCarLock(false);   /* 我们刚发了中位 ⇒ 车端会解锁，等下一次 Q 会纠正显示 */
+  setCarLock(false);   /* 刚发了中位 ⇒ 车端会解锁；下一次 Q 会纠正显示 */
 }
-$('btn_estop').onclick = () => estop('急停');
-function releaseKeys(){
-  for (const k in keys) keys[k] = false;
-  sliderHold = false;
-  if (drvMoving){ drvMoving = false; drvL = drvR = 0; stopNow(); }
-  $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（键盘已交出控制）';
-}
-function driveFromKeys(){
-  if (!armed || carLock) return;   /* 🔴 第二轮：车端锁着时一条动力都不发 */
-  if (!drvMoving) askCarLock(false);  /* 🔴 本次驾驶的**第一拍**问一次车身状态 */
-  const v = Math.min(1, KSPD() * (keys.shift ? 1.6 : 1));
-  const thr = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
-  const st  = (keys.a ? 1 : 0) - (keys.d ? 1 : 0);      // st=+1 = 左转
-  let l, r;
-  if (thr !== 0){
-    // 混控：内轮最多降到 0.6×，不会归零打转（旧版"整段赋值"会把前一个键的意图丢掉）
-    l = thr * v + 0.4 * st * v;
-    r = thr * v - 0.4 * st * v;
-  } else if (st !== 0){
-    // 原地转：速度跟着上面那个「键盘速度」滑块走（默认 60），并夹在 [0.50, 0.70]
-    //   · 下限 0.50：必须越过电机死区 0.42，否则原地转不动
-    //   · 上限 0.70：原来固定 0.80（±80）实测太快（2026-10-04 反馈：A/D 转得太猛）
-    const t = Math.min(0.70, Math.max(0.50, KSPD()));
-    l = -t * st; r = t * st;
-  } else { return; }
-  l = Math.max(-1, Math.min(1, l)); r = Math.max(-1, Math.min(1, r));
-  /* 🔴 2026-10-04 第三轮（刷屏复盘）：写滑块显示时必须**屏蔽 oninput**。
-   *    浏览器里 `el.value = x` 也会触发 input 事件 ⇒ 滑块的 oninput 会
-   *    `releaseKeys()`（把键盘状态清掉）+ 把 sliderHold 置 true ⇒
-   *    心跳开始以 100 ms 补命令，于是"按住一个键 = 每秒 8~10 条 D"。
-   *    命令源只能有一个：键盘状态。滑块在这里**只是显示**。 */
-  progSlider = true;
-  $('sl').value = Math.round(l*100); $('sr').value = Math.round(r*100);
-  progSlider = false;
-  $('v_l').textContent = l.toFixed(2); $('v_r').textContent = r.toFixed(2);
-  drvMoving = true; drvL = l; drvR = r;
-  $('driveinfo').className = 'ack ok';
-  $('driveinfo').textContent = `键盘：L ${l.toFixed(2)} / R ${r.toFixed(2)}`;
-  sendDrive(l, r);
-}
-function keyName(e){
-  const k = e.key.toLowerCase();
-  if (k === 'w' || k === 'a' || k === 's' || k === 'd') return k;
-  if (k === 'shift') return 'shift';
-  return null;
-}
-addEventListener('keydown', (e) => {
-  const tag = (document.activeElement && document.activeElement.tagName) || '';
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;   // 在输入框里打字别开车
-  if (e.code === 'Space'){ e.preventDefault(); estop('空格'); return; }
-  const k = keyName(e); if (!k) return;
-  e.preventDefault();
-  if (keys[k]) return;
-  keys[k] = true;
-  if (k === 'shift') return;
-  /* 🔴 第二轮：车端锁着时提示一次。放在这里而不是 driveFromKeys 里 ——
-   *    后者每 150 ms 被心跳调一次，会把日志刷满。*/
-  if (carLock){
-    logLine('err', '⛔ 车端保护锁生效中，键盘输入没有下发（回中位后自动解锁）');
-    return;
-  }
-  driveFromKeys();
-});
-addEventListener('keyup', (e) => {
-  const k = keyName(e); if (!k) return;
-  keys[k] = false;
-  if (k === 'shift') return;
-  if (anyHeld()) driveFromKeys(); else { stopNow(); drvMoving = false;
-    sliderHold = false;   /* 🔴 关键：松手就放弃"滑块保持"，否则心跳会把旧值又发出去 */
-    $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
-    $('driveinfo').className = 'ack'; $('driveinfo').textContent = '已停车（松开）';
-    /* 🔴 第二轮：松手发的 X 正好就是"回中位" ⇒ 顺手把车端的锁也解开 */
-    releaseNeutral(); }
-});
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (drvMoving) estop('窗口失焦'); });
-setInterval(() => { if (armed && !carLock && anyHeld()) driveFromKeys(); }, 150);   // 只在按着键时刷
 
+/* 🔴 车端保护锁生效时，页面负责把中位补上（neutral-first：车只认中位解锁）。
+ *  ⚠️ 守卫：滑块还非零时不补 —— 否则会一边补中位、一边被解锁后的心跳重新点着。*/
+function releaseNeutral(){
+  if (!carUp || !carLock) return;
+  if ($('sl').value !== '0' || $('sr').value !== '0') return;
+  stopNow();
+}
+function onCarLocked(){
+  sliderHold = false;
+  $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
+  $('driveinfo').className = 'ack bad';
+  $('driveinfo').textContent = '⚠️ 车端保护停车（看门狗/链路守护）—— 滑块已归零，回中位中…';
+  logLine('err', '⚠️ 车端进入保护锁：滑块已归零，正在补中位（X）。回中位后可继续操作。');
+}
+
+$('btn_estop').onclick = () => estop('急停');
 $('btn_zero').onclick = () => {
-  /* 🔴 第二轮：归零也用原子命令 `D 0 0` —— 它同时是"一次原子中位"，
-   *    车端锁着的话这一条就能解开（原来 L 0 然后 120 ms 后 R 0，中间车会先拒一条）。*/
-  stopNow();          /* 先发 X（硬停 + 清闸门记忆），再补一条 D 0 0 让中位明确 */
-  if (carUp) send('D 0 0');
+  stopNow();                       /* 先 X（硬停 + 清闸门）*/
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   sliderHold = false;
   releaseNeutral();
 };
 $('sl').oninput = () => {
-  if (progSlider) return;            /* 🔴 键盘写的显示值，不是用户拖的 ⇒ 忽略 */
-  const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
-  if (v !== 0) askCarLock(false);    /* 🔴 开始拖滑块 = 要开车了，问一次 */
-  /* 🔴 第四轮：**去掉原来的 80 ms setTimeout 防抖** —— 它就是"第二路重复"的来源。
-   *    改成直接走唯一闸门 sendDrive（值没变不发、变了也要间隔 ≥100 ms）。*/
-  sendDrive(v, $('sr').value/100);
+  const v = $('sl').value/100; $('v_l').textContent = v.toFixed(2);
+  sliderHold = ($('sl').value !== '0' || $('sr').value !== '0');
+  if (v !== 0) askCarLock(false);  /* 开始驾驶：问一次车端锁状态 */
+  sendDrive(v, $('sr').value/100);   /* 直接发：重复由闸门压（值没变不发 + 80 ms）*/
   if (v === 0) releaseNeutral();
 };
 $('sr').oninput = () => {
-  if (progSlider) return;
-  const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2); releaseKeys(); sliderHold = (v !== 0);
+  const v = $('sr').value/100; $('v_r').textContent = v.toFixed(2);
+  sliderHold = ($('sl').value !== '0' || $('sr').value !== '0');
   if (v !== 0) askCarLock(false);
   sendDrive($('sl').value/100, v);
   if (v === 0) releaseNeutral();
 };
-$('kspd').oninput = () => $('kspdv').textContent = $('kspd').value;
 
-/* 🔴 2026-10-04 第三轮（刷屏复盘）：**这里原来是一条 100 ms 心跳，已经删掉。**
- *
- *  它当初是为了配合"车端看门狗 1500 ms"而加的，但实际造成了两个问题：
- *    ① 键盘驾驶时它也在发（键盘把速度写进滑块显示 ⇒ 触发滑块 oninput ⇒
- *       sliderHold=true）⇒ 一条命令变成两条流，每秒 8~10 条；
- *    ② 它和键盘的 150 ms 刷新**互相插队**，命令台里同一个值来回跳。
- *
- *  ⇒ 结论：**心跳只有一个来源，就是"当前正在按着键"**（下面的 150 ms 键盘刷新）。
- *    拖滑块有 80 ms 防抖 + 拖动本身就是连续 input 事件，本来就够密；
- *    就算拖完手不动了，1500 ms 看门狗会把它停住 —— 那正是它该干的事。
- *  ⚠️ 但车端锁着时仍然要补中位（neutral-first），所以保留下面这个"只补中位"的分支。*/
+/* 🔴 滑块心跳 100 ms：车端看门狗默认 **1500 ms**（15× 余量）。
+ *    只有"有滑块非零"时才发；值没变也照发（这条就是喂狗用的，所以先清 lastD 绕过值去重）。*/
 setInterval(() => {
-  if (!carUp || !carLock) return;
-  releaseNeutral();                                  // 锁着：只补中位，绝不发动力
-}, 500);
+  if (!carUp) return;
+  if (carLock) { releaseNeutral(); return; }      /* 锁着：只补中位，绝不发动力 */
+  if (!armed || !sliderHold) return;
+  const l = $('sl').value / 100, r = $('sr').value / 100;
+  if (l === 0 && r === 0) return;
+  lastD = '';
+  sendDrive(l, r);
+}, 100);
 
 // ---------------------------------------------------------------- 外设按钮
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, null));
@@ -831,23 +714,18 @@ function setCar(v, addr){
   if (down) onCarDown();
   else if (v) startCarLockPoll(); /* 一上线就开始问"车锁着没有" */
 }
-/* 🔴 2026-10-04 第二轮：车掉线/保护触发 ⇒ **清空键盘与滑块**并明确提示。
+/* 🔴 2026-10-04 第二轮：车掉线/保护触发 ⇒ **滑块归零**并明确提示。
  *    为什么必须清：车端的看门狗/链路守护已经把车停住并上锁了，
- *    页面如果还留着"按着 W""滑块 60%"，一旦链路恢复，这些残留状态会
- *    立刻把车重新点着 —— 用户根本没再操作过（这正是上次"松开还在前进"的同类问题）。*/
+ *    页面如果还留着"滑块 60%"，一旦链路恢复，这个残留状态会立刻把车重新点着 ——
+ *    用户根本没再操作过（这正是"松开还在前进"的同类问题）。*/
 function onCarDown(){
-  for (const k in keys) keys[k] = false;
-  /* 🔴 这里原来有一句 `cancelRun()` —— 那个函数在第四轮已经删掉了（滑块防抖没了），
-   *    结果**车一失联这个函数就抛 ReferenceError，后面的清空代码全部没执行**：
-   *    键盘/滑块留着重启的隐患（链路一恢复就会被残留状态点着）。
-   *    是 web_logic_test 的"失联清场"用例抓到的 —— 所以那条用例必须留着。*/
-  drvMoving = false; drvL = drvR = 0; sliderHold = false;
+  sliderHold = false;
   $('sl').value = 0; $('sr').value = 0; $('v_l').textContent = '0.00'; $('v_r').textContent = '0.00';
   setCarLock(false);             /* 链路断了就不知道车端状态了，等它自己报 */
   if (armed) setArmed(false);    /* 会走 estop：里面只在 carUp 时发 X */
   $('driveinfo').className = 'ack bad';
-  $('driveinfo').textContent = '⚠️ 小车失联 —— 已清空键盘与滑块；车端看门狗会停车并上锁，请重新操作';
-  logLine('err', '⚠️ 小车失联：键盘/滑块已清空、驱动已锁。恢复后要点"解锁"再操作。');
+  $('driveinfo').textContent = '⚠️ 小车失联 —— 滑块已归零；车端看门狗会停车并上锁，请重新操作';
+  logLine('err', '⚠️ 小车失联：滑块已归零、驱动已锁。恢复后要点"解锁"再操作。');
 }
 /* 🔴 车端锁状态怎么知道：问 `Q`（最后一行是"保护 锁=ON/OFF …"）。
  *    ⚠️ 为什么不塞进遥测：遥测格式和 pc_web.py 的 TELEM_RE 是**强耦合**的
