@@ -199,17 +199,127 @@ void motor_drive(float duty_l, float duty_r) {
  *  ⚠️ 只停**开环手动**这一路。自主模式（巡线 / 避障 / 定角转弯 / 终点往返）
  *     自己有闭环，断链不影响它们把车停下来，所以不打断（否则黑色匣子倒数据时
  *     巡线会莫名断掉）。
- *  ⚠️ 顺序很重要：**先 motor_stop() 再复位别的**。反过来会有窗口期，
- *     被 speed_enable(0) → motor_drive(0,0) 之外的路径把占空比又写回去。
- */
+ *  🔴 2026-10-04 第二轮改：**它现在和看门狗走同一条路**（watchdog_stop）——
+ *     斜坡停车（默认 150 ms）+ **上锁**（要回中位才能再给动力）。
+ *     原来这里是硬停 + 不上锁：硬停会点头，不上锁则下一条心跳就把车点着了。*/
 void link_guard_stop(void) {
+  watchdog_stop();
+  printf("[链路守护] TCP 断开 → 斜坡停车 + 上锁（回中位：X 或 L 0 + R 0）\r\n");
+}
+
+/* ================================================================ 🔴 保护停车的斜坡
+ *  2026-10-04 第二轮加。为什么不是硬停：
+ *    · 硬停（占空比一步到 0）在 0.6~0.8 m/s 时会点头、啃齿轮；
+ *    · 丢链路/看门狗触发时车往往正在跑，硬停还可能把车甩到线外（脱轨判重来）。
+ *  ⇒ 在 g_ramp_stop_ms（默认 150 ms）里把**当前施加的占空比**线性收到 0，收完再真正停车。
+ *
+ *  ⚠️ 两点必须记住：
+ *    ① `X` 急停**不走这条路**（它是硬停）—— 人按的急停必须立刻生效；
+ *    ② 斜坡期间**继续接受中位命令**（那正是解锁需要的），但拒绝任何新的动力命令。
+ *  ⚠️ 两个量要分清：
+ *     · `s_ramp_all_l/r` = **斜坡的起点**，也就是触发那一刻真正在施加的占空比
+ *       （开环 = 命令值；闭环 = 速度环最后一次的输出 `speed_output()`）。
+ *       插值就是在这个值和 0 之间做的 —— 必须用**实际输出**，
+ *       不能用当前占空比逐帧递减：闭环下速度环会把降下去的那点顶回来，越收越慢。
+ *     · `s_ramp_cmd_l/r` = **记录下来的完整命令值**，只用于区分"开环 / 闭环"，
+ *       以及斜坡结束后把速度环目标清零（否则锁着的时候还残留目标）。*/
+static uint8_t  s_ramp_on = 0U;
+static uint32_t s_ramp_t0 = 0U;
+static float    s_ramp_all_l = 0.0f, s_ramp_all_r = 0.0f; /* 斜坡起点 = 触发时的实际占空比 */
+static float    s_ramp_cmd_l = 0.0f, s_ramp_cmd_r = 0.0f; /* 记录的命令值（开环 duty / 闭环 m/s）*/
+
+void failsafe_ramp_abort(void) {
+  /* ⚠️ 这里**不能**因为"没有斜坡在跑"就提前 return：
+   *    斜坡跑完的那一拍，占空比已经归零，但 m/s 目标/积分还有残值；
+   *    此时人按 X 解锁，若不清理，解锁后下一次启动会带着陈旧目标冲出去。
+   *    ⇒ 无条件是"让一切安静下来"，这是 X 的语义。
+   *    （2026-10-04 主机测试 hosttest 抓到的真 bug：原来提前 return ⇒ 解锁失败。）*/
+  s_ramp_on = 0U;
   g_duty_l = 0.0f;
   g_duty_r = 0.0f;
-  motor_stop();    /* ← 先把 PWM 打到 0，这是唯一真正管用的一步 */
-  speed_enable(0); /* 关速度环（它每 10 ms 会 writer motor_drive）*/
-  track_follow(0); /* 关巡线（丢线时它会自己写目标速度）*/
-  turn_stop();     /* 关定角转弯 */
-  printf("[链路守护] TCP 断开 → 已停车（开环占空比清零）\r\n");
+  speed_set_both(0.0f); /* 闭环：清掉残留目标 + 积分 */
+  motor_stop();
+}
+
+static void failsafe_ramp_start(void) {
+  s_ramp_t0 = HAL_GetTick();
+  if (speed_enabled()) {
+    /* 闭环：占空比是速度环自己写的 ⇒ 起点取它最后一次的输出，
+     * 然后**先关掉它**（否则它每 10 ms 又把占空比顶回去）。*/
+    s_ramp_all_l = speed_output(0);
+    s_ramp_all_r = speed_output(1);
+    s_ramp_cmd_l = speed_target(0);
+    s_ramp_cmd_r = speed_target(1);
+    speed_set_both(0.0f);
+    speed_enable(0); /* ⚠️ 它内部会 motor_drive(0,0)：下面第一拍就按斜坡起点重写 */
+  } else {
+    s_ramp_all_l = g_duty_l;
+    s_ramp_all_r = g_duty_r;
+    s_ramp_cmd_l = g_duty_l;
+    s_ramp_cmd_r = g_duty_r;
+  }
+  if (g_ramp_stop_ms == 0U) { /* 斜坡时长为 0 = 退回硬停 */
+    g_duty_l = 0.0f;
+    g_duty_r = 0.0f;
+    s_ramp_all_l = s_ramp_all_r = 0.0f;
+    motor_stop();
+    return;
+  }
+  s_ramp_on = 1U;
+}
+
+/* 1 ms 推进（task_enc 调用）。返回 1 = 斜坡还在进行 */
+uint8_t failsafe_ramp_active(void) { return s_ramp_on; }
+
+void failsafe_ramp_tick(void) {
+  uint32_t el;
+  float    k;
+
+  if (!s_ramp_on)
+    return;
+
+  el = HAL_GetTick() - s_ramp_t0;
+  if (el >= g_ramp_stop_ms) {
+    s_ramp_on = 0U;
+    g_duty_l = 0.0f;
+    g_duty_r = 0.0f;
+    motor_stop();
+    if (g_safe_lock) {
+      /* 兜底：开环残留的 g_duty 已清零；闭环残留的目标也清掉 */
+      g_duty_l = 0.0f;
+      g_duty_r = 0.0f;
+    } else {
+      /* 没上锁（纯 M Z 调试）⇒ 把命令值恢复回去，别把用户的设置吃掉了 */
+      if (s_ramp_cmd_l != 0.0f || s_ramp_cmd_r != 0.0f) {
+        g_duty_l = s_ramp_cmd_l;
+        g_duty_r = s_ramp_cmd_r;
+        motor_apply();
+      }
+    }
+    return;
+  }
+  k = (float)el / (float)g_ramp_stop_ms;
+  if (k > 1.0f)
+    k = 1.0f;
+  motor_drive(s_ramp_all_l * (1.0f - k), s_ramp_all_r * (1.0f - k));
+}
+
+void watchdog_stop(void) {
+  /* ⚠️ 这里**不要**先调 failsafe_ramp_abort()：它会把 g_duty_* 清零，
+   *    而斜坡的起点正是当前的占空比 ⇒ 斜坡会从 0 开始（等于没斜坡）。
+   *    不调是安全的：能走到这里就说明"有动力在输出、且没上锁"，
+   *    此时不可能有斜坡在跑（斜坡一开始就立刻上锁了）。
+   *    （2026-10-04 主机测试 hosttest 抓到的真 bug。）*/
+  failsafe_ramp_start();
+  auto_enable(0);  /* 避障会自己 speed_enable(1)，必须关（同链路守护）*/
+  track_follow(0); /* 巡线会自己写目标速度 */
+  turn_stop();     /* 定角转弯同理 */
+  failsafe_lock(); /* 上锁：neutral-first */
+}
+
+void failsafe_release(void) {
+  failsafe_ramp_abort();   /* 人按了 X ⇒ 立刻硬停，不等斜坡 */
+  failsafe_clear_lock();   /* X 本身就是"两轮同时回中位" ⇒ 直接清锁 */
 }
 
 /* ---------------------------------------------------------------- ADC1: PB0 按键梯田 + PB1 电池 */

@@ -7,6 +7,9 @@
  *    · 几个"谁都要用"的小函数：clampf / battery_volts / link_guard_stop / start_deadzone_sweep
  *    · 防撞保护（wall guard）的读写接口
  *
+ *  🔴 2026-10-04（第二轮）新增：**保护停车之后要"先回中位才解锁"（neutral-first）**——
+ *     见下面 g_safe_lock / failsafe_locked / failsafe_unlock 的说明。
+ *
  *  ⚠️ 这里只放"工程内部"的东西；芯片/外设的声明在 board.h 和各模块自己的头里。
  */
 #ifndef __APP_H
@@ -26,20 +29,53 @@ extern uint32_t g_buzz_until;    /* 蜂鸣器到期时刻（0 = 没在响）；�
  *  背景：`link_guard_stop()` 只在 ESP 模块吐出 `CLOSED` 时才触发；
  *        WiFi 干扰 / 模块沉默 / 桥接被杀 / 上位机崩溃时它**不动作** —— 而开环
  *        `L`/`R` 的占空比没人清 ⇒ 车会一直跑（实测三种现象：继续直行 / 自转 / 完全不动）。
- *  做法：`cmd_handle()` 每收到一条命令就刷新 g_last_cmd_ms；
+ *  做法：`cmd_handle()` 收到**真正把动力打出去**的命令才刷新 g_last_cmd_ms；
  *        `task_enc()`（1 ms）里检查：占空比或速度环目标非零，却超过 g_wd_ms 没收到命令 ⇒ 停车。
- *  ⚠️ 上位机必须配合：只要占空比非零就要每 200 ms 发一条心跳（网页键盘已如此，滑块已补）。*/
-extern uint32_t g_last_cmd_ms;   /* 最近一次收到上位机命令的时刻（cmd_handle 里刷新）*/
+ *  ⚠️ 上位机必须配合：只要占空比非零就要每 100 ms 发一条心跳（网页键盘/滑块已如此）。
+ *  🔴 2026-10-04 第二轮改了两点（都是实测踩出来的）：
+ *    ① **喂狗规则收紧**：原来是"收到任意命令就喂狗"⇒ `Q`/`T`/`E` 这些查询也在喂，
+ *       车在跑、上位机在刷遥测，看门狗永远不响。现在只有"动力真的打出去了"才喂。
+ *    ② **触发时斜坡停车**（默认 150 ms，`M Z <ms>` 可改），而不是原来的硬停 ——
+ *       硬停会点头/啃齿轮；`X` 急停**仍然是硬停**，安全动作不变软。*/
+extern uint32_t g_last_cmd_ms;   /* 最近一次"把动力打出去"的时刻（cmd_handle 里刷新）*/
 extern uint32_t g_cmd_count;     /* 收到的命令累计条数（给上位机看链路健康）*/
-extern uint32_t g_wd_ms;         /* 看门狗超时 ms；0 = 关。默认 1000，M W <ms> 可改 */
-extern uint8_t  g_wd_tripped;    /* 1 = 已经因为看门狗停过（收到新命令才复位）*/
+extern uint32_t g_wd_ms;         /* 看门狗超时 ms；0 = 关。默认 1500，M W <ms> 可改 */
+extern uint8_t  g_wd_tripped;    /* 1 = 看门狗已经触发过（解锁才复位）*/
+extern uint32_t g_ramp_stop_ms;  /* 保护停车的斜坡时长 ms（默认 150，M Z <ms> 可改）*/
+extern uint32_t g_link_stop_tick;/* 链路守护触发斜坡的时刻（0 = 没有在进行）*/
+
+/* ---- 🔴 2026-10-04 第二轮：neutral-first 上锁 ----
+ *  问题（实测日志）：看门狗停车后，`cmd_handle()` 开头**每条命令**都清 g_wd_tripped，
+ *  而上位机每 100~200 ms 就有一条心跳 ⇒ 上锁状态活不过一个心跳周期，
+ *  车"停一下又 L=+0.60 R=+0.60 全速转"。
+ *  规则：看门狗或链路守护触发 ⇒ **上锁**：
+ *    · 拒绝一切"给动力"的命令（L/R 非零 · D · V · U · N L/R · G 1 · A 1），回明确的 ERR；
+ *    · **只有中位能解锁**：`L 0` 且 `R 0` 都到过，或者一行 `X`（它同时清两轮，算一次原子中位）。
+ *  ⚠️ `Y`（定角转弯）和 `M D`（死区自测）是**故意不在拦截清单里**的：
+ *     它们是"人在车边上、明确要测"的诊断动作，而且 IMU/死区测试本来就要人守着。
+ *     ⇒ 上锁拦的是"远程误操作/失控"，不是"人在现场的调试"。*/
+extern uint8_t  g_safe_lock;      /* 1 = 已上锁：只收中位，不收动力 */
 
 /* ---- 谁都要用的小函数 ---- */
 float   clampf(float v, float lo, float hi);
 float   battery_volts(void);     /* 电池电压（V），12V 分压 ×6 */
-void    link_guard_stop(void);   /* TCP 断开时的停车保护 */
+void    link_guard_stop(void);   /* TCP 断开时的停车保护（走上锁 + 斜坡）*/
+void    failsafe_lock(void);     /* 上锁（看门狗/链路守护都走这里）*/
+uint8_t failsafe_locked(void);   /* 读锁状态（Q / 遥测用）*/
+/* 解锁有**两条**路，别混：
+ *   ① 逐轮命令（`L 0` / `R 0`）：要**两轮都到过中位**才放行 ⇒ failsafe_unlock_if_neutral()
+ *   ② 一行 `X`（或 `D 0 0`）：它本身就是"两轮同时回中位" ⇒ failsafe_release()
+ *   ⚠️ 别让 X 走①：刚上锁、还没收到过任何中位命令时，①会解锁失败 ⇒
+ *      车就锁死了、只能断电。（2026-10-04 主机测试 hosttest 抓到的真 bug。）*/
+uint8_t failsafe_unlock_if_neutral(void);
+void    failsafe_clear_lock(void);  /* 无条件清锁（只给 X / D 0 0 这条原子中位用）*/
+void    watchdog_stop(void);     /* 看门狗触发：斜坡停车（默认 150 ms）→ 上锁，不硬停 */
+void    failsafe_ramp_tick(void);   /* 斜坡推进：由 task_enc（1 ms）调用 */
+void    failsafe_ramp_abort(void);  /* 立刻放弃斜坡 + 硬停（X 急停走这里）*/
+uint8_t failsafe_ramp_active(void); /* 1 = 斜坡还在进行 */
+void    failsafe_release(void);     /* 一行 X：放弃斜坡 + 无条件清锁 */
 void    start_deadzone_sweep(void);
-void    motor_apply(void);       /* 按 g_pwm_arr 把 PWM 重新写进寄存器（F 命令用）*/   /* 死区自测（⚠️ 轮子会转，先架空）*/
+void    motor_apply(void);       /* 按 g_pwm_arr 把 PWM 重新写进寄存器 */
 
 /* ---- 防撞保护（实现在 task.c）---- */
 uint8_t  wall_guard_on(void);

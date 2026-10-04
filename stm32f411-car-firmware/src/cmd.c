@@ -29,10 +29,110 @@
 #include "app.h"
 
 /* ---- 🔴 2026-10-04 指令看门狗的状态（说明见 app.h）---- */
-uint32_t g_last_cmd_ms = 0;
-uint32_t g_cmd_count   = 0;
-uint32_t g_wd_ms       = 1000U;   /* 默认 1 s */
-uint8_t  g_wd_tripped  = 0U;
+uint32_t g_last_cmd_ms  = 0;
+uint32_t g_cmd_count    = 0;
+uint32_t g_wd_ms        = 1500U;  /* 🔴 第二轮：默认 1000 → 1500（配 100 ms 心跳 = 15× 余量）*/
+uint8_t  g_wd_tripped   = 0U;
+uint32_t g_ramp_stop_ms = 150U;   /* 🔴 第二轮：保护停车的斜坡时长（M Z <ms>）*/
+uint32_t g_link_stop_tick = 0U;
+uint8_t  g_safe_lock    = 0U;     /* 🔴 第二轮：neutral-first 上锁 */
+
+/* ================================================================ neutral-first 上锁
+ *  背景（实测日志）：看门狗停车后 cmd_handle() 开头就清 g_wd_tripped，
+ *  而上位机每条心跳都是一条命令 ⇒ 车"停一下又全速转"。
+ *  ⇒ 现在：上锁之后**只收中位**，两轮都回中位（或一行 X）才解锁。
+ *  见 app.h 里 g_safe_lock 的完整说明。*/
+
+/* 两轮各自"回过中位"的见证位：只有都置上了才算解锁（单轮命令只给单轮作证）*/
+static uint8_t s_neutral_l = 0U;
+static uint8_t s_neutral_r = 0U;
+
+/* 给动力命令用：上锁期间回一条明确提示，并告诉调用者"这条别执行"。
+ * 返回 1 = 已上锁，命令被拒绝。 */
+static uint8_t lock_gate(const char *what) {
+  if (!g_safe_lock)
+    return 0U;
+  printf("ERR 已上锁（%s）—— 保护停车后必须先回中位：发 `X`，或 `L 0` + `R 0`\r\n", what);
+  printf("    （上锁期间 L/R/D/V/U/G 1/A 1/N 一律拒绝；Y 与 M D 保留）\r\n");
+  return 1U;
+}
+
+/* 解锁判定：两轮都回过中位（X 一行同时给两轮作证）*/
+uint8_t failsafe_unlock(void) {
+  return failsafe_unlock_if_neutral();
+}
+
+/* 两轮都回过中位才解锁；返回 1 = 真解锁了。
+ * ⚠️ 这个"两轮都到过"的条件只该用于**逐轮命令**（L 0 / R 0）。
+ *    一行 X 走的是另一条路（failsafe_release_clear），见下面。*/
+uint8_t failsafe_unlock_if_neutral(void) {
+  if (!(s_neutral_l && s_neutral_r))
+    return 0U;                      /* 只有一轮回中位：继续锁着 */
+  g_safe_lock  = 0U;
+  g_wd_tripped = 0U;                /* 解锁即重新武装看门狗 */
+  s_neutral_l  = 0U;
+  s_neutral_r  = 0U;
+  g_last_cmd_ms = HAL_GetTick();    /* 从"解锁这一刻"重新计时 */
+  printf("OK  已解锁（两轮均回中位）—— 可以继续操作\r\n");
+  return 1U;
+}
+
+/* 一行 X：**它本身就是"两轮同时回中位"** ⇒ 直接清锁，不再要求见证位。
+ *  为什么必须这样（2026-10-04 主机测试抓到的真 bug）：
+ *    X 是文档里写明的解锁手段（"发 X 或 L 0 + R 0"）。如果 X 也走
+ *    "两个见证位"那条路，那么**刚上锁、还没收到过任何中位命令**的时候，
+ *    X 会解锁失败 —— 车就锁死了，只能断电。*/
+void failsafe_clear_lock(void) {
+  g_safe_lock  = 0U;
+  g_wd_tripped = 0U;
+  s_neutral_l  = 0U;
+  s_neutral_r  = 0U;
+  g_last_cmd_ms = HAL_GetTick();
+  printf("OK  已解锁（X = 两轮同时回中位）—— 可以继续操作\r\n");
+}
+
+/* 上锁（看门狗 / 链路守护都走这里）。已经在锁上就什么都不做，避免刷屏。*/
+void failsafe_lock(void) {
+  if (g_safe_lock)
+    return;
+  g_safe_lock = 1U;
+  s_neutral_l = 0U;
+  s_neutral_r = 0U;
+  printf("[保护] 已上锁：现在只认中位（`X` 或 `L 0` + `R 0`），其余动力命令一律拒绝\r\n");
+}
+
+uint8_t failsafe_locked(void) { return g_safe_lock; }
+
+/* 喂狗：把"最后收到给动力命令的时刻"刷新到当前。
+ *  🔴 为什么必须显式调用它（2026-10-04 上车实测抓到的真 bug）：
+ *     `V <m/s>` 从**静止**起步时，命令执行**之前**是"占空比 0 + 速度环关"，
+ *     所以 `wd_feed_if_power()` 那种"看当前状态决定要不要喂"的写法会**不喂** ⇒
+ *     第一次给动力就被自己的看门狗在 2 ms 后打掉（实测日志：
+ *     `OK 速度环 ON: 目标 0.500 m/s` 紧跟一行 `[看门狗] … 停车中`）。
+ *     ⇒ 规则改成：**这条命令确实把动力打出去了**，就在它自己的分支里显式喂一次。*/
+
+/* 当前有没有"动力在输出"（开环占空比 或 速度环开着）。
+ *  ⚠️ 速度环开着就算"有动力路径"：它每 10 ms 都会 motor_drive()，
+ *     哪怕目标刚好是 0。*/
+static uint8_t wd_power_on(void) {
+  return (uint8_t)((g_duty_l != 0.0f) || (g_duty_r != 0.0f) || speed_enabled());
+}
+
+/* 通用喂狗：只在"确实有动力在输出"时喂。
+ *  查询 / 中位 / 被拒绝的命令都不会走到这里 ⇒ 不喂。*/
+static void wd_feed_if_power(void) {
+  if (wd_power_on())
+    g_last_cmd_ms = HAL_GetTick();
+}
+
+/* 速度环/自主模式类命令（V / U / G 1 / A 1）在**执行之后**调这个：
+ *  它们的公共特征是"如果命令被接受了，速度环就该是开的 / 目标非零"。
+ *  · 被接受 ⇒ feed=1 ⇒ 喂狗（哪怕命令执行前车是静止的）
+ *  · 被拒绝 / 参数是 0 / 没开起来 ⇒ feed=0 ⇒ 不喂（该停就停）*/
+static void wd_feed_after(uint8_t feed) {
+  if (feed)
+    g_last_cmd_ms = HAL_GetTick();
+}
 
 /* ---------------------------------------------------------------- 参数解析小工具
  * 🔴 别用 sscanf("%f")！newlib-nano 默认**不支持 scanf 的浮点转换**，
@@ -130,7 +230,8 @@ static void cmd_help(void) {
   printf("---- 命令 ----\r\n");
   printf("  L <v>   左轮占空比 (%+.1f ~ %+.1f)\r\n", -CMD_DUTY_MAX, CMD_DUTY_MAX);
   printf("  R <v>   右轮占空比\r\n");
-  printf("  X       急停（清零）\r\n");
+  printf("  D <l> <r>  🔴 原子双轮占空比（一行给两轮，不会出现\"L 到了 R 没到\"）\r\n");
+  printf("  X       急停（清零；🔴 保护停车后用它解锁）\r\n");
   printf("  N L/R/0 诊断：该轮 IN2 输出 100%% 静态（万用表才好量）\r\n");
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
@@ -158,6 +259,10 @@ static void cmd_help(void) {
   printf("  Q       一次打印三环全部参数（对账用）/ Z 退出速度环 / Z C 清堵转标志\r\n");
   printf("  T       遥测开关\r\n");
   printf("  ?       本帮助\r\n");
+  printf("  ---- 🔴 保护停车与解锁（neutral-first）----\r\n");
+  printf("  看门狗/链路守护停车后**上锁**：L/R 非零 · D · V · U · G 1 · A 1 · N 全被拒绝。\r\n");
+  printf("  解锁只有一条路：回中位 —— 发 X，或 L 0 + R 0（两轮都要）。\r\n");
+  printf("  超时 M W <ms>（默认 1500）· 斜坡 M Z <ms>（默认 150）· 查状态 Q\r\n");
   printf("--------------\r\n");
 }
 
@@ -165,10 +270,11 @@ void cmd_handle(char *s) {
   float v;
   char c;
 
-  /* 🔴 2026-10-04：每收到一条命令就刷新看门狗（USART1 蓝牙 / USART6 WiFi 两条路都走这里）*/
-  g_last_cmd_ms = HAL_GetTick();
+  /* 🔴 2026-10-04：命令计数（两条路 USART1 蓝牙 / USART6 WiFi 都走这里）。
+   *  ⚠️ 这里**不再无条件喂狗、也不再清 g_wd_tripped** ——
+   *     那是旧的"收到任意命令就能把车重新点着"的洞，见 app.h 的 g_safe_lock 说明。
+   *     现在：动力真打出去了才在各自分支里调 wd_feed_if_power()。*/
   g_cmd_count++;
-  g_wd_tripped  = 0U;
 
   while ((*s == ' ') || (*s == '\t'))
     s++;
@@ -179,6 +285,21 @@ void cmd_handle(char *s) {
   if ((c >= 'a') && (c <= 'z'))
     c = (char)(c - 'a' + 'A');
 
+  /* 🔴 上锁期间先做一次"中位见证"：`X` 一行给两轮作证，`L 0` / `R 0` 各作各的证。
+   *    放在 switch 之前，是因为它要区分"给动力的 L"和"回中位的 L"。*/
+  if (g_safe_lock) {
+    if (c == 'X') {
+      s_neutral_l = 1U;
+      s_neutral_r = 1U;
+    } else if (c == 'L') {
+      if (clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX) == 0.0f)
+        s_neutral_l = 1U;
+    } else if (c == 'R') {
+      if (clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX) == 0.0f)
+        s_neutral_r = 1U;
+    }
+  }
+
   switch (c) {
   case 'N': /* 电机静态诊断：N L/R/0（万用表量 IN2 电平；轮子必须架空！）
              * ⚠️ 2026-10-02 从 'M' 改成 'N'：'M' 让给"调参模式"了。*/
@@ -186,6 +307,10 @@ void cmd_handle(char *s) {
     const char *p = s + 1;
     while ((*p == ' ') || (*p == '\t'))
       p++;
+    if (g_safe_lock) { /* N L/R 把该轮 IN2 钉在 100% —— 也是给动力，一样拦 */
+      lock_gate("N 诊断");
+      break;
+    }
     if ((*p == 'L') || (*p == 'l')) {
       g_duty_l = 1.0f;
       g_duty_r = 0.0f;
@@ -206,30 +331,90 @@ void cmd_handle(char *s) {
   }
 
   case 'L':
-    speed_enable(0); /* 开环命令 -> 自动退出速度环（否则会被立刻覆盖）*/
     v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
+    if (g_safe_lock && (v != 0.0f)) { /* 上锁：非零一律拒绝（中位放行，见上面的见证逻辑）*/
+      lock_gate("L 非零");
+      break;
+    }
+    speed_enable(0); /* 开环命令 -> 自动退出速度环（否则会被立刻覆盖）*/
     g_duty_l = v;
     motor_apply();
     printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
+    if (g_safe_lock) {   /* 走到这里 v 必然是 0（非零上面已经拦掉了）*/
+      failsafe_unlock_if_neutral(); /* 左轮已回中位；右轮还没到就继续锁着 —— 由它决定 */
+      break;             /* ⚠️ 解锁这一步不喂狗：中位不是"给动力" */
+    }
+    wd_feed_if_power();
     break;
 
   case 'R':
-    speed_enable(0);
     v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
+    if (g_safe_lock && (v != 0.0f)) {
+      lock_gate("R 非零");
+      break;
+    }
+    speed_enable(0);
     g_duty_r = v;
     motor_apply();
     printf("OK  L=%+.2f  R=%+.2f\r\n", g_duty_l, g_duty_r);
+    if (g_safe_lock) {
+      failsafe_unlock_if_neutral();
+      break;
+    }
+    wd_feed_if_power();
     break;
+
+  case 'D': /* 🔴 2026-10-04 第二轮新增：`D <l> <r>` —— **原子**同时给两轮。
+             *
+             *  为什么需要它（实测踩到）：上位机发的是两条独立命令（`L 0.60`，15 ms 后
+             *  `R 0.60`），只要丢一条、或被别的命令插队，车就会**单轮转**
+             *  （实测日志 `OK L=+0.60 R=+0.00` —— 车原地画圈）。
+             *  这一条把两轮写在同一行、同一次 motor_apply()：**要么都生效、要么都不生效**。
+             *
+             *  ⚠️ 它和 `D`（测距）/ `D R`（重扫 I2C）共用字母，所以按"数到几个数字"分派：
+             *     0 个数字 = 测距 · 只有 `R` = 重扫 I2C · **2 个数字 = 驾驶**。*/
+  {
+    float g2[2];
+    int n = parse_floats(s + 1, g2, 2);
+
+    if (n >= 2) { /* ---- D <l> <r> 驾驶 ---- */
+      float dl = clampf(g2[0], -CMD_DUTY_MAX, CMD_DUTY_MAX);
+      float dr = clampf(g2[1], -CMD_DUTY_MAX, CMD_DUTY_MAX);
+
+      if (g_safe_lock && ((dl != 0.0f) || (dr != 0.0f))) {
+        lock_gate("D 非零");
+        break;
+      }
+      speed_enable(0); /* 与 L/R 一致：开环驾驶要退出速度环 */
+      g_duty_l = dl;
+      g_duty_r = dr;
+      motor_apply(); /* ← 唯一一次写寄存器：两轮之间的窗口比"两条命令"小三个数量级 */
+      printf("OK  D  L=%+.2f  R=%+.2f（原子双轮）\r\n", g_duty_l, g_duty_r);
+      if ((dl == 0.0f) && (dr == 0.0f)) { /* `D 0 0` = 一次原子中位 */
+        s_neutral_l = 1U;
+        s_neutral_r = 1U;
+      }
+      if (g_safe_lock) {
+        failsafe_unlock_if_neutral(); /* D 0 0 已经给两轮都作了证 */
+        break;
+      }
+      wd_feed_if_power();
+      break;
+    }
+    goto do_diag; /* 0 / 1 个数字：保持 D（测距）与 D R（重扫 I2C）的老行为 */
+  }
 
   case 'X':
     auto_enable(0);  /* 急停也要关自动避障 */
     track_follow(0); /* 以及巡线 */
-    turn_stop();     /* 以及定角度转弯 */
+    turn_stop();     /* 以及定角转弯 */
     speed_enable(0); /* 以及退出速度环 */
     g_duty_l = 0.0f;
     g_duty_r = 0.0f;
     motor_stop();
     printf("OK  急停 L=0.00 R=0.00\r\n");
+    if (g_safe_lock)
+      failsafe_release(); /* 🔴 一行同时清两轮 = 一次原子中位 ⇒ 立即解锁（不要求见证位）*/
     break;
 
   case 'K': /* 读一次按键 */
@@ -303,6 +488,10 @@ void cmd_handle(char *s) {
 
   case 'V': /* V <m/s>  闭环：两轮按这个速度走 */
   {
+    if (g_safe_lock && ((float)atof(s + 1) != 0.0f)) { /* 闭环给速度 = 给动力 */
+      lock_gate("V 非零");
+      break;
+    }
     float mps = (float)atof(s + 1);
     if (mps > 3.0f)
       mps = 3.0f;
@@ -312,6 +501,10 @@ void cmd_handle(char *s) {
     speed_enable(1);
     printf("OK  速度环 ON：目标 %.3f m/s（%+.0f counts/s = %+.0f rpm）\r\n", (double)mps,
            (double)(mps * SPD_COUNTS_PER_MPS), (double)(mps * SPD_COUNTS_PER_MPS / SPD_COUNTS_PER_RPM));
+    /* 🔴 执行**之后**喂狗：非零目标 = 马上就有动力在输出。
+     *    （不能靠 wd_feed_if_power() —— 它看的是命令执行**前**的状态，
+     *      从静止起步时那种状态是"没动力"，会漏喂 ⇒ 见 wd_feed 上面的说明。）*/
+    wd_feed_after((uint8_t)(mps != 0.0f));
     break;
   }
 
@@ -319,6 +512,18 @@ void cmd_handle(char *s) {
   {
     char w = 'B';
     float cps = 0.0f;
+    /* 🔴 上锁拦截：U 是"原始 counts/s 目标"，一样是给动力。
+     *    s+1 先跳到子命令字母，再看它后面那个数（w 的字母本身不是数字）。*/
+    {
+      const char *q = s + 1;
+      while ((*q == ' ') || (*q == '\t'))
+        q++;
+      q++; /* 跳过 L|R|B */
+      if (g_safe_lock && (atof(q) != 0.0)) {
+        lock_gate("U 非零");
+        break;
+      }
+    }
     if (parse_sub(s + 1, &cps, 0) != 0) { /* 解析 "L|R|B <counts/s>" */
       const char *p = s + 1;
       while ((*p == ' ') || (*p == '\t'))
@@ -339,6 +544,7 @@ void cmd_handle(char *s) {
       speed_enable(1);
       printf("OK  %c 目标 %+.0f counts/s（%+.0f rpm / %+.3f m/s）\r\n", w, (double)cps,
              (double)(cps / SPD_COUNTS_PER_RPM), (double)(cps / SPD_COUNTS_PER_MPS));
+      wd_feed_after((uint8_t)(cps != 0.0f)); /* 🔴 执行后喂狗（同 V 命令的说明）*/
     } else {
       printf("ERR 用法: U L|R|B <counts/s>   例: U B 3000\r\n");
     }
@@ -435,6 +641,15 @@ void cmd_handle(char *s) {
       printf("    里程 %ld/%ldmm | 堵转 标志=%u 累计=%lu（清标志 Z C）\r\n",
              (long)odom_left_mm(), (long)odom_right_mm(),
              (unsigned)speed_stalled(), (unsigned long)speed_stall_count());
+      /* 🔴 2026-10-04 第二轮加：**保护状态**。
+       *    为什么必须在 Q 里（而不是只靠那条出错回执）：
+       *    上位机走**蓝牙**时是只写的（WiFi 在线 ⇒ 车的 printf 全走 TCP），
+       *    看不到 ERR/看门狗那几行 ⇒ 只能靠主动问。
+       *    `tools/bt_drive.py` 就是每 1 s 问一次 Q 来判断"车锁着没有"。*/
+      printf("    保护 锁=%s 看门狗=%lums 已触发=%u 斜坡=%lums | 收到命令=%lu 条\r\n",
+             failsafe_locked() ? "ON（只认中位：X 或 L0+R0）" : "OFF",
+             (unsigned long)g_wd_ms, (unsigned)g_wd_tripped,
+             (unsigned long)g_ramp_stop_ms, (unsigned long)g_cmd_count);
     }
     break;
   }
@@ -487,6 +702,8 @@ void cmd_handle(char *s) {
 
     if (sub == '0' || sub == '1') {
       if (sub == '1') {
+        if (lock_gate("A 1")) /* 🔴 上锁拦截（A 0 关避障永远放行）*/
+          break;
         if (!tof_online()) {
           printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
           break;
@@ -494,6 +711,8 @@ void cmd_handle(char *s) {
         auto_enable(1);
         printf("OK  自动避障 ON：巡航 %.2f m/s，障碍阈值 %u mm（前进→后退→转向，左右交替）\r\n",
                (double)auto_speed(), (unsigned)auto_threshold());
+        /* 🔴 执行后喂狗：`A 1` 的内部会 speed_enable(1)，命令执行**前**看不出来 */
+        wd_feed_after(1U);
       } else {
         auto_enable(0);
         printf("OK  自动避障 OFF（已停车）\r\n");
@@ -552,8 +771,14 @@ void cmd_handle(char *s) {
       printf("    偏差 = %+.3f %s压线通道数 = %u\r\n", (double)track_error(v),
              track_line_lost() ? "【丢线】" : "", (unsigned)track_channel_count());
     } else if (sub == '0' || sub == '1') {
+      /* 🔴 上锁拦截：`G 1` 是"让车自己跑"，最典型的给动力命令。
+       *    `G 0`（关巡线）**不拦** —— "关"永远是安全方向。*/
+      if ((sub == '1') && lock_gate("G 1"))
+        break;
       track_follow((uint8_t)(sub - '0'));
       printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n", track_following() ? "ON" : "OFF", (double)track_speed());
+      if (sub == '1')
+        wd_feed_after(1U); /* 🔴 执行后喂狗：`G 1` 会让巡线每 10 ms 写轮速目标 */
     } else if (sub == 'S') {
       /* 🔴 2026-10-04：无参 = 查询（原来无参会把基础速度写成 0.05 m/s）*/
       if (parse_count(s + 1) != 0)
@@ -603,7 +828,9 @@ void cmd_handle(char *s) {
     break;
   }
 
-  case 'D': /* D 测距 · D R 重新初始化 I2C 传感器（IMU/TOF 掉线时救命）*/
+  do_diag: /* ← `D <l> <r>`（原子驾驶）与 `D`（测距）/ `D R`（重扫 I2C）共用字母：
+            *    没有"两个数字"就落到这里，老行为一字不改。
+            *    ⚠️ 这里是**落点**、不再是 case 标签（那个 case 'D' 在上面）。*/
   {
     uint16_t mm;
     const char *p = s + 1;
@@ -739,7 +966,21 @@ void cmd_handle(char *s) {
         if (ms > 10000U) ms = 10000U;
         g_wd_ms = ms;
       }
-      printf("OK  指令看门狗 = %lu ms（0 = 关；建议 1000，配 200 ms 心跳）\r\n", (unsigned long)g_wd_ms);
+      printf("OK  指令看门狗 = %lu ms（0 = 关；默认 1500，配 100 ms 心跳 = 15x 余量）\r\n",
+             (unsigned long)g_wd_ms);
+      if (failsafe_locked())
+        printf("    ⚠️ 当前**已上锁**：只认中位（X 或 L0 + R0），动力命令一律拒绝\r\n");
+    } else if (sub == 'Z') {
+      /* 🔴 M Z <ms>：保护停车的**斜坡时长**（默认 150 ms）。
+       *    为什么不是硬停：硬停会点头、啃齿轮，而且丢链路时车往往正在跑。
+       *    ⚠️ `X` 急停**始终是硬停**，安全动作不跟着变软。*/
+      if (parse_count(s + 1) != 0) {
+        uint32_t ms = (uint32_t)val;
+        if (ms != 0U && ms < 30U) ms = 30U;
+        if (ms > 2000U) ms = 2000U;
+        g_ramp_stop_ms = ms;
+      }
+      printf("OK  保护停车斜坡 = %lu ms（0 = 硬停；X 急停始终硬停）\r\n", (unsigned long)g_ramp_stop_ms);
     } else if ((sub == 'F') || (sub == 'I') || (sub == 'R')) {
       /* 🔴 2026-10-04 加：速度环那几个"原本是宏"的参数改成运行时可调（省掉重烧）。
        *      M F <前馈>      默认 0.41（死区 0.42 略下方）
@@ -788,7 +1029,8 @@ void cmd_handle(char *s) {
       printf("---- 调参模式说明 ----\r\n");
       printf("  M 1 / M 0   调参模式 开/关（每 %u ms 一条）\r\n", (unsigned)TUNE_PERIOD_MS);
       printf("  M D         死区自测（⚠️ 轮子会转，必须先架空！）\r\n");
-      printf("  M W <ms>    指令看门狗超时（默认 1000；占空比非零却没命令就停车）\r\n");
+      printf("  M W <ms>    指令看门狗超时（默认 1500；占空比非零却没命令就停车+上锁）\r\n");
+      printf("  M Z <ms>    保护停车的斜坡时长（默认 150；0 = 硬停。X 急停始终硬停）\r\n");
       printf("  ---- 运行时改参数（不用重烧）----\r\n");
       printf("  M F <ff>    速度环前馈（默认 0.41）\r\n");
       printf("  M I <int>   速度环积分限幅（默认 0.85）\r\n");
