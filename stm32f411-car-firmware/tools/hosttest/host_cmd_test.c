@@ -49,8 +49,6 @@ uint32_t esp_stat_busy(void) { return 0; }
 uint32_t esp_stat_cmds(void) { return 0; }
 void esp_task(void) {}
 void esp_exit_passthrough(void) {}
-void esp_rst_pin_force(int l) { (void)l; }
-void esp_rst_pin_release(void) {}
 uint32_t bsp_bt_baud(void) { return 9600U; }
 void bsp_bt_set_baud(uint32_t b) { (void)b; }
 int tof_online(void) { return s_tof_on; }

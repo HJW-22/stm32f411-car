@@ -12,7 +12,6 @@
 #include "encoder.h"
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
 #include "esp8266.h"
-#include "esp_diag.h" /* W 3/4/5：ESP 复位脚电平诊断（驱动主体保持原版）*/
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "finish.h"   /* 终点检测 + 自动掉头（自动调参时不用人手搬车）*/
 #include "hmi.h"
@@ -755,14 +754,8 @@ void cmd_handle(char *s, uint8_t src) {
        * 用这个强制回 AT 模式（"+++" 的时序由驱动内部处理）。*/
       esp_exit_passthrough();
       printf("OK  已请求退出透传（约 1 秒后自动重连）\r\n");
-    } else if (v == 3 || v == 4) {
-      /* 把 ESP 复位脚钉在固定电平，用万用表量"复位线通不通"（见 esp8266.c 注释）*/
-      esp_rst_pin_force((v == 3) ? 0 : 1);
-    } else if (v == 5) {
-      esp_rst_pin_release();
     } else {
       printf("ERR 用法: W 0 = WS 拉低 / W 1 = WS 释放 / W 2 = 退出 ESP 透传\r\n");
-      printf("         W 3 = ESP 复位脚钉低 / W 4 = 钉高 / W 5 = 交回驱动\r\n");
     }
     break;
   }

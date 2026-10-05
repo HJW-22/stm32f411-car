@@ -12,7 +12,6 @@
 #include "encoder.h"
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
 #include "esp8266.h"
-#include "esp_diag.h" /* W 3/4/5：ESP 复位脚电平诊断（驱动主体保持原版）*/
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "finish.h"   /* 终点检测 + 自动掉头（自动调参时不用人手搬车）*/
 #include "hmi.h"
