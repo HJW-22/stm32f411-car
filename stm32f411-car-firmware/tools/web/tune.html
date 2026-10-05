@@ -53,8 +53,16 @@ input[type=number],input[type=text],select{background:#0d1117;color:var(--fg);bo
 input[type=range]{width:100%;accent-color:var(--acc)}
 input:focus,button:focus{outline:1px solid var(--blue)}
 .pill{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font:12px var(--mono);color:var(--dim)}
+/* 🔋 电池显示（表头）：图标 = 纯 CSS 外框 + 按百分比填充的内块，
+   百分数 + 颜色（绿 / 黄 / 红）与悬停 title 都由 setBattery() 写。三页共用这一套。*/
+.bat{display:inline-flex;align-items:center;gap:6px}
+.bat .bicon{position:relative;width:22px;height:11px;border:1.5px solid currentColor;
+  border-radius:2.5px;padding:1px;flex:none;box-sizing:border-box;color:var(--dim)}
+.bat .bicon::after{content:'';position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;
+  background:currentColor;border-radius:0 1px 1px 0}          /* 正极那个小凸起 */
+.bat .bicon > i{display:block;height:100%;width:0;border-radius:1px;background:currentColor}
+.bat > b{font:12px var(--mono)}
 .dot{width:10px;height:10px;border-radius:50%;background:#6e7681;display:inline-block}
-.dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .dot.car{background:var(--blue);box-shadow:0 0 8px var(--blue)}
 header{position:sticky;top:0;z-index:9;background:#0e1116ee;backdrop-filter:blur(6px);
   border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -165,16 +173,19 @@ table.t th{color:var(--dim);font-weight:400}
 <body>
 
 <header>
-  <h1>小车控制台</h1>
-  <span class="pill"><span class="dot" id="dot_web"></span> 桥接</span>
+  <!-- 页面版本号挂在标题上（悬停显示）；原来那个独立的"页面 xxx"药丸已去掉。 -->
+  <h1 id="h_ver" title="页面版本">小车控制台</h1>
   <span class="pill"><span class="dot" id="dot_car"></span> <span id="car_txt">小车未连接</span></span>
-  <span class="pill">VBAT <b id="h_vbat" class="mono">—</b> V</span>
-  <span class="pill">遥测 <b id="h_age" class="mono">—</b></span>
-  <span class="pill" id="h_ver">页面 —</span>
+  <!-- 🔋 电池：图标 + 百分数（悬停 = 当前电压）。和仪表盘/调试台是同一套（见 setBattery）。 -->
+  <span class="pill bat" id="bat_pill" title="VBAT = -- V">
+    <span class="bicon" id="bat_icon" aria-hidden="true"><i id="bat_fill"></i></span>
+    <b id="bat_pct">--%</b>
+    <b id="h_vbat" class="mono" style="display:none">—</b>
+  </span>
   <div class="hero">
     <a class="navlink" href="index.html">← 仪表盘</a>
     <a class="navlink" href="audit.html">🔧 调试台 →</a>
-    <button id="btn_arm" class="success">🔒 已锁定 · 点此解锁</button>
+    <button id="btn_arm" class="success">🔒 已锁定</button>
     <button id="btn_estop" class="d big">⛔ 急停 X</button>
   </div>
 </header>
@@ -307,7 +318,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-05y">
+<script data-ver="2026-10-06a">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -346,6 +357,35 @@ const CPR = 1456;           // 编码器 counts/转（board.h）
 const CPS_PER_MPS = 7130.3; // speed.h SPD_COUNTS_PER_MPS
 const TRK_STEER_MAX = 0.18; // track.c（饱和判定用）
 
+// ---------------------------------------------------------------- 🔋 电池显示
+/* 手机那样的"图标 + 百分数"，鼠标悬停 = 当前电压（原生 title，形如 `VBAT = 10.42 V`）。
+   三页（仪表盘 / 调参台 / 调试台）用的是同一套显示，谁都不许各写各的。
+   ⚠️ 数据**只走页面已有的那条状态通路**：/events 的 {t:'telem', vbat} 与 /state 快照里的
+      last_telem.vbat —— 桥接从车的遥测行 `VBAT=10.42 V` 解析出来，单位伏特、float。
+      **没有新增任何 HTTP 请求、也没有新增定时器**：更新点是 onTelem()、setStale()、
+      onCarDown()，再加上原来那条 500 ms 的"遥测多旧"计时器。*/
+const BAT_FULL = 12.60, BAT_EMPTY = 9.60;   // 3S 锂电：12.60 V ⇒ 100%，9.60 V ⇒ 0%，中间线性插值
+const BAT_GREEN = 11.25;                    // 电压 ≥ 11.25 V ⇒ 绿
+const BAT_YELLOW = 10.20;                   // 10.20 ~ 11.25 V ⇒ 黄；< 10.20 V ⇒ 红
+/* 没有新鲜数据（链路判死，或遥测超过 3 s 没来）⇒ 显示 `--%` + 灰色，**绝不残留上一次的值**。
+   传进来的不是有限数（null / undefined / NaN）就按"没有新鲜数据"处理。*/
+function setBattery(vbat){
+  const pill = $('bat_pill'), icon = $('bat_icon'), fill = $('bat_fill'), pct = $('bat_pct');
+  const fresh = (typeof vbat === 'number') && isFinite(vbat);
+  let txt = '--%', col = 'var(--dim)', w = '0%', title = 'VBAT = -- V（没有新鲜遥测）';
+  if (fresh){
+    const p = Math.max(0, Math.min(100, (vbat - BAT_EMPTY) / (BAT_FULL - BAT_EMPTY) * 100));
+    txt = Math.round(p) + '%';          // 整数 + %
+    col = vbat >= BAT_GREEN ? 'var(--acc)' : (vbat >= BAT_YELLOW ? 'var(--warn)' : 'var(--err)');
+    w = p.toFixed(1) + '%';
+    title = 'VBAT = ' + vbat.toFixed(2) + ' V';   // 悬停 = 当前电压（两位小数）
+  }
+  if (pct){ pct.textContent = txt; pct.style.color = col; }
+  if (fill) fill.style.width = w;
+  if (icon) icon.style.color = col;
+  if (pill) pill.title = title;
+}
+
 // ---------------------------------------------------------------- 日志
 const logEl = $('log');
 function logLine(kind, text){
@@ -374,7 +414,7 @@ function setCarLock(v){
 }
 function setArmed(v){
   armed = v;
-  $('btn_arm').textContent = v ? '🔓 已解锁 · 点此上锁' : '🔒 已锁定 · 点此解锁';
+  $('btn_arm').textContent = v ? '🔓 已解锁' : '🔒 已锁定';
   $('btn_arm').className = v ? 'danger' : 'success';   /* 解锁=红（危险中）· 锁定=绿 */
   /* 🔴 2026-10-05 修：原来这里调 `estop('已上锁')` —— 但**页面上没有 `estop` 这个函数**
      （早就随驾驶卡片删掉了）⇒ 每次点上锁都抛 ReferenceError。改成和急停按钮同一条路：
@@ -706,6 +746,7 @@ function setStale(v){
   const ov = $('staleover'); if (ov) ov.className = 'staleover' + (v ? ' on' : '');
   if (v){
     staleN = 0;
+    setBattery(null);            /* 🔋 判死 = 没有新鲜遥测 ⇒ 电池立刻回落 `--%` 灰，不留旧值 */
     logLine('err', '🔌 链路中断：车 5 秒没回话 —— 网页已锁死，只可读电池电压');
     probeNow(false);                                            /* 立刻试一次 */
     if (staleTimer) clearInterval(staleTimer);
@@ -724,17 +765,27 @@ function onVbatLine(line){
   if (msg) msg.textContent = `刚刚读到 ${m[1]} V —— 链路是活的；界面马上自己恢复。`;
 }
 
+/* 车那一格：文字只写"已连接 / 未连接"，**地址放悬停**（用户要求）。
+   地址由桥接随 `{t:'car'}` / `{t:'state'}` 一起给（形如 192.168.6.50:64134）。*/
+let carAddr = '';
 function setCar(v, addr){
   const down = carUp && !v;      /* 🔴 第二轮：**掉线沿**（之前连着、现在不在了）*/
   carUp = v;
+  carAddr = addr || '';
   $('dot_car').className = 'dot' + (v ? ' car' : '');
-  $('car_txt').textContent = v ? ('小车已连接' + (addr ? ' ' + addr : '')) : '小车未连接';
+  showCarStatus();
   if (down) onCarDown();
   else if (v) startCarLockPoll(); /* 一上线就开始问"车锁着没有" */
+}
+function showCarStatus(){
+  const el = $('car_txt');
+  el.textContent = carUp ? '小车已连接' : '小车未连接';
+  el.title = (carUp && carAddr) ? carAddr : '车没连上，没有地址';
 }
 /* 车掉线 ⇒ 提示重新操作（车端看门狗已停车并上锁）。*/
 function onCarDown(){
   setCarLock(false);             /* 链路断了就不知道车端状态了，等它自己报 */
+  setBattery(null);              /* 🔋 车都掉线了 ⇒ 电池显示 `--%`，绝不残留上一次的电压 */
   logLine('err', '⚠️ 小车失联：车端看门狗会停车并上锁。恢复后再操作。');
 }
 /* 车端锁状态：从 `Q` 的回读里解析（末行 `保护 锁=ON/OFF`）。
@@ -755,8 +806,10 @@ function onCarLockLine(line){
 }
 function connect(){
   const es = new EventSource('/events');
-  es.onopen = () => { $('dot_web').className = 'dot on'; };
-  es.onerror = () => { $('dot_web').className = 'dot'; $('dot_web').title = '桥接 SSE 断开，正在重连…'; };
+  /* 🔴 桥接那颗指示灯已随"桥接"药丸一起从表头去掉 ⇒ 这里不再有 dot_web。
+     SSE 断线仍然要留痕（否则"页面没反应"查不出是谁）：只写日志。*/
+  es.onopen = () => { logLine('sys', '桥接 SSE 已连接'); };
+  es.onerror = () => { $('dot_car').title = '桥接 SSE 断开，正在重连…'; };
   es.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
     if (m.t === 'state'){ setCar(!!m.car_connected, m.car_addr);
@@ -779,7 +832,10 @@ connect();
 const hist = { l: [], r: [] };
 function onTelem(m){
   lastTelemAt = performance.now();
-  if (m.vbat !== undefined) $('h_vbat').textContent = m.vbat.toFixed(2);
+  /* 🔋 电池：跟遥测同一个回调更新（h_vbat 只留数字，页面显示的是图标 + 百分数）。
+     判死中或这条没带电压 ⇒ 当"没有新鲜数据"，回落 `--%` 灰 —— 不残留上一次的值。*/
+  if (m.vbat !== undefined && !carStale){ $('h_vbat').textContent = m.vbat.toFixed(2); setBattery(m.vbat); }
+  else setBattery(null);
   const lr = (m.encl / CPR * 60), rr = (m.encr / CPR * 60);
   $('t_lrpm').textContent = lr.toFixed(0);
   $('t_rrpm').textContent = rr.toFixed(0);
@@ -802,7 +858,7 @@ function onTelem(m){
 }
 setInterval(() => {
   const age = lastTelemAt ? (performance.now() - lastTelemAt) : Infinity;
-  $('h_age').textContent = !lastTelemAt ? '—' : (age < 3000 ? (age/1000).toFixed(1) + ' s 前' : '⚠️ ' + (age/1000).toFixed(0) + ' s 无数据');
+  if (age > 3000) setBattery(null);   /* 🔋 遥测超 3 s 没来 ⇒ 电池回落 `--%` 灰（复用这条已有的 500 ms 计时器）*/
 }, 500);
 
 // ---------------------------------------------------------------- 画曲线
@@ -942,15 +998,20 @@ function drawPose(m){
   }
 }
 
-// ---------------------------------------------------------------- 页面版本自检
-// 服务端 /ver 每次现读 index.html 的 data-ver；不一致就提示刷新（治"改了页面但浏览器跑旧脚本"）
+// ---------------------------------------------------------------- 页面版本（挂在标题的悬停提示上）
+/* 服务端 /ver 每次现读本文件的 data-ver；不一致就提示刷新（治"改了页面但浏览器跑旧脚本"）。
+   版本号不再单独占一个药丸 —— 写成 `<h1 id="h_ver">` 的 title，鼠标停在"小车控制台"上才显示。
+   ⚠️ 标题上的文字**必须留着**（它是页面名字，不是状态显示）。*/
 const MY_VER = (document.querySelector('script[data-ver]') || {}).dataset?.ver || '?';
 (async function verLoop(){
   try {
     const v = (await (await fetch('/ver?p=tune.html', {cache:'no-store'})).text()).trim();
     const el = $('h_ver');
-    if (v !== MY_VER){ el.textContent = `⚠️ 页面 ${MY_VER} ≠ 服务器 ${v} —— 请刷新`; el.style.color = 'var(--warn)'; }
-    else { el.textContent = `页面 ${MY_VER}`; el.style.color = ''; }
+    el.title = `小车控制台 · 页面版本 ${MY_VER}`;
+    if (v !== MY_VER){
+      el.title = `⚠️ 页面版本 ${MY_VER} ≠ 服务器 ${v} —— 请刷新（Ctrl+F5）`;
+      el.style.color = 'var(--warn)';
+    } else el.style.color = '';
   } catch (e) { /* 桥接没起来时静默 */ }
   setTimeout(verLoop, 5000);
 })();

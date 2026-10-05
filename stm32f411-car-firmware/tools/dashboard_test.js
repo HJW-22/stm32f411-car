@@ -152,6 +152,48 @@ console.log('\n=== 4d. 三页都要有隐藏遥测暂存 span（共用 JS 的落
   }
 }
 
+console.log('\n=== 4f. 表头三页一致（用户：桥接/遥测药丸去掉 · 车地址与页面版本改悬停 · 锁按钮不写"点此…"）');
+{
+  /* 🔴 用户 2026-10-06 的要求：
+       · 桥接小卡片、遥测小卡片 **直接去掉**
+       · 页面版本 **并进"小车控制台"标题**，鼠标悬停才显示
+       · 车那一格**只写"已连接/未连接"**，`192.168.6.50:64134` 改成悬停
+       · 锁按钮后面那截"点此解锁 / 点此上锁"去掉
+       · **三页表头必须一致**（以前电池只在仪表盘上有，三页各不相同）*/
+  const bar = (h) => (h.match(/<header>[\s\S]*?<\/header>/) || [''])[0].replace(/<!--[\s\S]*?-->/g, '');
+  const full = { 仪表盘: dash, 调参台: tune, 对账页: audit };
+  const bars = { 仪表盘: bar(dash), 调参台: bar(tune), 对账页: bar(audit) };
+  for (const [name, h] of Object.entries(bars)) {
+    const page = full[name];
+    check(`${name}：没有"桥接"药丸`, !has(h, 'dot_web') && !/>\s*桥接\s*</.test(h));
+    check(`${name}：没有"遥测 x s 前"药丸`, !has(h, 'h_age'));
+    check(`${name}：没有独立的"页面 —"药丸`, !/<span class="pill" id="h_ver"/.test(h));
+    check(`${name}：标题就是版本载体（h1#h_ver = 小车控制台）`,
+          /<h1 id="h_ver"[^>]*>小车控制台<\/h1>/.test(h));
+    check(`${name}：电池图标 + 百分数在表头`,
+          ['bat_pill', 'bat_icon', 'bat_fill', 'bat_pct'].every(i => has(h, i)));
+    /* ⚠️ 这两个函数体在 <script> 里，不在 <header> 里 ⇒ 要查整页 `page` 而不是 `h`。*/
+    check(`${name}：车那一格只有文字，地址留给悬停（没把地址拼进 textContent）`,
+          has(h, 'car_txt') && /function showCarStatus\(\)/.test(page) &&
+          /textContent = carUp \? '小车已连接'/.test(page));
+    check(`${name}：页面版本写在标题的 title 上`,
+          /const el = \$\('h_ver'\)[\s\S]{0,200}el\.title = /.test(page));
+    check(`${name}：锁按钮不写"点此解锁/点上锁"`,
+          !h.includes('点此解锁') && !h.includes('点此上锁'));
+  }
+  /* 表头形状一致：把"导航链接"整段抹掉（各页的指向与文字本来就不同）+ 注释 + 空白，
+     剩下的部分（车那一格 · 电池 · 锁 · 急停）三页必须逐字相同
+     ⇒ 以后改一页必须三页一起改（用户："不同的网页上面的栏要对应"）。*/
+  const shape = (h) => h.replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<a class="navlink"[\s\S]*?<\/a>/g, '<a></a>')
+    .replace(/\s+/g, ' ').trim();
+  const shapes = Object.values(bars).map(shape);
+  check('三页表头形状完全一致（除导航链接）',
+        new Set(shapes).size === 1,
+        Object.entries(bars).map(([k]) => k + ':' + shape(bars[k]).length).join(' '));
+  if (new Set(shapes).size !== 1) console.log('    ' + shapes[0] + '\n    ' + shapes[1]);
+}
+
 console.log('\n=== 5. 两页互链 + 版本自检各自的文件');
 check('仪表盘顶部有去调参台的链接', dash.includes('href="tune.html"'));
 check('调参台顶部有回仪表盘的链接', tune.includes('href="index.html"'));
@@ -333,8 +375,9 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
   } catch (e) {
     check('仪表盘脚本加载无异常', false, e.message);
   }
+  let titleAfterVer = { v: null, t: null };
   try {
-    esInstance.onmessage({ data: JSON.stringify({ t: 'car', connected: true, addr: 'x' }) });
+    esInstance.onmessage({ data: JSON.stringify({ t: 'car', connected: true, addr: '192.168.6.50:64134' }) });
     drawCalls = 0;
     esInstance.onmessage({ data: JSON.stringify({
       t: 'telem', ms: 1, vbat: 11.8, l: .3, r: .7, encl: 1456, encr: 728, key: 0, wifi: 'ON',
@@ -343,8 +386,99 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
     check('灌一条遥测：canvas 真的画了（drawPose 跑到了）', drawCalls > 10, `drawCalls=${drawCalls}`);
     check('  暂存 span 的值被更新（左轮 rpm = 60）',
           els.get('t_lrpm').textContent === '60', els.get('t_lrpm').textContent);
+    /* 表头三条（用户 2026-10-06）：车只写"已连接"、地址藏悬停；电池百分比 + 悬停电压 */
+    check('  车那一格文字只有"小车已连接"（地址不在文字里）',
+          els.get('car_txt').textContent === '小车已连接', els.get('car_txt').textContent);
+    check('  车地址在悬停里（192.168.6.50:64134）',
+          els.get('car_txt').title === '192.168.6.50:64134', els.get('car_txt').title);
+    check('  电池 11.80 V ⇒ 73% + 悬停电压',
+          els.get('bat_pct').textContent === '73%' &&
+          els.get('bat_pill').title === 'VBAT = 11.80 V',
+          els.get('bat_pct').textContent + ' / ' + els.get('bat_pill').title);
+    check('  电池图标填充 = 百分比',
+          els.get('bat_fill').style.width === '73.3%', els.get('bat_fill').style.width);
+    esInstance.onmessage({ data: JSON.stringify({ t: 'telem', ms: 2, vbat: 9.9, l: 0, r: 0, encl: 0, encr: 0,
+      key: 0, wifi: 'ON', tof: 200, bm: 0, distl: 0, distr: 0 }) });
+    check('  9.90 V ⇒ 10% 且红', els.get('bat_pct').textContent === '10%' &&
+          els.get('bat_icon').style.color === 'var(--err)', els.get('bat_pct').textContent);
+    esInstance.onmessage({ data: JSON.stringify({ t: 'car', connected: false }) });
+    check('  车掉线 ⇒ 车文字回未连接 + 电池回落 --% 灰',
+          els.get('car_txt').textContent === '小车未连接' &&
+          els.get('bat_pct').textContent === '--%' &&
+          els.get('bat_icon').style.color === 'var(--dim)', els.get('bat_pct').textContent);
+    /* 页面版本挂在标题上（悬停才显示）。⚠️ 两个坑：
+       ① verLoop() 是 async ⇒ 先 await fetch('/ver')，这里必须让出一次微任务队列；
+       ② `$('h_ver')` 在 verLoop 里拿到的**不是** HTML 里那个 h1，而是哑对象 —— `_HTML_IDS`
+          是在**脚本执行时**抓的，此时还没解析到 header ⇒ 它不在集合里。
+          所以判据只能看"标题的文字没被改掉 + title 写上了"（真浏览器里写的确实是 h1）。*/
+    await new Promise(r => setImmediate(r));
+    titleAfterVer = { v: els.get('h_ver').title, t: els.get('h_ver').textContent };
   } catch (e) {
     check('灌遥测不抛异常（这就是"俯视图空白"的根因）', false, e.message);
+  }
+  check('  页面版本写在标题 title（不再是表头一块状态）',
+        titleAfterVer.v === '小车控制台 · 页面版本 TEST' && titleAfterVer.t === '',
+        JSON.stringify(titleAfterVer));
+  /* h1 上的静态 title 只作占位（见 HTML），verLoop 拿到 /ver 后会写"页面版本 …" */
+  check('  静态 h1 的 title 只是占位（"页面版本"）',
+        /<h1 id="h_ver" title="页面版本">/.test(dash));
+}
+
+console.log('\n=== 6b. 另两页也必须有同一套电池显示（以前电池只在仪表盘有 ⇒ 三页各不相同）');
+/* 复用上面那套桩，把 tune.html / audit.html 的脚本也真跑一遍 —— "静态看着像"不算数。*/
+for (const [name, html] of [['调参台', tune], ['对账页', audit]]) {
+  const ids = [...html.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
+  const els = new Map();
+  let es = null;
+  const ctx = new Proxy({}, { get: (t, k) => k === 'createRadialGradient'
+      ? () => ({ addColorStop() {} }) : (k === 'measureText' ? () => ({ width: 40 }) : () => {}),
+    set: () => true });
+  const mkEl = (id) => ({ id, textContent: '', innerHTML: '', className: '', value: '', title: '',
+    style: {}, dataset: {}, childNodes: [], scrollTop: 0, scrollHeight: 0,
+    clientWidth: 600, clientHeight: 400, width: 600, height: 400,
+    onclick: null, oninput: null, appendChild(c) { this.childNodes.push(c); return c; },
+    removeChild(c) { return c; }, get firstChild() { return this.childNodes[0] || null; },
+    addEventListener() {}, focus() {}, blur() {}, getContext: () => ctx,
+    setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, stroke() {}, fillRect() {},
+    moveTo() {}, lineTo() {}, closePath() {}, arc() {}, fillText() {}, strokeRect() {}, roundRect() {},
+    createRadialGradient: () => ({ addColorStop() {} }), measureText: () => ({ width: 40 }) });
+  for (const id of ids) els.set(id, mkEl(id));
+  const DECL = new Set(ids);
+  const sb = {
+    console, devicePixelRatio: 1, performance: { now: () => Date.now() },
+    document: {
+      getElementById: (id) => els.has(id) ? els.get(id) : (DECL.has(id) ? (els.set(id, mkEl(id)), els.get(id)) : null),
+      querySelector: (s) => String(s).includes('data-ver') ? { dataset: { ver: 'TEST' } } : mkEl('q'),
+      querySelectorAll: () => [], createElement: (t) => mkEl('new-' + t),
+      addEventListener() {}, activeElement: { tagName: 'BODY' },
+    },
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    EventSource: class { constructor(u) { this.url = u; es = this; } },
+    fetch: (u, opt) => Promise.resolve({ json: async () => ({ ok: true, results: [] }), text: async () => 'TEST' }),
+    addEventListener() {}, confirm: () => true, alert: () => {},
+    navigator: { sendBeacon() {} }, localStorage: { getItem: () => null, setItem() {} },
+  };
+  sb.window = sb; sb.globalThis = sb;
+  try {
+    vm.createContext(sb);
+    vm.runInContext(html.match(/<script data-ver="[^"]*">([\s\S]*?)<\/script>/)[1], sb, { filename: name });
+    es.onmessage({ data: JSON.stringify({ t: 'car', connected: true, addr: '192.168.6.50:64134' }) });
+    es.onmessage({ data: JSON.stringify({ t: 'telem', ms: 1, vbat: 11.8, l: 0, r: 0, encl: 0, encr: 0,
+      key: 0, wifi: 'ON', tof: 200, bm: 0, distl: 0, distr: 0 }) });
+    check(`${name}：电池 11.80 V ⇒ 73% + 悬停电压 + 填充`,
+          els.get('bat_pct').textContent === '73%' &&
+          els.get('bat_pill').title === 'VBAT = 11.80 V' &&
+          els.get('bat_fill').style.width === '73.3%',
+          els.get('bat_pct').textContent);
+    check(`${name}：车文字只有"小车已连接"，地址在悬停`,
+          els.get('car_txt').textContent === '小车已连接' &&
+          els.get('car_txt').title === '192.168.6.50:64134', els.get('car_txt').textContent);
+    es.onmessage({ data: JSON.stringify({ t: 'car', connected: false }) });
+    check(`${name}：掉线 ⇒ 电池回落 --% 灰`,
+          els.get('bat_pct').textContent === '--%' &&
+          els.get('bat_icon').style.color === 'var(--dim)', els.get('bat_pct').textContent);
+  } catch (e) {
+    check(`${name}：脚本跑得起来并能更新表头`, false, e.message);
   }
 }
 
