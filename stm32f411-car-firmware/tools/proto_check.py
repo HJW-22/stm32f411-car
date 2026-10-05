@@ -271,11 +271,14 @@ _esp = (Path(__file__).resolve().parent / '..' / 'src' / 'esp8266.c').read_text(
 # 后面还有「写IP → CWJAP → CIFSR → CIPSTART → CIPMODE → CIPSEND」。
 # 只要后面任何一步失败，标记已置 ⇒ 下个 10 秒的重试走**轻量路**（没有硬复位、没有 +++）
 # ⇒ 卡在透传就再也出不来，只能整车断电（用户现象："有时候能好、有时候卡半天"）。
-check('`s_boot_done` 只在"整条流程跑通"之后置位（失败要能重走完整路含硬复位）',
-      bool(re.search(r's_boot_done\s*=\s*1U;\s*\n\s*\n?\s*return\s+0U;', _esp)),
-      's_boot_done 又跑回完整路中间了 ⇒ 半路失败会退化成轻量路，卡透传无法自愈')
-check('  轻量路之前有 8 处失败返回（都必须在置位之前）',
-      len(re.findall(r'return\s+[1-7]U;', _esp)) >= 8, str(len(re.findall(r'return\s+[1-7]U;', _esp))))
+check('`s_boot_done` 只在状态机最后一步（ESK_FINISH）置位',
+      bool(re.search(r'case ESK_FINISH:[\s\S]{0,200}?s_boot_done\s*=\s*1U;', _esp)) and
+      _esp.count('s_boot_done = 1U;') == 1,
+      's_boot_done 又跑到流程中间了 ⇒ 半路失败会退化成轻量路，卡透传无法自愈')
+check('  原来的 7 个失败点都还在（错误串一个不少）',
+      all(s in _esp for s in ('"no AT"', '"no AT2"', '"cwm_mode"', '"join ap"',
+                              '"cifsr"', '"tcp conn"', '"cipmode"', '"cipsend"')),
+      '状态机里少了某个失败点 ⇒ 那一步失败会被静默忽略')
 check('发 `+++` 前先置静默标志 + 等缓冲排空（否则日志插进 20ms 窗口 ⇒ 退不出透传）',
       bool(re.search(r'g_uart6_silent\s*=\s*1U;\s*\n\s*bsp_tx6_drain\(\);', _esp)),
       'esp_exit_passthrough 里没有"先静默 + 排空"')
@@ -300,12 +303,32 @@ check('  闸门退出时还原（日志改回 WiFi + 清对话标记 + 丢尾巴
       bool(re.search(r'g_uart6_silent\s*=\s*0U;[^\n]*\n[^\n]*s_dialog\s*=\s*0U;[^\n]*\n'
                      r'[^\n]*s_dialog_end\s*=\s*bsp_millis\(\);[^\n]*\n[^\n]*rx_flush\(\);', _esp)),
       '闸门没有还原路径 ⇒ 日志可能永远走串口（网页全哑）')
-check('`esp_get_line` 在对话期间/尾巴窗口一行都不交出去',
-      bool(re.search(r'drop\s*=\s*\(s_dialog\s*!=\s*0U\)', _esp)) and 'if (drop)' in _esp,
-      'esp_get_line 没闭麦 ⇒ "改非堵塞再也连不上"的老毛病会回来')
+check('`esp_get_line` 对话期间"一个字节都不动"（留给状态机看应答）',
+      bool(re.search(r'if \(s_dialog != 0U\) return 0;', _esp)) and 'if (drop)' in _esp,
+      'esp_get_line 闭麦方式不对 ⇒ 上一版就是在这里把 AT 应答吃掉、每步都超时')
 check('有兜底强清（对话标记超时 30 s 强制复位）',
       bool(re.search(r'\(int32_t\)\(bsp_millis\(\)\s*-\s*s_dialog_t0\)\s*>\s*\(int32_t\)DIALOG_MAX_MS', _esp)),
       '没有兜底 ⇒ 万一开关漏了，日志永远走串口、网页全哑')
+
+print('\n=== 6d. 非堵塞第 1 段：连接状态机（2026-10-05 深夜）')
+# 目标：`esp_task()` 每 2 ms 只推进一步 ⇒ 重连期间主循环不停（串口命令照收、遥测照打）。
+check('连接流程改成步骤表（PLAN_FULL / PLAN_LIGHT / PLAN_TAIL）',
+      all(s in _esp for s in ('PLAN_FULL[]', 'PLAN_LIGHT[]', 'PLAN_TAIL[]')),
+      '步骤表没了 ⇒ 又回到"一串死等"')
+check('`esp_task` 每次只推进一小步（`esp_sm_tick()`）',
+      'esp_sm_tick();' in _esp)
+check('  死等的连接函数已删掉（不再有 esp_cmd / esp_cmd_b / esp_at_test / esp_hw_reset）',
+      all(s not in _esp for s in ('static uint8_t esp_cmd_b(', 'static uint8_t esp_cmd(',
+                                  'static uint8_t esp_at_test(', 'static void esp_hw_reset(')),
+      '旧的阻塞连接函数还在 ⇒ 容易又被调回去')
+check('  状态机里没有任何死等（`bsp_delay_ms` / `HAL_Delay`）',
+      ('bsp_delay_ms' not in _esp.split('static void esp_sm_tick')[1].split('void esp_task')[0]) and
+      ('HAL_Delay' not in _esp.split('static void esp_sm_tick')[1].split('void esp_task')[0]),
+      '状态机里还留着 HAL_Delay ⇒ 主循环还是会被占住')
+check('  硬复位拆成非阻塞两步（拉低 100 ms → 放开等 1.5 s）',
+      ('GPIO_PIN_RESET);' in _esp) and ('s_sub = 3U;' in _esp) and ('s_sub = 4U;' in _esp))
+check('  单指令预算（ESP_CMD_BUDGET_MS）已作废（非堵塞下不再需要）',
+      '#define ESP_CMD_BUDGET_MS' not in _esp)
 
 print('\n=== 7. 看门狗不能误杀"车自己开"的模式（2026-10-05 实测）')
 # 用户实测："G 1 之后 1.5 秒就被停车 + 上锁"。根因：看门狗靠"有没有收到给动力的命令"判活，
