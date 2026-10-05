@@ -1,34 +1,38 @@
 @echo off
-rem ============================================================================
-rem  启动小车调试桥接（TCP 8080 + 网页控制台 8000）
+rem ===========================================================================
+rem  Start the car debug bridge. TCP 8080 for the car, web console on 8000.
 rem
-rem  用法：双击本文件即可。
-rem  想开机自启：Win+R -> shell:startup -> 把本文件的**快捷方式**丢进去。
+rem  Usage: just double-click this file.
+rem  Autostart: Win+R, type shell:startup, put a shortcut of this file there.
 rem
-rem  它做的事：
-rem    1. 杀掉可能残留的旧桥接（否则 8080 被占用，新桥接起不来）
-rem    2. 起 pc_web.py，日志追加到 tools\web_debug.log
+rem  What it does:
+rem    1. kill a leftover bridge, or 8080 stays taken and the new one fails
+rem    2. run pc_web.py, log appended to tools\web_debug.log
 rem
-rem  ⚠️ 不要用「以管理员身份运行」—— 桥接不需要管理员权限，
-rem     而且以管理员跑会改变 %LOCALAPPDATA% 等环境变量，反而多事。
-rem ============================================================================
+rem  KEEP THIS FILE ASCII-ONLY, and keep the comment lines free of these chars:
+rem  greater-than, less-than, pipe, ampersand, caret, percent, parentheses.
+rem  Why: cmd.exe reads .bat files with the OEM codepage, so UTF-8 Chinese turns
+rem  into garbage; and redirection chars are parsed even inside a rem line, so
+rem  the line splits and cmd then runs the rest of it as commands.
+rem  Chinese docs: see README.md in this folder.
+rem ===========================================================================
 setlocal
 cd /d "%~dp0"
 
-echo [bridge] 正在清理旧的桥接进程...
+echo [bridge] cleaning up old bridge process on port 8080 ...
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8080" ^| findstr "LISTENING"') do (
-    echo [bridge]   结束占用 8080 的进程 PID=%%p
+    echo [bridge]   killing PID=%%p
     taskkill /f /pid %%p >nul 2>&1
 )
 
-echo [bridge] 启动 pc_web.py ...
-echo [bridge] 网页控制台: http://127.0.0.1:8000
-echo [bridge] 小车请连到本机 8080 端口
+echo [bridge] starting pc_web.py ...
+echo [bridge] web console : http://127.0.0.1:8000
+echo [bridge] car connects to this PC, port 8080
 echo.
 python "%~dp0tools\pc_web.py"
 if errorlevel 1 (
     echo.
-    echo [bridge] ★ 启动失败。检查：python 在不在 PATH 里？
+    echo [bridge] *** FAILED to start. Is python on PATH? ***
     pause
 )
 endlocal

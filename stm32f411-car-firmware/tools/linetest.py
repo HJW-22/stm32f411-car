@@ -43,10 +43,17 @@ try:
 except Exception:
     pass
 
+# 列序的唯一真相源：`tools/黑匣子格式.md`
+# 🔴 2026-10-05：改成和 `bb.py` 同款 —— 核心 7 个数字 + 可选尾组 + **吞掉未来新增列**。
+#    原来写死 15 组：末尾加列只是丢新数据（不报错），但**中间插一列会把后面的列全部读错位**。
+#    现在多出来的列由 `(?:,[-0-9,]*)?` 吞掉，以后加列不用再动这个正则。
 BB_RE = re.compile(
-    r'RX\s+B,(\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),'
-    r'(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)'
+    r'(?:RX\s+)?B,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)'
+    r'(?:,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+))?'
+    r'(?:,[-0-9,]*)?'
 )
+FIELD_CORE = ('t_ms', 'tgt', 'act', 'out', 'err', 'actR', 'outR')
+FIELD_TAIL = ('hdg10', 'yaw10', 'turn', 'trkErr', 'trkSteer', 'trkBits', 'tag')
 
 # 线只压 2 路时的可用偏差上限（8 路权重 ±1.0，线压中间两路）
 # 实测：压 3/4 路时偏差最大约 ±0.143，再大就丢线
@@ -65,13 +72,16 @@ def parse(lines):
     rows = []
     for ln in lines:
         m = BB_RE.search(ln)
-        if m:
-            g = [int(x) for x in m.groups()]
-            rows.append(dict(t=g[0], tgt=g[1], act=g[2], out=g[3], err=g[4],
-                             act_r=g[5], out_r=g[6], hdg=g[7] / 10.0,
-                             yaw=g[8] / 10.0, turn=g[9],
-                             trk=g[10] / 1000.0, steer=g[11] / 1000.0,
-                             bits=g[12], tag=g[13]))
+        if not m:
+            continue
+        if m.group(8) is None:
+            continue          # 只有核心 7 列的老格式：巡线要用 trkErr/trkSteer/trkBits，跳过
+        f = dict(zip(FIELD_CORE + FIELD_TAIL, (int(x) for x in m.groups())))
+        rows.append(dict(t=f['t_ms'], tgt=f['tgt'], act=f['act'], out=f['out'], err=f['err'],
+                         act_r=f['actR'], out_r=f['outR'], hdg=f['hdg10'] / 10.0,
+                         yaw=f['yaw10'] / 10.0, turn=f['turn'],
+                         trk=f['trkErr'] / 1000.0, steer=f['trkSteer'] / 1000.0,
+                         bits=f['trkBits'], tag=f['tag']))
     return rows
 
 

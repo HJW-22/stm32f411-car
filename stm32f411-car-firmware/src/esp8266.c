@@ -134,11 +134,12 @@ static void rsp_snapshot(void)
  *   而且失败后代码会**紧接着把 CWJAP 再发一遍**（又只有 3 s）—— 关联路由器本来就要 3~6 s，
  *   于是"路由器稍慢 ⇒ 两段都被砍 ⇒ 报 join ap"，下一轮重试又从硬复位+RESTORE 重来（约 13 s/轮）。
  *   现在：关联 / 连服务器这两步用 10 s 预算，其余步骤仍是 3 s（主循环不会被长指令占住）。
- *   ⚠️ 代价：WiFi 彻底连不上时，关联那一步最坏会占住主循环 ~20 s（两遍 × 10 s）。
- *      要把它压到 ~10 s，就得去掉"CWJAP 连发两遍"那个兜底（那是另一处改动，没做）。*/
+ *   关联**只发一遍**（`esp_cmd_b` 现在能同时认两个应答："WIFI CONNECTED" 或 "OK"），
+ *   所以最坏占住主循环 ~10 s。*/
 #define ESP_CMD_BUDGET_LONG_MS   10000U
 
-static uint8_t esp_cmd_b(const char *cmd, const char *ack, uint32_t to_ms, uint32_t budget_ms)
+static uint8_t esp_cmd_b(const char *cmd, const char *ack, const char *ack2,
+                         uint32_t to_ms, uint32_t budget_ms)
 {
   uint8_t  busy_retry = 0U;
   uint32_t t0;
@@ -168,7 +169,8 @@ static uint8_t esp_cmd_b(const char *cmd, const char *ack, uint32_t to_ms, uint3
       if (s_rx_len > 0U) {
         const char *p = (const char *)s_rx;
 
-        if (strstr(p, ack) != NULL) { rsp_snapshot(); return 0U; }
+        if ((strstr(p, ack) != NULL) ||
+            ((ack2 != NULL) && (strstr(p, ack2) != NULL))) { rsp_snapshot(); return 0U; }
 
         if (strstr(p, "busy") != NULL) {          /* 模块还在处理上一条 */
           s_busy_cnt++;
@@ -191,7 +193,7 @@ static uint8_t esp_cmd_b(const char *cmd, const char *ack, uint32_t to_ms, uint3
 /* 默认预算的薄包装：短指令照旧只占 3 s */
 static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
 {
-  return esp_cmd_b(cmd, ack, to_ms, ESP_CMD_BUDGET_MS);
+  return esp_cmd_b(cmd, ack, NULL, to_ms, ESP_CMD_BUDGET_MS);
 }
 
 static uint8_t esp_at_test(void)
@@ -255,10 +257,11 @@ static uint8_t esp_do_connect(void)
    *    · DHCP 方式：关联成功后会回 "WIFI GOT IP"（拿到地址的标志）
    *    · 静态 IP 方式：模块**只回 "WIFI CONNECTED" + "OK"**，永远不会有
    *      "WIFI GOT IP" —— 死等它必然超时（这就是加了静态 IP 后还报 "join ap" 的原因）。
-   *    所以先等 "WIFI CONNECTED"（关联成功的直接证据），拿不到再退一步等 "OK"。*/
+   *    所以**一次调用同时认两个应答**（"WIFI CONNECTED" 或 "OK"）——
+   *    原来写成"拿不到 WIFI CONNECTED 就把 CWJAP 再发一遍"，那会在模块还在关联时硬插一条，
+   *    而且两遍各只有 3 s 预算 ⇒ 路由器稍慢就连续报 join ap（2026-10-05 实测踩到）。*/
   sprintf(cmd, "AT+CWJAP=\"%s\",\"%s\"", WIFI_SSID, WIFI_PWD);
-  if ((esp_cmd_b(cmd, "WIFI CONNECTED", 20000U, ESP_CMD_BUDGET_LONG_MS) != 0U) &&
-      (esp_cmd_b(cmd, "OK",             20000U, ESP_CMD_BUDGET_LONG_MS) != 0U)) {
+  if (esp_cmd_b(cmd, "WIFI CONNECTED", "OK", 20000U, ESP_CMD_BUDGET_LONG_MS) != 0U) {
     strcpy(s_err, "join ap");
     return 4U;
   }
@@ -282,7 +285,7 @@ static uint8_t esp_do_connect(void)
 
   /* ---------- 连电脑上的 TCP 服务器 ---------- */
   sprintf(cmd, "AT+CIPSTART=\"TCP\",\"%s\",%s", WIFI_SRV_IP, WIFI_SRV_PORT);
-  if (esp_cmd_b(cmd, "CONNECT", 10000U, ESP_CMD_BUDGET_LONG_MS) != 0U) { strcpy(s_err, "tcp conn"); return 5U; }
+  if (esp_cmd_b(cmd, "CONNECT", NULL, 10000U, ESP_CMD_BUDGET_LONG_MS) != 0U) { strcpy(s_err, "tcp conn"); return 5U; }
   bsp_delay_ms(200);
 
   /* ---------- 进透传 ---------- */

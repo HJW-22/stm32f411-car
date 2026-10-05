@@ -36,10 +36,17 @@ try:
 except Exception:
     pass
 
-# B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn
+# 列序的唯一真相源：`tools/黑匣子格式.md`
+# 🔴 2026-10-05：和 `bb.py` 同款 —— 分层可选 + **吞掉未来新增列**（原来写死 11 组：
+#    末尾加列只是丢新数据，中间插一列会把后面的列全读错位）。
 BB_RE = re.compile(
-    r'RX\s+B,(\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)'
+    r'(?:RX\s+)?B,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)'
+    r'(?:,(-?\d+),(-?\d+),(-?\d+))?'
+    r'(?:,(-?\d+),(-?\d+),(-?\d+),(-?\d+))?'
+    r'(?:,[-0-9,]*)?'
 )
+FIELD_ALL = ('t_ms', 'tgt', 'act', 'out', 'err', 'actR', 'outR',
+             'hdg10', 'yaw10', 'turn', 'trkErr', 'trkSteer', 'trkBits', 'tag')
 # 固件的转弯完成行：TURN: 完成 起始 -0.5° → 现在 87.7°（目标 89.5°，误差 -1.8°）
 TURN_DONE_RE = re.compile(r'TURN:.*?起始\s*([+-][\d.]+).*?现在\s*([+-][\d.]+).*?目标\s*([+-][\d.]+).*?误差\s*([+-][\d.]+)')
 
@@ -58,12 +65,14 @@ def parse(lines):
     rows = []
     for ln in lines:
         m = BB_RE.search(ln)
-        if m:
-            g = [int(x) for x in m.groups()]
-            # t_ms, tgt, act, out, err, actR, outR, hdg10, yaw10, turn
-            rows.append(dict(t=g[0], tgt=g[1], act=g[2], out=g[3], err=g[4],
-                             act_r=g[5], out_r=g[6],
-                             hdg=g[7] / 10.0, yaw=g[8] / 10.0, turn=g[9]))
+        if not m:
+            continue
+        if m.group(8) is None:
+            continue          # 没有 hdg10/yaw10/turn 的行：转弯分析用不上
+        f = dict(zip(FIELD_ALL, (int(x) if x is not None else 0 for x in m.groups())))
+        rows.append(dict(t=f['t_ms'], tgt=f['tgt'], act=f['act'], out=f['out'], err=f['err'],
+                         act_r=f['actR'], out_r=f['outR'],
+                         hdg=f['hdg10'] / 10.0, yaw=f['yaw10'] / 10.0, turn=f['turn']))
     return rows
 
 
