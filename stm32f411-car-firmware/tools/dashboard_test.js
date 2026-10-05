@@ -140,16 +140,39 @@ check('8 个读数 id 都在（左轮/右轮/速度/编码器/占空比/TOF/航�
       ['t_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key']
         .every(i => dash.includes(`id="${i}"`)));
 
-console.log('\n=== 4d. 三页都要有隐藏遥测暂存 span（共用 JS 的落脚点）');
+console.log('\n=== 4d. 三页的遥测落脚点（共用 JS 写哪儿）+ id 不许重复');
 {
   /* 🔴 这个坑踩了三次：每次重建 <main> 都会把挂在卡片外的 span 丢掉，
-     然后 web_logic_test 就报 "Cannot read properties of undefined (reading 'textContent')"。*/
+     然后 web_logic_test 就报 "Cannot read properties of undefined (reading 'textContent')"。
+     ⚠️ 2026-10-06 又踩一次（用户报"这些遥测页面不显示"）：仪表盘曾把 t_lrpm…t_key
+        写成**两份**（卡片头一批隐藏 span + .ledger 里一批可见格子，同一个 id）——
+        真浏览器 getElementById 只返回**第一个** ⇒ 值全写进隐藏的那批，看得见的格子
+        永远停在占位 `—`。所以这里第一条规则就是 **id 必须唯一**。*/
+  /* ⚠️ 只数**HTML 元素**上的 id：
+       · 注释里的说明文字（`写成 <h1 id="h_ver"> 的 title`）不算；
+       · `<style>` 里的 `#h_ver{…}` 不算；
+       · `data-ver="…"` **不算** —— `\bid=` 里的 `\b` 会匹配 `data-ver` 的连字符后面，
+         必须用负向后顾 `(?<![-\w])` 把它挡掉（我第一版就是这么误报的）。*/
+  const idsOf = (h) => [...h.replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '').matchAll(/<[a-zA-Z][^>]*?(?<![-\w])id="([^"]+)"/g)].map(m => m[1]);
+  for (const [name, h] of [['仪表盘', dash], ['调参台', tune], ['对账页', audit]]) {
+    const ids = idsOf(h);
+    const dup = [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
+    check(`${name}：id 不重复（重复会让 getElementById 只认第一个）`, dup.length === 0, dup.join(','));
+  }
   const NEED = ['t_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw',
                 't_key', 't_spd', 't_trk', 't_auto', 't_imu', 't_odom'];
   for (const [name, h] of [['仪表盘', dash], ['调参台', tune], ['对账页', audit]]) {
     const miss = NEED.filter(i => !h.includes(`id="${i}"`));
-    check(`${name}：13 个遥测暂存 span 齐全`, miss.length === 0, miss.join(','));
+    check(`${name}：13 个遥测落脚点齐全`, miss.length === 0, miss.join(','));
   }
+  /* 仪表盘那 8 个必须长在 .ledger 的格子里（可见），不能再有一份隐藏的 */
+  for (const i of ['t_lrpm', 't_rrpm', 't_lspd', 't_enc', 't_duty', 't_tof', 't_yaw', 't_key']) {
+    check(`  仪表盘：${i} 在 .ledger 里（可见格子）`,
+          new RegExp(`<span id="${i}">`).test(dash.slice(dash.indexOf('class="ledger"'))));
+  }
+  check('  仪表盘：没有 hidden 的 t_lrpm（那份重复的已删）',
+        !/<span id="t_lrpm"[^>]*display:none/.test(dash));
 }
 
 console.log('\n=== 4f. 表头三页一致（用户：桥接/遥测药丸去掉 · 车地址与页面版本改悬停 · 锁按钮不写"点此…"）');
@@ -172,14 +195,19 @@ console.log('\n=== 4f. 表头三页一致（用户：桥接/遥测药丸去掉 �
           /<h1 id="h_ver"[^>]*>小车控制台<\/h1>/.test(h));
     check(`${name}：电池图标 + 百分数在表头`,
           ['bat_pill', 'bat_icon', 'bat_fill', 'bat_pct'].every(i => has(h, i)));
-    /* ⚠️ 这两个函数体在 <script> 里，不在 <header> 里 ⇒ 要查整页 `page` 而不是 `h`。*/
-    check(`${name}：车那一格只有文字，地址留给悬停（没把地址拼进 textContent）`,
+    check(`${name}：车那一格只写状态，地址留给悬停（没把地址拼进 textContent）`,
           has(h, 'car_txt') && /function showCarStatus\(\)/.test(page) &&
-          /textContent = carUp \? '小车已连接'/.test(page));
+          /textContent = carUp \? '连接中\.\.'/.test(page));
     check(`${name}：页面版本写在标题的 title 上`,
           /const el = \$\('h_ver'\)[\s\S]{0,200}el\.title = /.test(page));
-    check(`${name}：锁按钮不写"点此解锁/点上锁"`,
-          !h.includes('点此解锁') && !h.includes('点此上锁'));
+    check(`${name}：锁按钮只有"锁定/解锁"（没有"已…"、没有"点此…"）`,
+          !h.includes('点此解锁') && !h.includes('点此上锁') &&
+          !/id="btn_arm"[^>]*>🔒 已锁定/.test(h));
+    check(`${name}：急停按钮 = "⛔ 急停"（不带 X、不带 big 类）`,
+          /<button id="btn_estop" class="d">⛔ 急停<\/button>/.test(h));
+    /* 用户 2026-10-06："锁定改成急停的大小"（基准是急停原来的 15px/10×18） */
+    check(`${name}：表头按钮等宽等高（.hero > button 一套尺寸）`,
+          /\.hero > button\{height:39px;min-width:112px;padding:0 18px;font-size:15px/.test(page));
   }
   /* 表头形状一致：把"导航链接"整段抹掉（各页的指向与文字本来就不同）+ 注释 + 空白，
      剩下的部分（车那一格 · 电池 · 锁 · 急停）三页必须逐字相同
@@ -329,8 +357,11 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
     measureText: () => ({ width: 40 }),
   });
   /* ⚠️ 只给**页面里真有的 id** 造元素 —— 真浏览器不会凭空造元素。
-   *    这样"代码引用了别的页面的控件"就会在这里暴露成 null（而不是被桩掩盖）。*/
-  for (const id of ids) els.set(id, mkEl(id));
+   *    这样"代码引用了别的页面的控件"就会在这里暴露成 null（而不是被桩掩盖）。
+   * 🔴 2026-10-06：同一个 id 出现多次时**只留第一个**（真浏览器 getElementById 就这样）。
+   *    以前这里是 `els.set(id, …)` 逐个覆盖 ⇒ 重复 id 被悄悄合成一个，
+   *    "值写进了隐藏的那份、看得见的格子没更新"这种 bug 在这套桩里**永远看不出来**。*/
+  for (const id of ids) if (!els.has(id)) els.set(id, mkEl(id));
   const DECLARED = new Set(ids);
   /* 🔴 必须把 HTML 里写死的 value 读进桩 —— 否则输入框是空串，
    *    页面拼出来的命令是残缺的（对账曾经只发出第一条 Q 就卡住，就是这个原因）。*/
@@ -387,8 +418,8 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
     check('  暂存 span 的值被更新（左轮 rpm = 60）',
           els.get('t_lrpm').textContent === '60', els.get('t_lrpm').textContent);
     /* 表头三条（用户 2026-10-06）：车只写"已连接"、地址藏悬停；电池百分比 + 悬停电压 */
-    check('  车那一格文字只有"小车已连接"（地址不在文字里）',
-          els.get('car_txt').textContent === '小车已连接', els.get('car_txt').textContent);
+    check('  车那一格文字只有"连接中.."（地址不在文字里）',
+          els.get('car_txt').textContent === '连接中..', els.get('car_txt').textContent);
     check('  车地址在悬停里（192.168.6.50:64134）',
           els.get('car_txt').title === '192.168.6.50:64134', els.get('car_txt').title);
     check('  电池 11.80 V ⇒ 73% + 悬停电压',
@@ -406,6 +437,17 @@ console.log('\n=== 6. 把仪表盘脚本真跑起来，灌遥测，看有没有�
           els.get('car_txt').textContent === '小车未连接' &&
           els.get('bat_pct').textContent === '--%' &&
           els.get('bat_icon').style.color === 'var(--dim)', els.get('bat_pct').textContent);
+    /* 🔴 2026-10-06：这一条就是用户报的"遥测页面不显示"（左轮/右轮/速度/编码器/占空比/TOF/航向/按键
+       全是占位 `—`）。根因：这 8 个 id 在页面里**写了两份**（卡片头一批隐藏 transport + .ledger
+       里一批可见格子），真浏览器 getElementById 只认第一个 ⇒ 值全进隐藏那份。
+       现在桩也按"只认第一个"来，所以"写进了哪个元素"这里能直接断言。
+       ⚠️ `t_tof` 存进来的是**数字**（桥接 TELEM_RE 解析成 int），真 DOM 会自己转字符串，
+          这套桩不会 ⇒ 判据用 String() 包一层。*/
+    check('  遥测写进了 .ledger 的可见格子（左轮 rpm / TOF / 编码器不是占位 —）',
+          els.get('t_lrpm').textContent === '0' &&
+          String(els.get('t_tof').textContent) === '200' &&
+          els.get('t_enc').textContent === '+0 / +0',
+          `${els.get('t_lrpm').textContent} / ${els.get('t_tof').textContent} / ${els.get('t_enc').textContent}`);
     /* 页面版本挂在标题上（悬停才显示）。⚠️ 两个坑：
        ① verLoop() 是 async ⇒ 先 await fetch('/ver')，这里必须让出一次微任务队列；
        ② `$('h_ver')` 在 verLoop 里拿到的**不是** HTML 里那个 h1，而是哑对象 —— `_HTML_IDS`
@@ -442,7 +484,7 @@ for (const [name, html] of [['调参台', tune], ['对账页', audit]]) {
     setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, stroke() {}, fillRect() {},
     moveTo() {}, lineTo() {}, closePath() {}, arc() {}, fillText() {}, strokeRect() {}, roundRect() {},
     createRadialGradient: () => ({ addColorStop() {} }), measureText: () => ({ width: 40 }) });
-  for (const id of ids) els.set(id, mkEl(id));
+  for (const id of ids) if (!els.has(id)) els.set(id, mkEl(id));   /* 同 id 只留第一个（同真浏览器） */
   const DECL = new Set(ids);
   const sb = {
     console, devicePixelRatio: 1, performance: { now: () => Date.now() },
@@ -470,8 +512,8 @@ for (const [name, html] of [['调参台', tune], ['对账页', audit]]) {
           els.get('bat_pill').title === 'VBAT = 11.80 V' &&
           els.get('bat_fill').style.width === '73.3%',
           els.get('bat_pct').textContent);
-    check(`${name}：车文字只有"小车已连接"，地址在悬停`,
-          els.get('car_txt').textContent === '小车已连接' &&
+    check(`${name}：车文字只有"连接中.."，地址在悬停`,
+          els.get('car_txt').textContent === '连接中..' &&
           els.get('car_txt').title === '192.168.6.50:64134', els.get('car_txt').textContent);
     es.onmessage({ data: JSON.stringify({ t: 'car', connected: false }) });
     check(`${name}：掉线 ⇒ 电池回落 --% 灰`,

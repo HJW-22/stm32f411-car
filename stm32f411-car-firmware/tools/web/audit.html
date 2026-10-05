@@ -157,6 +157,10 @@ table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 6px;text-a
 table.t th{color:var(--dim);font-weight:400}
 .hint{font-size:12px;color:var(--dim);margin-top:6px}
 .hero{display:flex;gap:10px;align-items:center;margin-left:auto}
+/* 🔴 2026-10-06：表头两个按钮**等宽等高**，基准 = **急停原来的尺寸**（15px 字 / 内边距 10×18）；
+   锁定（🔒 锁定 / 🔓 解锁）与急停（⛔ 急停）同一套。*/
+.hero > button{height:39px;min-width:112px;padding:0 18px;font-size:15px;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 
 /* 🔴 2026-10-05：整页接管（链路判死时）。为什么不是弹窗：
  *   弹窗后面那些控件还在、还能点，用户以为还能操作；而判死期间**除了一条读电池，
@@ -187,8 +191,8 @@ table.t th{color:var(--dim);font-weight:400}
   <div class="hero">
     <a class="navlink" href="index.html">← 仪表盘</a>
     <a class="navlink" href="tune.html">⚙ 调参台 →</a>
-    <button id="btn_arm" class="success">🔒 已锁定</button>
-    <button id="btn_estop" class="d big">⛔ 急停 X</button>
+    <button id="btn_arm" class="success">🔒 锁定</button>
+    <button id="btn_estop" class="d">⛔ 急停</button>
   </div>
 </header>
 
@@ -279,7 +283,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-06a">
+<script data-ver="2026-10-06b">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -375,7 +379,7 @@ function setCarLock(v){
 }
 function setArmed(v){
   armed = v;
-  $('btn_arm').textContent = v ? '🔓 已解锁' : '🔒 已锁定';
+  $('btn_arm').textContent = v ? '🔓 解锁' : '🔒 锁定';
   $('btn_arm').className = v ? 'danger' : 'success';   /* 解锁=红（危险中）· 锁定=绿 */
   /* 🔴 2026-10-05 修：原来这里调 `estop('已上锁')` —— 但**页面上没有 `estop` 这个函数**
      （早就随驾驶卡片删掉了）⇒ 每次点上锁都抛 ReferenceError。改成和急停按钮同一条路：
@@ -740,7 +744,8 @@ function setCar(v, addr){
 }
 function showCarStatus(){
   const el = $('car_txt');
-  el.textContent = carUp ? '小车已连接' : '小车未连接';
+  /* 用户 2026-10-06：连上时写「连接中..」（**两个点**，就按这个写）。 */
+  el.textContent = carUp ? '连接中..' : '小车未连接';
   el.title = (carUp && carAddr) ? carAddr : '车没连上，没有地址';
 }
 /* 车掉线 ⇒ 提示重新操作（车端看门狗已停车并上锁）。*/
@@ -981,7 +986,7 @@ function drawPose(m){
 
 // ---------------------------------------------------------------- 页面版本（挂在标题的悬停提示上）
 /* 服务端 /ver 每次现读本文件的 data-ver；不一致就提示刷新（治"改了页面但浏览器跑旧脚本"）。
-   版本号不再单独占一个药丸 —— 写成 `<h1 id="h_ver">` 的 title，鼠标停在"小车控制台"上才显示。
+   版本号不再单独占一个药丸 —— 给标题（元素 id = h_ver）写 title，鼠标停在"小车控制台"上才显示。
    ⚠️ 标题上的文字**必须留着**（它是页面名字，不是状态显示）。*/
 const MY_VER = (document.querySelector('script[data-ver]') || {}).dataset?.ver || '?';
 (async function verLoop(){
