@@ -225,7 +225,11 @@ static uint8_t esp_do_connect(void)
     if (esp_at_test() != 0U) { strcpy(s_err, "no AT"); return 1U; }
 
     (void)esp_cmd("AT+RESTORE", "ready", 4000U);
-    bsp_delay_ms(1000);
+    /* 🔴 2026-10-05：恢复出厂后给模块 **3.5 s** 缓过来（官方要求 3~5 s），原来只等 1 s。
+     *   实测当晚 9 次重启：`join ap`（模块回 `+CWJAP:3` = **找不到 AP**）只出现在
+     *   "刚上电/复位后的第一次连接"—— 而那条路会跑 RESTORE —— 每次代价约 +25 s；
+     *   轻量路（不跑 RESTORE）5 次零失败。⇒ 先补足这个等待时间（最小的一刀）。*/
+    bsp_delay_ms(3500U);
     if (esp_at_test() != 0U) { strcpy(s_err, "no AT2"); return 1U; }
 
     if (esp_cmd("AT+CWMODE=1", "OK", 1500U) != 0U) { strcpy(s_err, "cwm_mode"); return 3U; }
