@@ -235,20 +235,28 @@ if _m and _mb:
     _idle, _busy = int(_m.group(1)), int(_mb.group(1))
     # 🔴 空闲阈值必须 > 2× 遥测周期（1 Hz）：否则会在两次遥测**正中间**周期性误判。
     #    我第一版取 500 ms 就是这么错的 —— 实测刷成"哑了/恢复/哑了"。
-    check(f'  空闲阈值 {_idle} ms > 2×遥测周期（1000 ms）⇒ 不会在两次遥测之间误判',
-          2000 <= _idle <= 5000, f'idle={_idle}')
+    check(f'  空闲阈值 {_idle} ms ≥ 4×遥测周期（1000 ms）⇒ 容纳四次遥测全丢',
+          3000 <= _idle <= 8000, f'idle={_idle}')
     check(f'  刚发过命令时更严（{_busy} ms，那时应该有回执）', 300 <= _busy <= _idle, f'busy={_busy}')
-check('链路哑了只拦**动力**命令，只读/救链路命令放行',
+# 🔴 2026-10-05 用户定：判死期间**只放行一条命令 = `B`（读电池电压）**，其余全锁。
+#    为什么是 B 而不是老的"一串只读命令"：① 它无参是**纯查询**，任何状态都可用；
+#    ② 它**不会像 T 那样把链路弄哑** ⇒ 以前那个"遥测关了 ⇒ 判死 ⇒ 连 T 都发不出去"
+#       的自锁死场景从根上消失；③ 它回的是"多少伏"，顺手回答"车活着吗/电池还有电吗"。
+check('链路哑了：除"读电池"外**全部拒发**（用户："什么都不能操控"）',
       bool(re.search(r"if stale and text\.strip\(\) in STALE_ALLOW:", _pj)) and
       bool(re.search(r"elif stale:", _pj)),
       'send_to_car 里没有 STALE_ALLOW 放行分支')
 _allow = re.search(r'STALE_ALLOW = \{([^}]*)\}', _pj)
+check('放行清单只有 B（读电池），没有别的命令',
+      bool(_allow) and _allow.group(1).strip() == "'B'",
+      _allow.group(1) if _allow else '没找到 STALE_ALLOW')
 check('放行清单不含任何动力命令（L/R/V/U/G/A/F/Y 一个都不能有）',
       bool(_allow) and not re.search(r"'[LRVUGAFY][^']*'", _allow.group(1)),
       _allow.group(1) if _allow else '没找到 STALE_ALLOW')
-check('放行的是**无参** D（"D 0.5 0.5" 这种动力命令不在内）',
-      bool(_allow) and "'D'" in _allow.group(1) and "'D " not in _allow.group(1))
-check('判死之前先敲链路（发 K 探针），连敲不响才判死',
+check('探针命令就是那条放行的命令（PROBE_CMD 必须在 STALE_ALLOW 里）',
+      bool(re.search(r"PROBE_CMD = 'B'", _pj)) and bool(_allow) and "'B'" in _allow.group(1),
+      'PROBE_CMD 与 STALE_ALLOW 不一致 ⇒ 判死时连探针都发不出去（永远出不来）')
+check('判死之前先敲链路，连敲不响才判死',
       'PROBE_CMD' in _pj and bool(re.search(r"if _probe_misses < PROBE_GIVEUP:", _pj)),
       '没有"先敲后判死"逻辑')
 check('遥测被 T 关掉时提示说人话（不再让用户以为车坏了）',

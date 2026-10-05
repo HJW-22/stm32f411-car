@@ -442,20 +442,23 @@ int main(void) {
     sched_run(); /* 🔴 所有控制环都在这里按周期跑（见 sched.c）*/
 
     /* --- 收 TCP 命令（放在调度之后：先保证控制环准时，再处理命令）--- */
+    /* 🔴 2026-10-05：命令来源**必须分开传**（`CMD_SRC_WIFI` / `CMD_SRC_SER`）——
+     *    看门狗只认**串口**那条线的命令（用户决定：`wifi` 一刀切死，不喂狗）。
+     *    见 cmd.c 的 cmd_handle()。*/
     while (esp_get_line(line, (int)sizeof(line))) {
-      cmd_handle(line);
+      cmd_handle(line, CMD_SRC_WIFI);
     }
 
-    /* --- 🔴 2026-10-04 加：也收**蓝牙（JDY-31 / USART1）**来的命令 ---
+    /* --- 🔴 2026-10-04 加：也收**串口（USART1 / DAP 虚拟串口）**来的命令 ---
      * 为什么要它：ESP8266 那条路依赖"PC 的桥接服务活着 + TCP 通"，
      * 一旦其中任何一环出问题（桥接挂了、跨频段被挡），**车就完全没法控制**，
      * 而且分不清是车的问题还是网的问题。
-     * 蓝牙这条是**独立链路**（PC 直接开 COM 口），用来交叉验证：
-     *   蓝牙能控、WiFi 不能 ⇒ 问题在 ESP/网络那一侧，不在车
-     *   两条都不行        ⇒ 问题在车
-     * ⚠️ 两条路的命令走**同一个 cmd_handle()**，所以行为完全一致。*/
+     * 串口这条是**独立链路**（PC 直接开 COM 口），用来交叉验证：
+     *   串口能控、WiFi 不能 ⇒ 问题在 ESP/网络那一侧，不在车
+     *   两条都不行          ⇒ 问题在车
+     * 🔴 2026-10-05：这条是**唯一**的驾驶链路，也是**唯一**喂看门狗的路。*/
     while (bsp_rx1_get_line(line, (int)sizeof(line))) {
-      cmd_handle(line);
+      cmd_handle(line, CMD_SRC_SER);
     }
 
     /* 🔴 链路守护：TCP 一断 → 立刻停车（见 link_guard_stop 的注释）。

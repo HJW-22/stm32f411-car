@@ -147,6 +147,19 @@ table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 6px;text-a
 table.t th{color:var(--dim);font-weight:400}
 .hint{font-size:12px;color:var(--dim);margin-top:6px}
 .hero{display:flex;gap:10px;align-items:center;margin-left:auto}
+
+/* 🔴 2026-10-05：整页接管（链路判死时）。为什么不是弹窗：
+ *   弹窗后面那些控件还在、还能点，用户以为还能操作；而判死期间**除了一条读电池，
+ *   什么都发不出去** ⇒ 必须让页面上**只剩那一个按钮**，这才叫"一刀切死"。
+ *   正常时 display:none；判死时由 setStale() 打开。 */
+.staleover{position:fixed;inset:0;z-index:99;background:#0d1117f2;backdrop-filter:blur(2px);
+  display:none;align-items:center;justify-content:center;text-align:center}
+.staleover.on{display:flex}
+.staleover .box{max-width:560px;padding:26px 30px;border:1px solid #f8514966;border-radius:14px;
+  background:var(--panel)}
+.staleover h1{margin:0 0 10px;font-size:22px}
+.staleover p{margin:8px 0;color:var(--dim);font-size:13.5px;line-height:1.6}
+.staleover .big{font-size:34px;font-weight:700;color:#ffb3ae;margin:14px 0 4px;font-family:var(--mono)}
 </style>
 </head>
 <body>
@@ -165,6 +178,17 @@ table.t th{color:var(--dim);font-weight:400}
     <button id="btn_estop" class="d big">⛔ 急停 X</button>
   </div>
 </header>
+
+<!-- 🔴 整页接管：链路判死时盖住整个页面，只留一个"读电池"按钮（逻辑见 setStale()）-->
+<div class="staleover" id="staleover"><div class="box">
+  <h1>🔌 链路中断</h1>
+  <p>小车 <b>5 秒</b>没有回话了（WiFi / 车掉线）。<br>
+     为了防止命令积压后一次性灌给车，<b>这期间网页什么都发不出去</b> —— 这是有意的。</p>
+  <div class="big" id="stale_v">—</div>
+  <p class="small">最后一次问到的电池电压（能读出来 = 链路活着）</p>
+  <button id="btn_stale_probe" class="primary big">🔋 读取电池电压</button>
+  <p class="small" id="stale_msg">这个按钮每 2 秒自动点一次；通了会自动恢复界面。</p>
+</div></div>
 
 <main>
   <!-- 第 1 列（跨两行）：调参 · 防撞/避障 · 闭环/里程 · 黑匣子/扫参 -->
@@ -360,6 +384,8 @@ function setArmed(v){
   logLine('sys', v ? '驱动已解锁（可用下方输入框发命令 / 闭环可用）' : '驱动已锁定（已发 X）');
 }
 $('btn_arm').onclick = () => setArmed(!armed);
+/* 🔴 2026-10-05：判死画面上的那个按钮 —— 手动读一次电池（也算手动"敲门"）*/
+$('btn_stale_probe').onclick = () => probeNow(true);
 
 // ---------------------------------------------------------------- 危险命令拦截
 /* 🔴 2026-10-05 重写。原来这 8 条里有 7 条**早就不是危险了** —— 2026-10-04 加了
@@ -403,6 +429,13 @@ function send(cmd, ackEl){
   if (!cmd) return false;
   for (const [re, why] of DANGER){
     if (re.test(cmd)){ logLine('err', `⛔ 已拦下「${cmd}」：${why.replace(/\*\*/g,'')}`); return false; }
+  }
+  /* 🔴 2026-10-05：链路判死期间，**除"读电池"外一律不发**（用户："什么都不能操控"）。
+   *    ⚠️ 拦在这里而不是桥接里 —— 这样用户在命令台能**看见自己为什么发不出去**，
+   *       而不是"点了没反应"。两处都拦（桥接那份见 pc_web.py 的 STALE_ALLOW）。*/
+  if (carStale && cmd.toUpperCase() !== STALE_CMD){
+    logLine('err', `🔌 链路中断中，只能发「${STALE_CMD}」（读电池）—— 其余等链路恢复`);
+    return false;
   }
   if (MOTION(cmd) && !STOP_CMD(cmd) && !armed){
     logLine('err', `⛔ 已锁定，忽略运动命令「${cmd}」（先点解锁）`);
@@ -653,6 +686,44 @@ function sendFree(){
 }
 
 // ---------------------------------------------------------------- SSE
+/* 🔴 2026-10-05：链路判死 = **整页接管**。
+ *   判据只有一个：**车的遥测**（桥接 5 秒收不到车的任何一行 ⇒ 推 `{t:'car',stale:true}`）。
+ *   判死期间：页面上只剩"🔋 读取电池电压"一个按钮，其余**全部发不出去**（车端也拦动力命令）。
+ *   恢复：页面每 2 秒自动发一条 `B`；车一答（或遥测一回来）就自动揭开。
+ *   ⚠️ 探针用 `B`（无参=纯查询、任何状态都可用）——不能用 `T`：
+ *      `T` 是"遥测开关"，会**把链路弄哑**，那就是以前那个自锁死的成因。 */
+const STALE_CMD = 'B';
+let carStale = false, staleTimer = null, staleN = 0;
+
+function probeNow(manual){
+  staleN++;
+  if (manual) logLine('sys', `🔋 手动读电池（第 ${staleN} 次）`);
+  send(STALE_CMD);           /* 拦不住的：STALE_CMD 本身在放行名单里 */
+}
+function setStale(v){
+  if (v === carStale) return;      /* 只在"边沿"上动作 */
+  carStale = v;
+  const ov = $('staleover'); if (ov) ov.className = 'staleover' + (v ? ' on' : '');
+  if (v){
+    staleN = 0;
+    logLine('err', '🔌 链路中断：车 5 秒没回话 —— 网页已锁死，只可读电池电压');
+    probeNow(false);                                            /* 立刻试一次 */
+    if (staleTimer) clearInterval(staleTimer);
+    staleTimer = setInterval(() => probeNow(false), 2000);       /* 之后每 2 秒自动试 */
+  } else {
+    if (staleTimer){ clearInterval(staleTimer); staleTimer = null; }
+    logLine('ok', '✅ 链路恢复：网页已解锁');
+  }
+}
+/* 电池回执 —— 判死画面上把那行大字填上（"能读出来 = 链路活着"）*/
+function onVbatLine(line){
+  const m = /电池\s*([0-9.]+)\s*V/.exec(line);
+  if (!m) return;
+  const el = $('stale_v'); if (el) el.textContent = m[1] + ' V';
+  const msg = $('stale_msg');
+  if (msg) msg.textContent = `刚刚读到 ${m[1]} V —— 链路是活的；界面马上自己恢复。`;
+}
+
 function setCar(v, addr){
   const down = carUp && !v;      /* 🔴 第二轮：**掉线沿**（之前连着、现在不在了）*/
   carUp = v;
@@ -688,12 +759,18 @@ function connect(){
   es.onerror = () => { $('dot_web').className = 'dot'; $('dot_web').title = '桥接 SSE 断开，正在重连…'; };
   es.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
-    if (m.t === 'state'){ setCar(!!m.car_connected, m.car_addr); if (m.last_telem) onTelem(m.last_telem); return; }
-    if (m.t === 'car'){ setCar(!!m.connected, m.addr); logLine('sys', m.connected ? '小车已连接' : '小车断开'); return; }
-    if (m.t === 'telem'){ onTelem(m); return; }
+    if (m.t === 'state'){ setCar(!!m.car_connected, m.car_addr);
+                          setStale(!!m.car_stale);
+                          if (m.last_telem) onTelem(m.last_telem); return; }
+    if (m.t === 'car'){ setCar(!!m.connected, m.addr);
+                        /* 🔴 判死/恢复都从这一条事件来（桥接的 link_liveness 推的）*/
+                        setStale(!!m.connected && !!m.stale);
+                        logLine('sys', m.connected ? '小车已连接' : '小车断开'); return; }
+    if (m.t === 'telem'){ onTelem(m); setStale(false); return; }   /* 遥测就是"喂网页这条狗"的东西 */
     if (m.t === 'tx'){ return; }                       // TX 我们本地已经打过
     if (m.t === 'key'){ logLine('sys', `按键 ${m.from} → ${m.to}（raw=${m.raw}）`); return; }
-    if (m.t === 'line'){ if (auditOn) auditLines.push(m.line); bbMount(m.line); onCarLine(m.line); return; }
+    if (m.t === 'line'){ if (auditOn) auditLines.push(m.line); bbMount(m.line);
+                         onVbatLine(m.line); onCarLine(m.line); return; }
   };
 }
 connect();

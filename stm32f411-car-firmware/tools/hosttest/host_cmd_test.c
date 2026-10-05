@@ -33,6 +33,8 @@ static uint32_t s_tick = 100000U;   /* 从一个大数开始，模拟"开机很�
 static int      s_tof_on = 0;       /* TOF 在线否：A 1 需要它在线才肯开 */
 uint32_t HAL_GetTick(void) { return s_tick; }
 void HAL_GPIO_WritePin(GPIO_TypeDef *p, uint16_t pin, int st) { (void)p; (void)pin; (void)st; }
+/* 🔴 2026-10-05：`B`（无参）改成"读电池电压"了 ⇒ 主机测试要提供这个桩 */
+float battery_volts(void) { return 11.52f; }
 int bsp_rx1_get_line(char *o, int m) { (void)o; (void)m; return 0; }
 int esp_get_line(char *o, int m) { (void)o; (void)m; return 0; }
 void bsp_delay_ms(uint32_t ms) { s_tick += ms; }
@@ -222,7 +224,10 @@ static void ck(const char *name, int cond) {
   if (cond) { s_pass++; printf("  [OK] %s\n", name); }
   else { s_fail++; printf("  [!!] %s\n", name); }
 }
-static void cmd(const char *s) { cmd_handle((char *)s); }
+/* 默认按**串口**来源发（喂狗）—— 现有用例都是"动力命令该喂狗"那一类。
+ *  🔴 2026-10-05：`cmd_handle` 多了来源参数；WiFi 来源**不喂狗**，用 `cmd_wifi()` 测。*/
+static void cmd(const char *s) { cmd_handle((char *)s, CMD_SRC_SER); }
+static void cmd_wifi(const char *s) { cmd_handle((char *)s, CMD_SRC_WIFI); }
 
 int main(void) {
   printf("=== host_cmd_test：在 PC 上跑 src/cmd.c（命令层纯逻辑）\n");
@@ -353,7 +358,7 @@ int main(void) {
   /* ---------------------------------------------------------------- ⑥ M W / M Z 要能查也要能改 */
   printf("\n=== 6. M W（看门狗）/ M Z（斜坡）能查能改，且有下限保护\n");
   cmd("M W");
-  ck("M W 无参 = 查询（不是改成 0）", g_wd_ms == 1500U);
+  ck("M W 无参 = 查询（不是改成 0）", g_wd_ms == 1000U);
   cmd("M W 2500");
   ck("M W 2500 生效", g_wd_ms == 2500U);
   cmd("M W 10");
@@ -463,6 +468,56 @@ int main(void) {
     cmd("-");
     ck("`-` 不改变任何状态（不喂狗、不解锁、不报错）",
        g_last_cmd_ms == 0 && failsafe_locked() == 0);
+  }
+
+  /* ---------------------------------------------------------------- ⑩ WiFi 命令不喂狗 */
+  printf("\n=== 10. 看门狗只认串口：WiFi 来的动力命令**不喂狗**（2026-10-05 用户决定）\n");
+  {
+    /* `s_cmd_src` 是"这一条命令"的上下文 ⇒ 每次调用都要显式给来源。
+     * ⚠️ 顺序注意：`failsafe_clear_lock()` / `cmd("X")` 自己也会写 g_last_cmd_ms，
+     *    所以**必须在清零动作之后**再把 g_last_cmd_ms 归零，否则测的不是被测对象。*/
+    s_tick = 700000U;
+    failsafe_clear_lock();
+    g_last_cmd_ms = 0;
+    cmd_wifi("L 0.6");
+    ck("WiFi 发 L 0.6：占空比**照常设了**（命令照常执行）", g_duty_l == 0.6f);
+    ck("  但它**不喂狗**（g_last_cmd_ms 还是 0）", g_last_cmd_ms == 0);
+
+    g_last_cmd_ms = 0;
+    cmd_wifi("D 0.6 0.6");
+    ck("WiFi 发 D 0.6 0.6：也不喂狗", g_last_cmd_ms == 0);
+
+    g_last_cmd_ms = 0;
+    cmd_wifi("V 0.5");
+    ck("WiFi 发 V 0.5：也不喂狗（闭环给速度也算动力）", g_last_cmd_ms == 0);
+
+    /* 同一组命令换串口来源 ⇒ 必须喂 */
+    g_last_cmd_ms = 0;
+    cmd("L 0.6");
+    ck("串口发同一条 L 0.6：**喂狗**（g_last_cmd_ms 被刷新）", g_last_cmd_ms == s_tick);
+
+    g_last_cmd_ms = 0;
+    cmd("V 0.5");
+    ck("串口发 V 0.5：喂狗", g_last_cmd_ms == s_tick);
+
+    /* 混着来：串口 + WiFi 交替，只要每条串口命令在，狗就一直被喂 */
+    g_last_cmd_ms = 0;
+    cmd_wifi("L 0.6");
+    cmd("L 0.6");
+    ck("WiFi 与串口交替：以最后一条**串口**命令为准（喂上）", g_last_cmd_ms == s_tick);
+
+    /* 关键安全性：只有 WiFi 在发 ⇒ 狗不被喂 ⇒ 到点必停 */
+    g_last_cmd_ms = s_tick - 4000U;
+    cmd_wifi("L 0.6");
+    {
+      int busy = (g_duty_l != 0.0f) || (g_duty_r != 0.0f) ||
+                 (speed_target(0) != 0.0f) || (speed_target(1) != 0.0f);
+      int tripped = (busy && ((int32_t)(HAL_GetTick() - g_last_cmd_ms) > (int32_t)g_wd_ms));
+      ck("只靠 WiFi 发动力 ⇒ 看门狗**到点会触发**（网页控不住车）", tripped != 0);
+    }
+    /* 收拾现场，别影响后面的用例 */
+    cmd("X");
+    failsafe_clear_lock();
   }
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);

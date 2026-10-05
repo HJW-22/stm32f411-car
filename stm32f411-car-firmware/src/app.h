@@ -89,7 +89,13 @@ void     wall_guard_set_mm(uint16_t mm);
 void     wall_clear(void);
 
 /* ---- 命令层入口（实现在 cmd.c）---- */
-void     cmd_handle(char *s);
+/* 🔴 2026-10-05：**命令来源必须显式传进来** —— 看门狗只认串口那条线的命令。
+ *   为什么：用户决定「串口 = 唯一驾驶链路（也喂狗）；WiFi = 只管调试，一刀切死」。
+ *   ⇒ `cmd_handle()` 里所有喂狗点都要问一句"这条命令是从哪来的"。
+ *   两条路的收命令代码见 main.c 的主循环。*/
+#define CMD_SRC_WIFI 0U   /* 从 ESP8266 / TCP 来的（WiFi）—— **不喂狗** */
+#define CMD_SRC_SER  1U   /* 从 USART1 / DAP 虚拟串口来的 —— **喂狗** */
+void     cmd_handle(char *s, uint8_t src);
 
 
 /* ---- 从 main.c 挪过来的周期/阈值宏（cmd.c 与 task.c 都要用）---- */

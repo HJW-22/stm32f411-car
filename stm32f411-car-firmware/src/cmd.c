@@ -31,7 +31,9 @@
 /* ---- 🔴 2026-10-04 指令看门狗的状态（说明见 app.h）---- */
 uint32_t g_last_cmd_ms  = 0;
 uint32_t g_cmd_count    = 0;
-uint32_t g_wd_ms        = 1500U;  /* 🔴 第二轮：默认 1000 → 1500（配 100 ms 心跳 = 15× 余量）*/
+uint32_t g_wd_ms        = 1000U;  /* 🔴 2026-10-05：1500 → **1000**（用户定）。
+                                   * 配 bt_drive.py 的 300 ms 重复 ⇒ 3.3 倍余量。
+                                   * ⚠️ 只认**串口**来的命令（见 s_cmd_src）。*/
 uint8_t  g_wd_tripped   = 0U;
 uint32_t g_ramp_stop_ms = 150U;   /* 🔴 第二轮：保护停车的斜坡时长（M Z <ms>）*/
 uint32_t g_link_stop_tick = 0U;
@@ -118,19 +120,28 @@ static uint8_t wd_power_on(void) {
   return (uint8_t)((g_duty_l != 0.0f) || (g_duty_r != 0.0f) || speed_enabled());
 }
 
-/* 通用喂狗：只在"确实有动力在输出"时喂。
- *  查询 / 中位 / 被拒绝的命令都不会走到这里 ⇒ 不喂。*/
+/* 当前这条命令是从哪条线来的（`CMD_SRC_WIFI` / `CMD_SRC_SER`）。
+ * 🔴 2026-10-05 加。为什么需要：**看门狗只认串口**（用户决定：串口是唯一驾驶链路，
+ *    WiFi 只管调试、一刀切死）。所以每个喂狗点都要问一句"这条命令是从哪来的"。
+ * ⚠️ 它是"这一条命令"的上下文，`cmd_handle()` 入口赋值、函数返回即失效。*/
+static uint8_t s_cmd_src = CMD_SRC_WIFI;
+
+/* 通用喂狗：只在"确实有动力在输出" **且 命令来自串口** 时才喂。
+ *  查询 / 中位 / 被拒绝的命令都不会走到这里 ⇒ 不喂。
+ *  🔴 2026-10-05：加了来源判断 —— WiFi 来的命令**永远不喂狗**，
+ *     这样"网页点什么最多让车动 1 秒（然后被看门狗停）"，而串口不受影响。*/
 static void wd_feed_if_power(void) {
-  if (wd_power_on())
+  if ((s_cmd_src == CMD_SRC_SER) && wd_power_on())
     g_last_cmd_ms = HAL_GetTick();
 }
 
 /* 速度环/自主模式类命令（V / U / G 1 / A 1）在**执行之后**调这个：
  *  它们的公共特征是"如果命令被接受了，速度环就该是开的 / 目标非零"。
  *  · 被接受 ⇒ feed=1 ⇒ 喂狗（哪怕命令执行前车是静止的）
- *  · 被拒绝 / 参数是 0 / 没开起来 ⇒ feed=0 ⇒ 不喂（该停就停）*/
+ *  · 被拒绝 / 参数是 0 / 没开起来 ⇒ feed=0 ⇒ 不喂（该停就停）
+ *  🔴 2026-10-05：同样只认**串口**来源。*/
 static void wd_feed_after(uint8_t feed) {
-  if (feed)
+  if (feed && (s_cmd_src == CMD_SRC_SER))
     g_last_cmd_ms = HAL_GetTick();
 }
 
@@ -298,14 +309,16 @@ static void cmd_help(void) {
  *
  *  这个 `-` 是**静默 no-op**：留给"连接刚建立"时做标记/分帧用（没有副作用、不打印）。*/
 
-void cmd_handle(char *s) {
+void cmd_handle(char *s, uint8_t src) {
   float v;
   char c;
 
-  /* 🔴 2026-10-04：命令计数（两条路 USART1 蓝牙 / USART6 WiFi 都走这里）。
+  s_cmd_src = src;   /* 🔴 这一条命令的来源 —— 决定它能不能喂看门狗（见上面的说明）*/
+
+  /* 🔴 2026-10-04：命令计数（两条路 USART1 串口 / USART6 WiFi 都走这里）。
    *  ⚠️ 这里**不再无条件喂狗、也不再清 g_wd_tripped** ——
    *     那是旧的"收到任意命令就能把车重新点着"的洞，见 app.h 的 g_safe_lock 说明。
-   *     现在：动力真打出去了才在各自分支里调 wd_feed_if_power()。*/
+   *     现在：动力真打出去了、**且命令来自串口**，才在各自分支里调 wd_feed_if_power()。*/
   g_cmd_count++;
 
   while ((*s == ' ') || (*s == '\t'))
@@ -507,11 +520,22 @@ void cmd_handle(char *s) {
     break;
   }
 
-  case 'B': /* B <ms>  蜂鸣器响一下
-             * 🔴 2026-10-04：改成**非阻塞** —— 原来 `bsp_delay_ms(ms)` 最长把主循环卡 10 秒，
+  case 'B': /* B          → **读电池电压**（无参 = 纯查询）
+             *           B <ms>     → 蜂鸣器响一下
+             * 🔴 2026-10-05：无参形式改成"读电池电压"。为什么：
+             *    网页和桥接在"链路判死"时只放行**一条**命令，用来问"车还活着吗"。
+             *    那条命令必须在**任何状态下都可用**（不能像 `T` 那样自己把链路弄哑），
+             *    而且要说人话 —— "读到多少伏"就是这个答案（也顺手知道电池还有没有电）。
+             *    ⚠️ 带数字的 `B <ms>` 行为**没变**（蜂鸣器），老的用法不会断。
+             * 🔴 2026-10-04：蜂鸣器改成**非阻塞** —— 原来 `bsp_delay_ms(ms)` 最长把主循环卡 10 秒，
              *    那期间调度器停摆、黑匣子出现大空洞（调参时最怕这个）。
              *    现在只设一个到期时间，由 `task_enc()`（1 ms）负责关掉。*/
   {
+    if (parse_count(s + 1) == 0) {
+      printf("OK  电池 %.2f V（B 无参 = 读电压；B <ms> = 蜂鸣器）\r\n",
+             (double)battery_volts());
+      break;
+    }
     int ms = atoi(s + 1);
     if (ms <= 0)
       ms = 100;
