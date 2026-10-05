@@ -61,7 +61,7 @@ extern uint8_t  g_safe_lock;      /* 1 = 已上锁：只收中位，不收动力
 
 /* ---- 谁都要用的小函数 ---- */
 float   clampf(float v, float lo, float hi);
-float   battery_volts(void);     /* 电池电压（V），12V 分压 ×6 */
+float   battery_volts(void);     /* 电池电压（V）：ADC × BAT_MV_PER_COUNT，实物分压 5.5455（R8=22K）*/
 void    link_guard_stop(void);   /* TCP 断开时的停车保护（走上锁 + 斜坡）*/
 void    failsafe_lock(void);     /* 上锁（看门狗/链路守护都走这里）*/
 uint8_t failsafe_locked(void);   /* 读锁状态（Q / 遥测用）*/

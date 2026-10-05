@@ -1,0 +1,2378 @@
+{
+   "addWebsite": {
+      "message": "新增網站"
+   },
+   "aiOrgCopied": {
+      "message": "已複製！"
+   },
+   "aiOrgCopyButton": {
+      "message": "AI 整理"
+   },
+   "aiOrgCopyHint": {
+      "message": "複製所有對話和資料夾結構作為提示詞。貼到 Gemini 中即可獲得可匯入的資料夾方案。"
+   },
+   "aiOrgCurrentFolders": {
+      "message": "目前資料夾結構"
+   },
+   "aiOrgEmpty": {
+      "message": "空"
+   },
+   "aiOrgError": {
+      "message": "失敗 — 請先開啟 Gemini"
+   },
+   "aiOrgInstructions": {
+      "message": "指示"
+   },
+   "aiOrgInstructionsBody": {
+      "message": "根據以上對話和資料夾結構，請將它們重新整理為合理的資料夾層級。輸出一個使用以下格式的 JSON 檔案，可以直接匯入到 Voyager 擴充功能中（使用「合併」匯入策略）。保留已有的合理資料夾，根據需要建立新資料夾，將未歸類的對話移入合適的資料夾。每個資料夾需要一個唯一 ID（使用短隨機字串），每個對話必須保留其原始的 conversationId 和 url。"
+   },
+   "aiOrgNoConversations": {
+      "message": "找不到對話 — 請展開並捲動聊天清單後重試"
+   },
+   "aiOrgUnfiledConversations": {
+      "message": "未歸類的對話"
+   },
+   "aistudioEnterSend": {
+      "message": "AI Studio Enter 傳送"
+   },
+   "aistudioEnterSendHint": {
+      "message": "在 AI Studio 中按 Enter 傳送訊息，{modifier}+Enter 換行"
+   },
+   "aistudio_hide_archived_nudge_body": {
+      "message": "Voyager 可以把已經歸入資料夾的對話從 Library 表格中隱藏，只保留未分類的對話。"
+   },
+   "aistudio_hide_archived_nudge_dismiss": {
+      "message": "暫不開啟"
+   },
+   "aistudio_hide_archived_nudge_enable": {
+      "message": "立即開啟"
+   },
+   "aistudio_hide_archived_nudge_footnote": {
+      "message": "僅對 AI Studio 生效 —— Gemini 的偏好獨立保存。"
+   },
+   "aistudio_hide_archived_nudge_title": {
+      "message": "整理你的 AI Studio Library"
+   },
+   "allowCollapseWhenNotEmpty": {
+      "message": "允許折疊有內容的輸入框"
+   },
+   "allowCollapseWhenNotEmptyHint": {
+      "message": "即使輸入框包含文字或附件也允許折疊"
+   },
+   "backupConfigSaved": {
+      "message": "✓ 備份設定已儲存"
+   },
+   "backupConfigureInOptions": {
+      "message": "備份功能需要在選項頁面中設定。點擊下方按鈕開啟選項頁面（點擊擴充功能圖示旁的三個點 → 選項）。"
+   },
+   "backupDataAccessHint": {
+      "message": "由於瀏覽器安全限制，選項頁面無法直接讀取 Gemini 頁面的提示詞和資料夾資料。建議使用 Gemini 頁面上的提示詞管理器和資料夾匯出功能進行手動備份。"
+   },
+   "backupDataAccessNotice": {
+      "message": "資料存取限制"
+   },
+   "backupEnabled": {
+      "message": "啟用自動備份"
+   },
+   "backupError": {
+      "message": "✗ 備份失敗：{error}"
+   },
+   "backupFolderSelected": {
+      "message": "備份資料夾：{folder}"
+   },
+   "backupIncludeFolders": {
+      "message": "包含資料夾"
+   },
+   "backupIncludePrompts": {
+      "message": "包含提示詞"
+   },
+   "backupIntervalDaily": {
+      "message": "每天"
+   },
+   "backupIntervalLabel": {
+      "message": "備份間隔"
+   },
+   "backupIntervalManual": {
+      "message": "僅手動"
+   },
+   "backupIntervalWeekly": {
+      "message": "每週（7 天）"
+   },
+   "backupLastBackup": {
+      "message": "上次備份：{time}"
+   },
+   "backupNever": {
+      "message": "從未"
+   },
+   "backupNotSupported": {
+      "message": "⚠️ 自動備份需要支援檔案系統存取 API 的現代瀏覽器"
+   },
+   "backupNow": {
+      "message": "立即備份"
+   },
+   "backupOptions": {
+      "message": "自動備份"
+   },
+   "backupPermissionDenied": {
+      "message": "⚠️ 無法存取此目錄。請選擇其他位置（例如：文件、下載，或桌面中的自訂資料夾）"
+   },
+   "backupSelectFolder": {
+      "message": "選擇備份資料夾"
+   },
+   "backupSelectFolderFirst": {
+      "message": "請先選擇備份資料夾"
+   },
+   "backupSuccess": {
+      "message": "✓ 備份建立成功：{prompts} 個提示詞、{folders} 個資料夾、{conversations} 個對話"
+   },
+   "backupUserCancelled": {
+      "message": "備份已取消"
+   },
+   "batch_delete_button": {
+      "message": "刪除所選"
+   },
+   "batch_delete_confirm": {
+      "message": "確定要刪除 {count} 個對話嗎？此操作無法復原。"
+   },
+   "batch_delete_in_progress": {
+      "message": "正在刪除... ({current}/{total})"
+   },
+   "batch_delete_limit_reached": {
+      "message": "一次最多可選擇 {max} 個對話"
+   },
+   "batch_delete_match_patterns": {
+      "message": "刪除，確認，確定，是，delete,confirm,yes,ok,remove"
+   },
+   "batch_delete_partial": {
+      "message": "刪除完成：{success} 個成功，{failed} 個失敗"
+   },
+   "batch_delete_success": {
+      "message": "✓ 已刪除 {count} 個對話"
+   },
+   "cancelDefaultModel": {
+      "message": "取消預設模型"
+   },
+   "cancelDefaultThinkingLevel": {
+      "message": "取消預設思考強度"
+   },
+   "canvasExportCopied": {
+      "message": "已將 Canvas 複製為 Markdown"
+   },
+   "canvasExportCopyMarkdown": {
+      "message": "複製為 Markdown"
+   },
+   "canvasExportCopyMarkdownTooltip": {
+      "message": "將 Canvas 內容複製為 Markdown"
+   },
+   "canvasExportEmpty": {
+      "message": "Canvas 內容為空"
+   },
+   "canvasExportFailed": {
+      "message": "複製 Canvas 內容失敗"
+   },
+   "capturing": {
+      "message": "正在取得對話..."
+   },
+   "changelog_badge_mode": {
+      "message": "使用 NEW 標記提醒更新"
+   },
+   "changelog_badge_mode_hint": {
+      "message": "新版本發布時，只在懸浮按鈕上顯示 NEW 標記，不自動開啟更新日誌。"
+   },
+   "changelog_close": {
+      "message": "知道了"
+   },
+   "changelog_docs_hint": {
+      "message": "詳細功能見文檔"
+   },
+   "changelog_docs_link": {
+      "message": "文檔"
+   },
+   "changelog_follow_cta": {
+      "message": "獲取最新更新，歡迎追蹤我的社群媒體，新功能與即時修復都會在這裡第一時間發布。"
+   },
+   "changelog_rate_chrome": {
+      "message": "覺得 Voyager 好用嗎？在 Chrome 線上應用程式商店給個好評，幫助更多人發現它！"
+   },
+   "changelog_rate_chrome_cta": {
+      "message": "立即評分"
+   },
+   "changelog_rate_edge": {
+      "message": "覺得 Voyager 好用嗎？在 Edge 附加元件商店給個好評，幫助更多人發現它！"
+   },
+   "changelog_rate_edge_cta": {
+      "message": "立即評分"
+   },
+   "changelog_recommendation": {
+      "message": "如果 Voyager 對你有幫助，歡迎推薦給朋友或在社交媒體上分享，記得 @ 作者哦！"
+   },
+   "changelog_social_xiaohongshu": {
+      "message": "小紅書"
+   },
+   "changelog_title": {
+      "message": "更新內容"
+   },
+   "chatFontSize": {
+      "message": "對話字體大小"
+   },
+   "chatFontSizeLarge": {
+      "message": "大"
+   },
+   "chatFontSizeSmall": {
+      "message": "小"
+   },
+   "chatLineHeight": {
+      "message": "對話間距"
+   },
+   "chatLineHeightLoose": {
+      "message": "寬鬆"
+   },
+   "chatLineHeightTight": {
+      "message": "緊湊"
+   },
+   "chatParagraphSpacing": {
+      "message": "對話段落間距"
+   },
+   "chatWidth": {
+      "message": "對話區域寬度"
+   },
+   "chatWidthNarrow": {
+      "message": "窄"
+   },
+   "chatWidthWide": {
+      "message": "寬"
+   },
+   "checkServer": {
+      "message": "請在 VS Code 中啟動 AI Sync 伺服器"
+   },
+   "cloudSync": {
+      "message": "雲端同步"
+   },
+   "cloudSyncDescription": {
+      "message": "將資料夾和提示詞同步到 Google Drive"
+   },
+   "cloudSyncDescriptionICloud": {
+      "message": "透過你的私人 iCloud 空間同步 Voyager 資料"
+   },
+   "coachmarkClose": {
+      "message": "關閉"
+   },
+   "coachmarkDismiss": {
+      "message": "完成"
+   },
+   "coachmarkNext": {
+      "message": "下一步"
+   },
+   "contextSync": {
+      "message": "上下文同步"
+   },
+   "contextSyncDescription": {
+      "message": "將對話上下文同步到本機 IDE"
+   },
+   "conversationSortCoachmarkBody": {
+      "message": "「手動排序」會保留你拖曳調整後的順序；「最近開啟」會把剛瀏覽的對話排到前面。可隨時在資料夾設定中切換。"
+   },
+   "conversationSortCoachmarkTitle": {
+      "message": "新增：對話排序"
+   },
+   "conversation_more": {
+      "message": "更多選項"
+   },
+   "conversation_move_to_folder": {
+      "message": "移動到資料夾"
+   },
+   "conversation_move_to_folder_title": {
+      "message": "移動到資料夾"
+   },
+   "conversation_star": {
+      "message": "星號標記對話"
+   },
+   "conversation_unstar": {
+      "message": "取消星號標記"
+   },
+   "conversation_untitled": {
+      "message": "未命名"
+   },
+   "ctrlEnterSend": {
+      "message": "{modifier}+Enter 傳送"
+   },
+   "ctrlEnterSendHint": {
+      "message": "按 {modifier}+Enter 傳送訊息，Enter 鍵僅換行"
+   },
+   "currentPlatform": {
+      "message": "目前平台"
+   },
+   "currentVersionLabel": {
+      "message": "目前"
+   },
+   "customWebsites": {
+      "message": "自訂網站"
+   },
+   "customWebsitesHint": {
+      "message": "新增您想要使用提示詞管理器的網站。這些網站上只會啟用提示詞管理器功能。"
+   },
+   "customWebsitesNote": {
+      "message": "提示：新增網站時會彈出授權，請先允許，再重新整理該網站即可啟用提示詞管理器。"
+   },
+   "customWebsitesPlaceholder": {
+      "message": "輸入網站 URL（例如：chatgpt.com）"
+   },
+   "daysAgo": {
+      "message": "天前"
+   },
+   "deepResearchDownload": {
+      "message": "下載 Thinking 內容"
+   },
+   "deepResearchDownloadTooltip": {
+      "message": "將 Thinking 內容匯出為 Markdown 檔案"
+   },
+   "deepResearchSaveReport": {
+      "message": "儲存報告"
+   },
+   "deepResearchSaveReportTooltip": {
+      "message": "匯出此研究報告"
+   },
+   "deepResearch_exportedAt": {
+      "message": "匯出時間"
+   },
+   "deepResearch_researchedWebsites": {
+      "message": "研究網站"
+   },
+   "deepResearch_thinkingPhase": {
+      "message": "思考階段"
+   },
+   "deepResearch_totalPhases": {
+      "message": "總思考階段"
+   },
+   "defaultModelAutoApplyFailed": {
+      "message": "預設模型連續 3 次自動套用失敗，Gemini 選單可能已改版，可以暫時關閉此功能。"
+   },
+   "defaultModelAutoApplyFailedAction": {
+      "message": "到設定中暫停"
+   },
+   "defaultModelAutoApplyFailedFallback": {
+      "message": "請點擊工具列上的 Voyager 圖示開啟設定面板，再關閉此功能。"
+   },
+   "defaultModelCleared": {
+      "message": "已取消預設模型"
+   },
+   "defaultModelSet": {
+      "message": "已設定預設模型：$1"
+   },
+   "defaultThinkingLevelCleared": {
+      "message": "已取消預設思考強度"
+   },
+   "defaultThinkingLevelSet": {
+      "message": "已設定預設思考強度：$1"
+   },
+   "diagnosticsClose": {
+      "message": "關閉"
+   },
+   "diagnosticsCopied": {
+      "message": "已複製"
+   },
+   "diagnosticsCopyFailed": {
+      "message": "無法存取剪貼簿，請手動選取預覽內容或下載 JSON。"
+   },
+   "diagnosticsCopyMarkdown": {
+      "message": "複製 Markdown"
+   },
+   "diagnosticsCopying": {
+      "message": "正在複製…"
+   },
+   "diagnosticsDownloadJson": {
+      "message": "下載 JSON"
+   },
+   "diagnosticsHint": {
+      "message": "預覽用於 Issue 回報的脫敏環境與外掛設定。"
+   },
+   "diagnosticsPreview": {
+      "message": "預覽"
+   },
+   "diagnosticsPreviewTitle": {
+      "message": "診斷資訊預覽"
+   },
+   "diagnosticsPrivacyNote": {
+      "message": "分享前請先檢查。不包含提示詞、對話、帳號、憑證及私人網址。"
+   },
+   "diagnosticsTitle": {
+      "message": "問題診斷"
+   },
+   "downloadError": {
+      "message": "失敗"
+   },
+   "downloadInProgress": {
+      "message": "下載中..."
+   },
+   "downloadLargeWarning": {
+      "message": "大檔案警告"
+   },
+   "downloadMergeSuccess": {
+      "message": "✓ 下載合併成功"
+   },
+   "downloadProcessing": {
+      "message": "正在處理浮水印中"
+   },
+   "downloadSuccess": {
+      "message": "正在下載"
+   },
+   "downloadingOriginal": {
+      "message": "正在下載原始圖片"
+   },
+   "downloadingOriginalLarge": {
+      "message": "正在下載原始圖片（大檔案）"
+   },
+   "draftAutoSave": {
+      "message": "草稿自動儲存"
+   },
+   "draftAutoSaveHint": {
+      "message": "重新整理頁面或重新開啟對話時，自動儲存和恢復未送出的輸入內容"
+   },
+   "draggableTimeline": {
+      "message": "可拖曳時間軸"
+   },
+   "echartsCloseFullscreen": {
+      "message": "關閉（ESC）"
+   },
+   "echartsCodeButton": {
+      "message": "\u003C/> 程式碼"
+   },
+   "echartsDiagramButton": {
+      "message": "📊 圖表"
+   },
+   "echartsFullscreenButton": {
+      "message": "全螢幕"
+   },
+   "echartsFullscreenHint": {
+      "message": "按 ESC 關閉"
+   },
+   "editInputWidth": {
+      "message": "編輯輸入框寬度"
+   },
+   "editInputWidthNarrow": {
+      "message": "窄"
+   },
+   "editInputWidthWide": {
+      "message": "寬"
+   },
+   "enableAccountIsolation": {
+      "message": "啟用硬隔離（Hard Isolation）"
+   },
+   "enableAccountIsolationHint": {
+      "message": "依 Google 帳號嚴格隔離資料夾與雲端同步資料，避免任何跨帳號混用。"
+   },
+   "enableDefaultModelAutoApply": {
+      "message": "新對話時自動套用預設模型"
+   },
+   "enableDefaultModelAutoApplyHint": {
+      "message": "開始新對話時自動切換到您已加星號的預設模型與思考強度。若 Gemini 改版導致自動選擇失靈，關閉此項即可。"
+   },
+   "enableEchartsRendering": {
+      "message": "啟用 ECharts 圖表渲染"
+   },
+   "enableEchartsRenderingHint": {
+      "message": "自動將 ECharts 設定程式碼區塊轉換為互動式圖表"
+   },
+   "enableFolderFeature": {
+      "message": "啟用資料夾功能"
+   },
+   "enableFolderFloatingMode": {
+      "message": "使用浮動資料夾面板"
+   },
+   "enableFolderFloatingModeHint": {
+      "message": "以可拖曳的浮動視窗顯示資料夾，不再注入到側邊欄。"
+   },
+   "enableForkFeature": {
+      "message": "啟用對話分叉"
+   },
+   "enableForkFeatureHint": {
+      "message": "在 Gemini 對話中顯示 Fork 按鈕與分支序號"
+   },
+   "enableFormulaCopy": {
+      "message": "啟用公式複製"
+   },
+   "enableFormulaCopyHint": {
+      "message": "點擊公式時依所選格式複製。"
+   },
+   "enableHighlights": {
+      "message": "啟用醒目標記"
+   },
+   "enableHighlightsHint": {
+      "message": "標記選取的回答文字、選擇顏色，並記住上次使用的顏色。"
+   },
+   "enableInputCollapse": {
+      "message": "啟用輸入框摺疊"
+   },
+   "enableInputCollapseHint": {
+      "message": "輸入框為空時自動摺疊，獲得更多閱讀空間"
+   },
+   "enableMarkerLevel": {
+      "message": "啟用節點層級"
+   },
+   "enableMarkerLevelHint": {
+      "message": "右鍵點擊時間軸節點可設定其層級和折疊子節點"
+   },
+   "enableMermaidRendering": {
+      "message": "啟用 Mermaid 圖表轉譯"
+   },
+   "enableMermaidRenderingHint": {
+      "message": "自動將程式碼區塊中的 Mermaid 程式碼轉譯為圖表"
+   },
+   "enableOnAIStudio": {
+      "message": "在 AI Studio 上啟用"
+   },
+   "enableOnAIStudioHint": {
+      "message": "關閉後將停用 AI Studio 上的 Voyager 功能（Prompt Manager 不受影響）"
+   },
+   "enablePromptManagerOnSite": {
+      "message": "在 {site} 上開啟提示詞管理器"
+   },
+   "enablePromptManagerOnSiteHint": {
+      "message": "在此網站使用你儲存的提示詞。開啟時需要授權存取該網站。"
+   },
+   "enableQuoteReply": {
+      "message": "啟用引用回覆"
+   },
+   "enableQuoteReplyHint": {
+      "message": "在對話中選取文字時顯示懸浮按鈕，用於引用所選內容"
+   },
+   "enableShortcuts": {
+      "message": "啟用鍵盤快速鍵"
+   },
+   "enableTabTitleUpdate": {
+      "message": "同步分頁標題與對話"
+   },
+   "enableTabTitleUpdateHint": {
+      "message": "Gemini 官方已於 2026 年 6 月實作此功能，因此 Voyager 已停用此開關。"
+   },
+   "enableWaveDromRendering": {
+      "message": "啟用 WaveDrom 時序圖渲染"
+   },
+   "enableWaveDromRenderingHint": {
+      "message": "自動將程式碼區塊中的 WaveJSON 渲染為可互動的時序波形圖"
+   },
+   "experimentalLabel": {
+      "message": "實驗性"
+   },
+   "exportChatJson": {
+      "message": "匯出對話記錄"
+   },
+   "export_collecting_desc": {
+      "message": "請稍候…"
+   },
+   "export_collecting_title": {
+      "message": "收集對話中"
+   },
+   "export_dialog_safari_cmdp_hint": {
+      "message": "Safari 提示：請先點選下方「匯出」按鈕，稍等片刻，再按 ⌘P 選擇「儲存為 PDF」。"
+   },
+   "export_dialog_safari_markdown_hint": {
+      "message": "提醒：由於 Safari 限制，無法提取聊天記錄中的圖片，如需完整匯出，建議使用 PDF 匯出"
+   },
+   "export_dialog_select": {
+      "message": "選擇匯出格式："
+   },
+   "export_dialog_title": {
+      "message": "匯出對話"
+   },
+   "export_dialog_warning": {
+      "message": "⚠️ 點擊匯出後，系統將自動跳轉至首則訊息以載入完整內容。在此期間請勿操作，跳轉完成後將自動繼續匯出。"
+   },
+   "export_error_generic": {
+      "message": "匯出失敗：{error}"
+   },
+   "export_error_refresh_retry": {
+      "message": "因網路原因，圖片匯出失敗，請重新整理頁面後重試。"
+   },
+   "export_fontsize_label": {
+      "message": "字體大小"
+   },
+   "export_fontsize_preview": {
+      "message": "天地玄黃，宇宙洪荒。日月盈昃，辰宿列張。"
+   },
+   "export_format_image_description": {
+      "message": "單張 PNG 圖片，便於行動端分享。"
+   },
+   "export_format_json_description": {
+      "message": "開發者使用的機器可讀格式"
+   },
+   "export_format_markdown_description": {
+      "message": "清晰便攜的文字格式（推薦）"
+   },
+   "export_format_pdf_description": {
+      "message": "適合列印的格式（透過另存為 PDF）"
+   },
+   "export_image_progress": {
+      "message": "正在產生圖片..."
+   },
+   "export_image_width_label": {
+      "message": "匯出圖片寬度"
+   },
+   "export_image_width_medium": {
+      "message": "中 (平板)"
+   },
+   "export_image_width_narrow": {
+      "message": "窄 (手機)"
+   },
+   "export_image_width_wide": {
+      "message": "寬 (電腦)"
+   },
+   "export_markdown_prompt_heading": {
+      "message": "將提示詞用作回合標題"
+   },
+   "export_markdown_prompt_heading_hint": {
+      "message": "把每個使用者提示詞加入回合標題，並省略重複的「使用者」段落。"
+   },
+   "export_md_include_source_confirm": {
+      "message": "匯出內容包含網路搜尋圖片。是否在 Markdown 中包含圖片來源連結？"
+   },
+   "export_select_mode_count": {
+      "message": "已選擇 {count} 條"
+   },
+   "export_select_mode_empty": {
+      "message": "請至少選擇一條訊息進行匯出"
+   },
+   "export_select_mode_only_ai": {
+      "message": "僅選模型"
+   },
+   "export_select_mode_only_user": {
+      "message": "僅選用戶"
+   },
+   "export_select_mode_select_all": {
+      "message": "全選"
+   },
+   "export_select_mode_select_below": {
+      "message": "選擇下方訊息"
+   },
+   "export_select_mode_toggle": {
+      "message": "選擇訊息"
+   },
+   "export_speaker_ai_label": {
+      "message": "AI 的稱呼"
+   },
+   "export_speaker_assistant_default": {
+      "message": "助理"
+   },
+   "export_speaker_names": {
+      "message": "角色稱呼"
+   },
+   "export_speaker_user_default": {
+      "message": "使用者"
+   },
+   "export_speaker_user_label": {
+      "message": "你的稱呼"
+   },
+   "export_toast_safari_pdf_ready": {
+      "message": "現在可以按 Command + P 匯出 PDF。"
+   },
+   "extDescription": {
+      "message": "為 Gemini™、Claude™ 和 ChatGPT™ 打造更好用的工作空間：提示詞、閱讀工具、內容整理、匯出等功能。"
+   },
+   "extName": {
+      "message": "Voyager"
+   },
+   "extensionVersion": {
+      "message": "版本"
+   },
+   "fableVerifiedBadgeAlt": {
+      "message": "Fable 5 Verified"
+   },
+   "firstNode": {
+      "message": "第一輪"
+   },
+   "floatingFabLabel": {
+      "message": "開啟浮動資料夾"
+   },
+   "floatingModeNudgeBody": {
+      "message": "Voyager 找不到 Gemini 側邊欄，可能是頁面版面已變更。你仍然可以在浮動視窗中瀏覽資料夾。"
+   },
+   "floatingModeNudgeDismiss": {
+      "message": "暫時不用"
+   },
+   "floatingModeNudgeEnable": {
+      "message": "開啟浮動視窗"
+   },
+   "floatingModeNudgeTitle": {
+      "message": "側邊欄無法使用 — 在浮動視窗中開啟資料夾？"
+   },
+   "floatingPanelCancel": {
+      "message": "取消"
+   },
+   "floatingPanelClose": {
+      "message": "關閉"
+   },
+   "floatingPanelCloudSync": {
+      "message": "從雲端同步"
+   },
+   "floatingPanelCloudUpload": {
+      "message": "上傳到雲端"
+   },
+   "floatingPanelCollapseFolder": {
+      "message": "收合"
+   },
+   "floatingPanelColor": {
+      "message": "顏色"
+   },
+   "floatingPanelCreateFolder": {
+      "message": "建立資料夾"
+   },
+   "floatingPanelCreateSubfolder": {
+      "message": "建立子資料夾"
+   },
+   "floatingPanelDeleteConfirm": {
+      "message": "要刪除此資料夾及其所有內容嗎？"
+   },
+   "floatingPanelDeleteFolder": {
+      "message": "刪除"
+   },
+   "floatingPanelEmpty": {
+      "message": "尚無資料夾。"
+   },
+   "floatingPanelExpandFolder": {
+      "message": "展開"
+   },
+   "floatingPanelFolderNamePlaceholder": {
+      "message": "資料夾名稱"
+   },
+   "floatingPanelGestureHint": {
+      "message": "雙擊重新命名 · 右鍵可置頂 / 改色 / 刪除。"
+   },
+   "floatingPanelMoveHint": {
+      "message": "若要加入對話：打開對話的 ⋮ 選單 →「移動到資料夾」。"
+   },
+   "floatingPanelPinFolder": {
+      "message": "釘選"
+   },
+   "floatingPanelRemoveConversation": {
+      "message": "從資料夾移除"
+   },
+   "floatingPanelRenameFolder": {
+      "message": "重新命名"
+   },
+   "floatingPanelSave": {
+      "message": "儲存"
+   },
+   "floatingPanelStarConversation": {
+      "message": "加上星號"
+   },
+   "floatingPanelTitle": {
+      "message": "資料夾"
+   },
+   "floatingPanelUnpinFolder": {
+      "message": "取消釘選"
+   },
+   "floatingPanelUnstarConversation": {
+      "message": "取消星號"
+   },
+   "floatingPanelUntitled": {
+      "message": "未命名"
+   },
+   "flow": {
+      "message": "流動"
+   },
+   "folderActivityCoachmarkBody": {
+      "message": "依優先、今天與最近幾天彙整進行中的對話，不改變它們原本所在的資料夾。"
+   },
+   "folderActivityCoachmarkTitle": {
+      "message": "新增：Activity 注意力檢視"
+   },
+   "folderActivityCoachmarkToggle": {
+      "message": "使用 Activity 檢視"
+   },
+   "folderAsProject_collapse": {
+      "message": "收合"
+   },
+   "folderAsProject_description": {
+      "message": "在新對話頁面顯示資料夾選擇器，首次傳送時自動將對話分配到所選資料夾"
+   },
+   "folderAsProject_editInstructions": {
+      "message": "編輯指令"
+   },
+   "folderAsProject_enable": {
+      "message": "啟用資料夾作為專案"
+   },
+   "folderAsProject_expand": {
+      "message": "展開"
+   },
+   "folderAsProject_noFolder": {
+      "message": "不選擇資料夾"
+   },
+   "folderAsProject_selectFolder": {
+      "message": "選擇資料夾…"
+   },
+   "folderAsProject_setInstructions": {
+      "message": "設定指令"
+   },
+   "folderManager_dataLossWarning": {
+      "message": "⚠️ 警告：無法載入資料夾資料。您的資料夾可能已損壞。請檢查瀏覽器主控台以取得詳細資訊，並在可用時嘗試從備份還原。"
+   },
+   "folderOptions": {
+      "message": "資料夾選項"
+   },
+   "folderSearchCoachmarkBody": {
+      "message": "直接在資料夾區域搜尋資料夾和對話標題。"
+   },
+   "folderSearchCoachmarkTitle": {
+      "message": "新增：資料夾搜尋"
+   },
+   "folderSearchCoachmarkToggle": {
+      "message": "顯示資料夾搜尋"
+   },
+   "folderSpacing": {
+      "message": "資料夾間距"
+   },
+   "folderSpacingCompact": {
+      "message": "緊湊"
+   },
+   "folderSpacingSpacious": {
+      "message": "寬鬆"
+   },
+   "folderTreeIndent": {
+      "message": "子資料夾縮排"
+   },
+   "folderTreeIndentCompact": {
+      "message": "更窄"
+   },
+   "folderTreeIndentSpacious": {
+      "message": "更寬"
+   },
+   "folder_activity_empty": {
+      "message": "資料夾中還沒有對話"
+   },
+   "folder_activity_priority": {
+      "message": "優先"
+   },
+   "folder_activity_today": {
+      "message": "今天"
+   },
+   "folder_activity_top_level": {
+      "message": "頂層"
+   },
+   "folder_activity_turn_off": {
+      "message": "關閉動態檢視"
+   },
+   "folder_activity_turn_on": {
+      "message": "開啟動態檢視"
+   },
+   "folder_activity_yesterday": {
+      "message": "昨天"
+   },
+   "folder_anchor_move_above_notebooks": {
+      "message": "將資料夾移到 Notebooks 上方"
+   },
+   "folder_anchor_move_above_recents": {
+      "message": "將資料夾移到 Recents 上方"
+   },
+   "folder_batch_remove_confirm": {
+      "message": "確定要從此資料夾移除 {count} 個已選對話嗎？"
+   },
+   "folder_change_color": {
+      "message": "更改顏色"
+   },
+   "folder_cloud": {
+      "message": "雲端同步"
+   },
+   "folder_cloud_sync": {
+      "message": "從雲端同步"
+   },
+   "folder_cloud_upload": {
+      "message": "上傳到雲端"
+   },
+   "folder_color_blue": {
+      "message": "藍色"
+   },
+   "folder_color_custom": {
+      "message": "自定義"
+   },
+   "folder_color_default": {
+      "message": "預設"
+   },
+   "folder_color_green": {
+      "message": "綠色"
+   },
+   "folder_color_orange": {
+      "message": "橙色"
+   },
+   "folder_color_pink": {
+      "message": "粉紅色"
+   },
+   "folder_color_purple": {
+      "message": "紫色"
+   },
+   "folder_color_red": {
+      "message": "紅色"
+   },
+   "folder_color_yellow": {
+      "message": "黃色"
+   },
+   "folder_create": {
+      "message": "建立資料夾"
+   },
+   "folder_create_subfolder": {
+      "message": "建立子資料夾"
+   },
+   "folder_delete": {
+      "message": "刪除"
+   },
+   "folder_delete_confirm": {
+      "message": "確定刪除此資料夾及其所有內容嗎？"
+   },
+   "folder_empty": {
+      "message": "暫無資料夾"
+   },
+   "folder_export": {
+      "message": "匯出資料夾"
+   },
+   "folder_export_success": {
+      "message": "✓ 資料夾匯出成功"
+   },
+   "folder_filter_current_user": {
+      "message": "僅顯示目前帳號"
+   },
+   "folder_import": {
+      "message": "匯入資料夾"
+   },
+   "folder_import_confirm_overwrite": {
+      "message": "這將取代所有現有資料夾。系統將建立備份。是否繼續？"
+   },
+   "folder_import_error": {
+      "message": "✗ 匯入失敗：{error}"
+   },
+   "folder_import_export": {
+      "message": "匯入/匯出資料夾"
+   },
+   "folder_import_invalid_format": {
+      "message": "檔案格式無效。請選擇有效的資料夾設定檔。"
+   },
+   "folder_import_merge": {
+      "message": "與現有資料夾合併"
+   },
+   "folder_import_overwrite": {
+      "message": "覆蓋現有資料夾"
+   },
+   "folder_import_paste_json": {
+      "message": "或直接貼上 JSON"
+   },
+   "folder_import_paste_placeholder": {
+      "message": "在此貼上 JSON..."
+   },
+   "folder_import_select_file": {
+      "message": "選擇要匯入的 JSON 檔案"
+   },
+   "folder_import_strategy": {
+      "message": "匯入策略："
+   },
+   "folder_import_success": {
+      "message": "✓ 已匯入 {folders} 個資料夾，{conversations} 個對話"
+   },
+   "folder_import_success_skipped": {
+      "message": "✓ 已匯入 {folders} 個資料夾，{conversations} 個對話（略過 {skipped} 個重複項）"
+   },
+   "folder_import_title": {
+      "message": "匯入資料夾設定"
+   },
+   "folder_item_font_size": {
+      "message": "字級"
+   },
+   "folder_item_font_size_decrease": {
+      "message": "縮小"
+   },
+   "folder_item_font_size_increase": {
+      "message": "放大"
+   },
+   "folder_manage_in_library": {
+      "message": "到 Library 管理"
+   },
+   "folder_multi_select_count": {
+      "message": "已選 {count} 個"
+   },
+   "folder_multi_select_exit": {
+      "message": "結束多選模式"
+   },
+   "folder_name_prompt": {
+      "message": "輸入資料夾名稱："
+   },
+   "folder_new_chat_in_folder": {
+      "message": "在此資料夾新增對話"
+   },
+   "folder_pin": {
+      "message": "置頂資料夾"
+   },
+   "folder_remove_conversation": {
+      "message": "從資料夾中移除"
+   },
+   "folder_remove_conversation_action": {
+      "message": "移除"
+   },
+   "folder_remove_conversation_confirm": {
+      "message": "從此資料夾中移除「{title}」？"
+   },
+   "folder_rename": {
+      "message": "重新命名"
+   },
+   "folder_rename_prompt": {
+      "message": "輸入新名稱："
+   },
+   "folder_save_error": {
+      "message": "無法儲存資料夾變更，請再試一次。"
+   },
+   "folder_search_empty": {
+      "message": "沒有符合的資料夾或對話"
+   },
+   "folder_search_mode_folder": {
+      "message": "僅資料夾"
+   },
+   "folder_search_placeholder": {
+      "message": "搜尋資料夾和對話"
+   },
+   "folder_settings": {
+      "message": "資料夾設定"
+   },
+   "folder_sort": {
+      "message": "對話排序"
+   },
+   "folder_sort_manual": {
+      "message": "手動排序"
+   },
+   "folder_sort_recent": {
+      "message": "最近開啟"
+   },
+   "folder_sort_recent_drag_hint": {
+      "message": "請切換到「手動排序」後再調整資料夾內的對話順序。"
+   },
+   "folder_title": {
+      "message": "資料夾"
+   },
+   "folder_uncategorized": {
+      "message": "未分類"
+   },
+   "folder_unpin": {
+      "message": "取消置頂"
+   },
+   "foldersHide": {
+      "message": "隱藏資料夾"
+   },
+   "foldersShow": {
+      "message": "顯示資料夾"
+   },
+   "forkBranch": {
+      "message": "Branch"
+   },
+   "forkCancel": {
+      "message": "Cancel"
+   },
+   "forkConfirm": {
+      "message": "Fork conversation from this point?"
+   },
+   "forkConfirmBtn": {
+      "message": "Fork"
+   },
+   "forkConversation": {
+      "message": "Fork"
+   },
+   "forkCurrent": {
+      "message": "Current"
+   },
+   "forkDeleteData": {
+      "message": "刪除此分支"
+   },
+   "forkDeleteDataConfirm": {
+      "message": "刪除此分支關聯？只會移除 Voyager 的分支中繼資料，不會刪除任何對話。"
+   },
+   "forkManualUploadHint": {
+      "message": "請在 2 分鐘內將 {filename} 拖入 Gemini 並送出，即可建立分支。"
+   },
+   "forkManualUploadPrompt": {
+      "message": "我已上傳 {filename}，這是上一段對話的上下文。請把附件作為背景資料，回答我下面的新問題。\n\n新問題：\n"
+   },
+   "forkMarkdownBtn": {
+      "message": "下載 MD"
+   },
+   "forkOriginal": {
+      "message": "Original"
+   },
+   "forkPasteHint": {
+      "message": "Press Enter to send and create the fork"
+   },
+   "forkPreparing": {
+      "message": "Preparing fork..."
+   },
+   "formulaCopyFormat": {
+      "message": "公式複製格式"
+   },
+   "formulaCopyFormatHint": {
+      "message": "選擇點擊公式時複製的格式"
+   },
+   "formulaCopyFormatLatex": {
+      "message": "LaTeX"
+   },
+   "formulaCopyFormatNoDollar": {
+      "message": "LaTeX (純文字，無 $ 符號)"
+   },
+   "formulaCopyFormatNotion": {
+      "message": "Notion (雙$格式)"
+   },
+   "formulaCopyFormatUnicodeMath": {
+      "message": "MathML (Word)"
+   },
+   "formula_copied": {
+      "message": "✓ 公式已複製"
+   },
+   "formula_copy_failed": {
+      "message": "✗ 複製失敗"
+   },
+   "geminiOnlyNotice": {
+      "message": "預設僅在 Gemini（含企業版）和 AI Studio 生效。想在其他網站使用提示詞管理器，請在下方新增並授權。"
+   },
+   "gemsHide": {
+      "message": "隱藏 Gems"
+   },
+   "gemsShow": {
+      "message": "顯示 Gems"
+   },
+   "gemsSidebarCount": {
+      "message": "側欄中顯示的最近 Gems"
+   },
+   "gemsSidebarCountMany": {
+      "message": "更多"
+   },
+   "gemsSidebarCountOff": {
+      "message": "關閉"
+   },
+   "generalOptions": {
+      "message": "一般選項"
+   },
+   "googleImageCorrupted": {
+      "message": "Google 傳回的原圖已損壞（並非 Voyager 導致）；下載結果可能模糊或缺少內容"
+   },
+   "hideArchivedConversations": {
+      "message": "隱藏已歸檔對話"
+   },
+   "hideArchivedNudgeBody": {
+      "message": "Voyager 支援自動隱藏已歸入資料夾的對話，讓側邊欄只保留進行中的內容。對話不會被刪除，隨時可在資料夾中檢視。"
+   },
+   "hideArchivedNudgeDismiss": {
+      "message": "暫不開啟"
+   },
+   "hideArchivedNudgeEnable": {
+      "message": "立即開啟"
+   },
+   "hideArchivedNudgeFootnote": {
+      "message": "可在擴充功能彈窗 → 資料夾選項中關閉此功能。"
+   },
+   "hideArchivedNudgeTitle": {
+      "message": "整理你的側邊欄"
+   },
+   "hideInputHalo": {
+      "message": "隱藏輸入框光暈"
+   },
+   "hideInputHaloHint": {
+      "message": "隱藏 Gemini 輸入框背後的藍色徑向漸層光暈"
+   },
+   "hideOuterContainer": {
+      "message": "隱藏外部容器"
+   },
+   "hidePromptManager": {
+      "message": "隱藏提示詞管理器"
+   },
+   "hidePromptManagerHint": {
+      "message": "隱藏頁面上的提示詞管理器懸浮球"
+   },
+   "highlightAction": {
+      "message": "醒目標示"
+   },
+   "highlightAriaLabel": {
+      "message": "已儲存的醒目標示。開啟註解。"
+   },
+   "highlightCloudSync": {
+      "message": "同步醒目標示"
+   },
+   "highlightCloudSyncHint": {
+      "message": "將醒目標示儲存在依帳號隔離的獨立 Drive 檔案中。啟用 Drive 同步後預設包含醒目標示，並一律安全合併。"
+   },
+   "highlightColor": {
+      "message": "醒目標示顏色"
+   },
+   "highlightCustomColor": {
+      "message": "自訂醒目標示顏色"
+   },
+   "highlightDeleteFailed": {
+      "message": "無法刪除醒目標示"
+   },
+   "highlightImportSuccess": {
+      "message": "已匯入 {count} 則醒目標示"
+   },
+   "highlightNotePlaceholder": {
+      "message": "新增備註（選填）"
+   },
+   "highlightSaveFailed": {
+      "message": "無法儲存醒目標示"
+   },
+   "highlightSaved": {
+      "message": "醒目標示已儲存"
+   },
+   "highlightTimelineAriaLabel": {
+      "message": "開啟已儲存的醒目標示"
+   },
+   "highlightTooLong": {
+      "message": "選取內容太長，請縮小範圍。"
+   },
+   "hoursAgo": {
+      "message": "小時前"
+   },
+   "ideOffline": {
+      "message": "IDE 離線"
+   },
+   "ideOnline": {
+      "message": "IDE 線上"
+   },
+   "inputCollapseOptions": {
+      "message": "輸入選項"
+   },
+   "inputCollapsePlaceholder": {
+      "message": "傳送訊息給 Gemini"
+   },
+   "inputCollapseShortcutHint": {
+      "message": "{modifier}+I 展開"
+   },
+   "inputVimMode": {
+      "message": "輸入 Vim Mode"
+   },
+   "inputVimModeHint": {
+      "message": "在提問框內用 i/Escape 切換插入/普通模式，用 v 選取，並支援 Vim 移動"
+   },
+   "invalidUrl": {
+      "message": "URL 格式無效"
+   },
+   "jump": {
+      "message": "跳躍"
+   },
+   "justNow": {
+      "message": "剛剛"
+   },
+   "keyboardShortcuts": {
+      "message": "鍵盤快速鍵"
+   },
+   "language": {
+      "message": "語言"
+   },
+   "lastNode": {
+      "message": "最後一輪"
+   },
+   "lastSynced": {
+      "message": "上次同步：{time}"
+   },
+   "lastUploaded": {
+      "message": "上次上傳：{time}"
+   },
+   "latestVersionLabel": {
+      "message": "最新"
+   },
+   "loading": {
+      "message": "載入中..."
+   },
+   "minutesAgo": {
+      "message": "分鐘前"
+   },
+   "modifierAlt": {
+      "message": "Alt"
+   },
+   "modifierCtrl": {
+      "message": "Ctrl"
+   },
+   "modifierMeta": {
+      "message": "Cmd/Win"
+   },
+   "modifierNone": {
+      "message": "無"
+   },
+   "modifierShift": {
+      "message": "Shift"
+   },
+   "moveSectionDown": {
+      "message": "下移"
+   },
+   "moveSectionUp": {
+      "message": "上移"
+   },
+   "nanobananaBadgeRecommended": {
+      "message": "推薦"
+   },
+   "nanobananaBadgeUnstable": {
+      "message": "不穩定"
+   },
+   "nanobananaDownloadHint": {
+      "message": "按下下載按鈕時，儲存的檔案會自動移除浮水印。"
+   },
+   "nanobananaDownloadLabel": {
+      "message": "下載時移除浮水印"
+   },
+   "nanobananaDownloadTooltip": {
+      "message": "下載無浮水印圖片 (Image Refinement)"
+   },
+   "nanobananaOptions": {
+      "message": "Image Refinement 選項"
+   },
+   "nanobananaPreviewHint": {
+      "message": "同時處理頁面上預覽的圖片。速度較慢，處理過程中圖片可能會短暫閃一下。"
+   },
+   "nanobananaPreviewLabel": {
+      "message": "預覽時移除浮水印"
+   },
+   "neverSynced": {
+      "message": "從未同步"
+   },
+   "neverUploaded": {
+      "message": "從未上傳"
+   },
+   "newVersionAvailable": {
+      "message": "發現新版本"
+   },
+   "nextNode": {
+      "message": "下一個節點"
+   },
+   "noStarredMessages": {
+      "message": "暫無星號標記訊息"
+   },
+   "notebooksHide": {
+      "message": "隱藏筆記本"
+   },
+   "notebooksShow": {
+      "message": "顯示筆記本"
+   },
+   "officialDocs": {
+      "message": "官方文件"
+   },
+   "openFloatingFolderOnStartup": {
+      "message": "進入時自動開啟浮動面板"
+   },
+   "openFloatingFolderOnStartupHint": {
+      "message": "關閉後，進入 Gemini 時只顯示浮動按鈕，需要時點擊按鈕開啟資料夾。"
+   },
+   "openOptionsPage": {
+      "message": "開啟選項頁面"
+   },
+   "optionsComingSoon": {
+      "message": "更多選項即將推出..."
+   },
+   "optionsPageSubtitle": {
+      "message": "擴充功能選項"
+   },
+   "permissionDenied": {
+      "message": "權限被拒絕。請允許存取此網站。"
+   },
+   "permissionRequestFailed": {
+      "message": "要求權限失敗，請重試或在擴充功能設定中手動授權。"
+   },
+   "persistentExportToolbar": {
+      "message": "顯示懸浮匯出按鈕"
+   },
+   "persistentExportToolbarHint": {
+      "message": "當 Gemini 頂列不再提供匯出入口時，於右上角顯示匯出按鈕。關閉即可隱藏。"
+   },
+   "pinTimelinePreview": {
+      "message": "固定預覽面板"
+   },
+   "pinTimelinePreviewHint": {
+      "message": "讓時間軸旁邊的預覽面板保持常駐展開。"
+   },
+   "platformAIStudio": {
+      "message": "AI Studio"
+   },
+   "platformGemini": {
+      "message": "Gemini"
+   },
+   "pluginChangelogLabel": {
+      "message": "更新內容："
+   },
+   "pluginGrantRequiredAccess": {
+      "message": "授予所需網站存取權限"
+   },
+   "pluginNeedsNewerVoyager": {
+      "message": "需要 Voyager 外掛引擎 {engine}"
+   },
+   "pluginNeedsSiteAdapterUpdate": {
+      "message": "需要更新後的 {site} 配接器"
+   },
+   "pluginNeedsVoyagerUpdate": {
+      "message": "需要更新版本的 Voyager 才能執行"
+   },
+   "pluginNoEffectOnPage": {
+      "message": "在此頁面上找不到可處理的內容"
+   },
+   "pluginPermissionDenied": {
+      "message": "網站權限遭拒，外掛無法運作。"
+   },
+   "pluginSourceBuiltin": {
+      "message": "內建"
+   },
+   "pluginSourceBundled": {
+      "message": "預裝"
+   },
+   "pluginSourceOnline": {
+      "message": "線上目錄"
+   },
+   "pluginUnsupportedPlatform": {
+      "message": "此瀏覽器不支援——無法授予此外掛所需的網站權限。"
+   },
+   "pluginUpdateAfterReload": {
+      "message": "更新 {version} 將在重新載入頁面後生效"
+   },
+   "pluginUpdateNeedsNewerVoyager": {
+      "message": "{version} 更新需要較新版本的 Voyager。"
+   },
+   "pluginUpdatedBadge": {
+      "message": "已更新"
+   },
+   "pluginViewSource": {
+      "message": "原始碼"
+   },
+   "pluginsCheckInterval": {
+      "message": "檢查頻率"
+   },
+   "pluginsDescription": {
+      "message": "啟用強化其他 AI 網站的外掛。開啟時會要求該網站的存取權限。已啟用的外掛會向 voyager.nagi.fun 檢查更新。"
+   },
+   "pluginsEmpty": {
+      "message": "暫無可用外掛。"
+   },
+   "pluginsIntervalDaily": {
+      "message": "24 小時"
+   },
+   "pluginsIntervalHourly": {
+      "message": "1 小時"
+   },
+   "pluginsIntervalManual": {
+      "message": "僅手動"
+   },
+   "pluginsIntervalSixHours": {
+      "message": "6 小時"
+   },
+   "pluginsLastChecked": {
+      "message": "上次檢查：{time}"
+   },
+   "pluginsLoading": {
+      "message": "正在載入外掛…"
+   },
+   "pluginsNeverChecked": {
+      "message": "尚未檢查"
+   },
+   "pluginsNoOnlineCatalog": {
+      "message": "此網站尚無線上目錄。"
+   },
+   "pluginsOnlineUpdates": {
+      "message": "外掛線上更新"
+   },
+   "pluginsOnlineUpdatesHint": {
+      "message": "會向 voyager.nagi.fun 查詢此網站的外掛更新——只傳送網站名稱，不傳送 Cookie 或頁面內容。關閉後，只有上方的重新整理按鈕會連線。"
+   },
+   "pluginsRefresh": {
+      "message": "立即檢查外掛更新"
+   },
+   "pluginsTitle": {
+      "message": "外掛"
+   },
+   "pm_add": {
+      "message": "新增"
+   },
+   "pm_all_tags": {
+      "message": "全部"
+   },
+   "pm_backup": {
+      "message": "本機備份"
+   },
+   "pm_backup_cancelled": {
+      "message": "備份已取消"
+   },
+   "pm_backup_error": {
+      "message": "✗ 備份失敗"
+   },
+   "pm_backup_hint_options": {
+      "message": "功能已整合在 Gemini 頁面的提示詞管理器中。"
+   },
+   "pm_backup_note": {
+      "message": "備份將包含所有提示詞和資料夾，並儲存在帶時間戳記的資料夾中（格式：backup-YYYYMMDD-HHMMSS）"
+   },
+   "pm_backup_step1": {
+      "message": "開啟 Gemini 頁面（gemini.google.com）"
+   },
+   "pm_backup_step2": {
+      "message": "點擊右下角的擴充功能圖示開啟提示詞管理器"
+   },
+   "pm_backup_step3": {
+      "message": "點擊 \"💾 本機備份\" 按鈕，選擇備份資料夾"
+   },
+   "pm_backup_tooltip": {
+      "message": "將提示詞和資料夾備份到帶時間戳記的資料夾"
+   },
+   "pm_cancel": {
+      "message": "取消"
+   },
+   "pm_collapse": {
+      "message": "收起"
+   },
+   "pm_convert_braces": {
+      "message": "把 {name} 轉成 {{name}}"
+   },
+   "pm_copied": {
+      "message": "已複製"
+   },
+   "pm_copy": {
+      "message": "複製"
+   },
+   "pm_delete": {
+      "message": "刪除"
+   },
+   "pm_delete_confirm": {
+      "message": "確定刪除該 prompt 嗎？"
+   },
+   "pm_deleted": {
+      "message": "已刪除"
+   },
+   "pm_duplicate": {
+      "message": "重複的 prompt"
+   },
+   "pm_edit": {
+      "message": "編輯"
+   },
+   "pm_empty": {
+      "message": "暫無 prompt"
+   },
+   "pm_expand": {
+      "message": "展開"
+   },
+   "pm_export": {
+      "message": "匯出"
+   },
+   "pm_export_format": {
+      "message": "匯出格式"
+   },
+   "pm_fill_copy": {
+      "message": "複製"
+   },
+   "pm_fill_insert": {
+      "message": "插入"
+   },
+   "pm_fill_keep_raw": {
+      "message": "保持原樣"
+   },
+   "pm_fill_title": {
+      "message": "填寫變數"
+   },
+   "pm_import": {
+      "message": "匯入"
+   },
+   "pm_import_empty": {
+      "message": "匯入檔案中沒有 prompt"
+   },
+   "pm_import_invalid": {
+      "message": "檔案格式不正確"
+   },
+   "pm_import_success": {
+      "message": "已匯入 {count} 條"
+   },
+   "pm_inserted": {
+      "message": "已插入"
+   },
+   "pm_lock": {
+      "message": "鎖定位置"
+   },
+   "pm_name_conflict_badge": {
+      "message": "名稱重複——重新命名後可使用 /"
+   },
+   "pm_name_duplicate": {
+      "message": "Prompt 名稱已存在"
+   },
+   "pm_name_placeholder": {
+      "message": "備註名稱"
+   },
+   "pm_name_required": {
+      "message": "必須填寫 Prompt 名稱"
+   },
+   "pm_open_prompt_manager": {
+      "message": "開啟提示詞管理器"
+   },
+   "pm_pin": {
+      "message": "置頂"
+   },
+   "pm_prompt_manager": {
+      "message": "提示詞管理器"
+   },
+   "pm_prompt_placeholder": {
+      "message": "Prompt 文字"
+   },
+   "pm_reorder": {
+      "message": "拖曳調整順序（↑/↓ 鍵）"
+   },
+   "pm_save": {
+      "message": "儲存"
+   },
+   "pm_saved": {
+      "message": "已儲存"
+   },
+   "pm_search_placeholder": {
+      "message": "搜尋 prompt 或標籤"
+   },
+   "pm_sent_chip_hint": {
+      "message": "點擊查看實際送出的內容"
+   },
+   "pm_settings": {
+      "message": "設定"
+   },
+   "pm_settings_fallback": {
+      "message": "請點擊瀏覽器工具列中的擴充功能圖示開啟設定"
+   },
+   "pm_settings_tooltip": {
+      "message": "調整擴充功能設定"
+   },
+   "pm_starred_library": {
+      "message": "收藏庫"
+   },
+   "pm_starred_load_error": {
+      "message": "無法載入星號內容"
+   },
+   "pm_starred_no_results": {
+      "message": "沒有符合搜尋的星號內容"
+   },
+   "pm_starred_open": {
+      "message": "開啟星號內容"
+   },
+   "pm_starred_search_placeholder": {
+      "message": "搜尋收藏內容"
+   },
+   "pm_starred_untitled": {
+      "message": "未命名對話"
+   },
+   "pm_tags_placeholder": {
+      "message": "標籤（逗號分隔）"
+   },
+   "pm_theme_dark": {
+      "message": "切換至深色模式"
+   },
+   "pm_theme_light": {
+      "message": "切換至淺色模式"
+   },
+   "pm_title": {
+      "message": "Voyager"
+   },
+   "pm_unlock": {
+      "message": "取消鎖定"
+   },
+   "pm_unpin": {
+      "message": "取消置頂"
+   },
+   "pm_view_comfortable": {
+      "message": "切換為舒適檢視"
+   },
+   "pm_view_compact": {
+      "message": "切換為緊湊列表"
+   },
+   "popupPinHint": {
+      "message": "把 Voyager 釘選到工具列，下次少點一步。"
+   },
+   "popupPinHintDismiss": {
+      "message": "關閉"
+   },
+   "popupSettingsSearchClear": {
+      "message": "清除搜尋"
+   },
+   "popupSettingsSearchNoResults": {
+      "message": "沒有符合的設定"
+   },
+   "popupSettingsSearchPlaceholder": {
+      "message": "搜尋設定"
+   },
+   "preventAutoScroll": {
+      "message": "防自動跳轉"
+   },
+   "preventAutoScrollHint": {
+      "message": "閱讀較早內容時保持目前位置；開啟或切換對話後仍允許短暫跳到最新訊息"
+   },
+   "previousNode": {
+      "message": "上一個節點"
+   },
+   "promptCloudError": {
+      "message": "雲端同步失敗，請確認已登入 Google Drive。"
+   },
+   "promptCloudPull": {
+      "message": "拉取（合併）"
+   },
+   "promptCloudPullEmpty": {
+      "message": "雲端還沒有提示詞"
+   },
+   "promptCloudPullSuccess": {
+      "message": "已從雲端合併 {count} 則提示詞"
+   },
+   "promptCloudPush": {
+      "message": "上傳（合併）"
+   },
+   "promptCloudPushSuccess": {
+      "message": "已上傳合併後的 {count} 則提示詞到雲端"
+   },
+   "promptDataMigration": {
+      "message": "提示詞資料"
+   },
+   "promptDataMigrationHint": {
+      "message": "將已儲存的提示詞匯出或匯入為本機 JSON 檔案。"
+   },
+   "promptExportError": {
+      "message": "匯出失敗"
+   },
+   "promptExportSuccess": {
+      "message": "已匯出 {count} 則提示詞"
+   },
+   "promptHistoryCancel": {
+      "message": "取消"
+   },
+   "promptHistoryClear": {
+      "message": "清空"
+   },
+   "promptHistoryClearConfirm": {
+      "message": "清空目前 Gemini 帳號的提示詞歷史？"
+   },
+   "promptHistoryCopied": {
+      "message": "已複製"
+   },
+   "promptHistoryCopy": {
+      "message": "複製"
+   },
+   "promptHistoryCopyFailed": {
+      "message": "複製失敗"
+   },
+   "promptHistoryDelete": {
+      "message": "刪除"
+   },
+   "promptHistoryEdited": {
+      "message": "已修改"
+   },
+   "promptHistoryEmpty": {
+      "message": "暫無提示詞歷史"
+   },
+   "promptHistoryEnabledHint": {
+      "message": "在此裝置上按 Gemini 帳號分別儲存已傳送和已更新的提示詞。"
+   },
+   "promptHistoryInsert": {
+      "message": "插入"
+   },
+   "promptHistoryInsertFailed": {
+      "message": "插入失敗"
+   },
+   "promptHistoryInserted": {
+      "message": "已插入"
+   },
+   "promptHistorySent": {
+      "message": "已傳送"
+   },
+   "promptHistoryStorageFailed": {
+      "message": "提示詞歷史儲存失敗，請檢查擴充功能儲存空間。"
+   },
+   "promptHistoryTitle": {
+      "message": "提示詞歷史"
+   },
+   "promptImportError": {
+      "message": "匯入失敗"
+   },
+   "promptInsertOnClick": {
+      "message": "點擊時直接插入提示詞"
+   },
+   "promptInsertOnClickHint": {
+      "message": "開啟後，點擊提示詞會直接插入 Gemini 輸入框。關閉時維持預設複製行為。"
+   },
+   "promptManagerOptions": {
+      "message": "提示詞管理器"
+   },
+   "promptNameConflictsDetected": {
+      "message": "已保留全部 Prompt；其中 {count} 個名稱重複，重新命名後才能使用 / 快速插入"
+   },
+   "promptReorderCoachmarkBody": {
+      "message": "拖曳列上的握把即可調整順序；點右側的星號可以把常用的提示詞固定在最上面。"
+   },
+   "promptReorderCoachmarkTitle": {
+      "message": "新功能：幫提示詞排個序"
+   },
+   "quoteReply": {
+      "message": "引用回覆"
+   },
+   "remoteAnnouncementDefaultTitle": {
+      "message": "Voyager 公告"
+   },
+   "remoteAnnouncementDismiss": {
+      "message": "關閉"
+   },
+   "remoteAnnouncementNotification": {
+      "message": "遠端公告通知"
+   },
+   "remoteAnnouncementNotificationHint": {
+      "message": "Voyager 會在本機定時讀取公開 GitHub JSON 公告，只顯示文字/連結提醒。它不能遠端注入或執行程式碼，也不能控制你的電腦。"
+   },
+   "remoteAnnouncementOpen": {
+      "message": "開啟"
+   },
+   "remoteAnnouncementSystemPermissionCta": {
+      "message": "啟用系統提醒"
+   },
+   "removeFromStarred": {
+      "message": "取消星號標記"
+   },
+   "removeWebsite": {
+      "message": "移除"
+   },
+   "resetPosition": {
+      "message": "重設位置"
+   },
+   "resetShortcuts": {
+      "message": "恢復預設"
+   },
+   "resetTimelinePosition": {
+      "message": "重設時間軸位置"
+   },
+   "responseCompleteForegroundToast": {
+      "message": "新回覆已完成"
+   },
+   "responseCompleteNotification": {
+      "message": "Gemini 思考完成通知"
+   },
+   "responseCompleteNotificationHint": {
+      "message": "當 Gemini 完整輸出回答後，傳送系統通知。"
+   },
+   "responseCompleteNotificationHintSafari": {
+      "message": "在 Safari 上，此系統通知由 Gemini Voyager macOS App 傳送。"
+   },
+   "responseCompleteNotificationMessage": {
+      "message": "Gemini 思考完成"
+   },
+   "safariEnterFix": {
+      "message": "修復 Safari Enter 鍵"
+   },
+   "safariEnterFixHint": {
+      "message": "按一次 Enter 即可傳送訊息（修復 Safari 需按兩次 Enter 的問題）"
+   },
+   "safariUpdateNotSynced": {
+      "message": "更新源尚未同步，請幾小時後再試"
+   },
+   "savedLibraryAll": {
+      "message": "全部"
+   },
+   "savedLibraryEmpty": {
+      "message": "尚無收藏內容"
+   },
+   "savedLibraryHighlights": {
+      "message": "醒目標示"
+   },
+   "savedLibraryNoHighlights": {
+      "message": "尚無醒目標示"
+   },
+   "savedLibrarySearchPlaceholder": {
+      "message": "搜尋星號與醒目標示"
+   },
+   "savedLibraryStars": {
+      "message": "星號"
+   },
+   "scrollMode": {
+      "message": "捲動模式"
+   },
+   "setAsDefaultModel": {
+      "message": "設為新對話的預設模型"
+   },
+   "setAsDefaultThinkingLevel": {
+      "message": "設為預設思考強度"
+   },
+   "shortcutKey": {
+      "message": "按鍵"
+   },
+   "shortcutModifiers": {
+      "message": "修飾鍵"
+   },
+   "shortcutsDescription": {
+      "message": "使用鍵盤快速鍵導覽時間軸節點"
+   },
+   "shortcutsResetSuccess": {
+      "message": "快速鍵已恢復預設設定"
+   },
+   "showFolderSearch": {
+      "message": "顯示資料夾搜尋"
+   },
+   "showHighlightTimelineMarkers": {
+      "message": "在時間軸顯示醒目標記位置"
+   },
+   "showHighlightTimelineMarkersHint": {
+      "message": "為每個已儲存的醒目標記顯示彩色位置。關閉後醒目標記本身仍會保留。"
+   },
+   "showMessageTimestamps": {
+      "message": "顯示訊息時間"
+   },
+   "showMessageTimestampsHint": {
+      "message": "顯示每則訊息的發送時間"
+   },
+   "sidebarAutoHide": {
+      "message": "側邊欄自動收起"
+   },
+   "sidebarAutoHideHint": {
+      "message": "滑鼠離開時自動收起側邊欄，滑鼠進入時展開"
+   },
+   "sidebarCollapseNudgeBody": {
+      "message": "側邊欄會保留一條細欄，隨時點擊它即可重新展開這個區域。"
+   },
+   "sidebarCollapseNudgeDismiss": {
+      "message": "知道了"
+   },
+   "sidebarCollapseNudgeTitle": {
+      "message": "摺疊後還能找回來"
+   },
+   "sidebarFullHide": {
+      "message": "完全隱藏側邊欄"
+   },
+   "sidebarFullHideHint": {
+      "message": "收起時完全隱藏側邊欄"
+   },
+   "sidebarWidth": {
+      "message": "側邊欄寬度"
+   },
+   "sidebarWidthNarrow": {
+      "message": "窄"
+   },
+   "sidebarWidthWide": {
+      "message": "寬"
+   },
+   "signInWithGoogle": {
+      "message": "使用 Google 登入"
+   },
+   "signOut": {
+      "message": "登出"
+   },
+   "slashPromptCoachmarkBody": {
+      "message": "在 Gemini 輸入框中輸入 /，即可快速插入已儲存的提示詞。"
+   },
+   "slashPromptCoachmarkTitle": {
+      "message": "新功能：斜線提示詞插入"
+   },
+   "slashPromptCoachmarkToggle": {
+      "message": "啟用斜線提示詞插入"
+   },
+   "slashPromptEnabled": {
+      "message": "啟用斜線快速插入提示詞"
+   },
+   "slashPromptEnabledHint": {
+      "message": "在 Gemini 輸入框中輸入 /，即可快速插入已儲存的提示詞。"
+   },
+   "sponsorMe": {
+      "message": "為我贊助"
+   },
+   "starProject": {
+      "message": "為專案點亮 ⭐️"
+   },
+   "starredHistory": {
+      "message": "收藏庫"
+   },
+   "storageQuotaAttention": {
+      "message": "接近上限"
+   },
+   "storageQuotaBreakdown": {
+      "message": "儲存明細"
+   },
+   "storageQuotaCache": {
+      "message": "可重建快取"
+   },
+   "storageQuotaClearConfirm": {
+      "message": "清理「{category}」？只會刪除這個類別的資料。"
+   },
+   "storageQuotaCritical": {
+      "message": "即將存滿"
+   },
+   "storageQuotaDraftClearConfirm": {
+      "message": "刪除所有尚未傳送的草稿？此操作無法復原。"
+   },
+   "storageQuotaEffectiveLimit": {
+      "message": "目前實際上限：{size}。Voyager 會採用此值與所選軟上限中較低者。"
+   },
+   "storageQuotaHealthy": {
+      "message": "空間充足"
+   },
+   "storageQuotaHighlightClearConfirm": {
+      "message": "刪除所有已儲存的醒目標記與註解？此操作無法復原。"
+   },
+   "storageQuotaHighlights": {
+      "message": "醒目標記"
+   },
+   "storageQuotaLocal": {
+      "message": "擴充功能本機資料"
+   },
+   "storageQuotaManage": {
+      "message": "管理儲存空間"
+   },
+   "storageQuotaOther": {
+      "message": "其他"
+   },
+   "storageQuotaSafariLimit": {
+      "message": "Safari 15 只能把本機儲存空間從約 5 MB 提升到約 10 MB，仍然可能存滿。"
+   },
+   "storageQuotaSoftLimit": {
+      "message": "Voyager 軟上限"
+   },
+   "storageQuotaSync": {
+      "message": "同步設定"
+   },
+   "storageQuotaTitle": {
+      "message": "儲存空間"
+   },
+   "storageQuotaUnknown": {
+      "message": "無法讀取用量"
+   },
+   "storageQuotaUnknownLimit": {
+      "message": "無法識別 Safari 版本；舊版本擴充後仍可能受限。"
+   },
+   "storageQuotaUnlock": {
+      "message": "擴充本機空間"
+   },
+   "storageQuotaWarningToast": {
+      "message": "Voyager 儲存空間已使用 {percent}%。請開啟擴充功能彈出視窗查看或清理資料。"
+   },
+   "syncAuthFailed": {
+      "message": "認證失敗"
+   },
+   "syncConnectGoogleDrive": {
+      "message": "連接 Google Drive"
+   },
+   "syncDeleteICloudBackup": {
+      "message": "刪除 iCloud 備份"
+   },
+   "syncDeleteICloudConfirm": {
+      "message": "刪除 iCloud 中所有 Voyager 備份？本機資料會保留，此操作無法復原。"
+   },
+   "syncDeleteICloudFailed": {
+      "message": "✗ 無法刪除 iCloud 備份：{error}"
+   },
+   "syncDeleteICloudSuccess": {
+      "message": "✓ 已刪除 {count} 個 iCloud 備份檔案，本機資料未變更"
+   },
+   "syncDeletingICloudBackup": {
+      "message": "正在刪除 iCloud 備份…"
+   },
+   "syncDownloadFailed": {
+      "message": "下載失敗"
+   },
+   "syncError": {
+      "message": "✗ 同步失敗：{error}"
+   },
+   "syncInProgress": {
+      "message": "同步中..."
+   },
+   "syncMerge": {
+      "message": "從雲端下載合併"
+   },
+   "syncMode": {
+      "message": "同步模式"
+   },
+   "syncModeDisabled": {
+      "message": "已停用"
+   },
+   "syncModeManual": {
+      "message": "手動"
+   },
+   "syncNoData": {
+      "message": "未在雲端找到同步資料"
+   },
+   "syncNow": {
+      "message": "立即同步"
+   },
+   "syncOverwrite": {
+      "message": "覆蓋下載"
+   },
+   "syncOverwriteConfirm": {
+      "message": "確定要用雲端資料覆蓋本機資料嗎？尚未上傳的本機變更將會遺失。"
+   },
+   "syncOverwriteMissingFolders": {
+      "message": "雲端沒有可用來覆蓋的資料夾備份。本機資料夾已保持不變。"
+   },
+   "syncProvider": {
+      "message": "儲存服務"
+   },
+   "syncProviderGoogleDrive": {
+      "message": "Google Drive"
+   },
+   "syncProviderICloud": {
+      "message": "iCloud"
+   },
+   "syncServerPort": {
+      "message": "服務埠號"
+   },
+   "syncSuccess": {
+      "message": "✓ 同步成功"
+   },
+   "syncSuccessFoldersMissing": {
+      "message": "✓ 其他資料已同步；雲端沒有資料夾備份"
+   },
+   "syncSuccessHighlightsSkipped": {
+      "message": "✓ 已同步；已略過醒目提示，請開啟 Gemini 後重試"
+   },
+   "syncToIDE": {
+      "message": "同步到 IDE"
+   },
+   "syncUpload": {
+      "message": "上傳到雲端"
+   },
+   "syncUploadFailed": {
+      "message": "上傳失敗"
+   },
+   "syncedSuccess": {
+      "message": "同步成功！"
+   },
+   "syncing": {
+      "message": "同步中..."
+   },
+   "themeColor": {
+      "message": "主題色"
+   },
+   "themeColorDesc": {
+      "message": "為目前網站自訂 Voyager 的主題色。"
+   },
+   "themeColorReset": {
+      "message": "回復預設"
+   },
+   "timelineCoachmarkBody": {
+      "message": "右側只保留一列精簡索引。懸停即可在單一面板中查看所有訊息。"
+   },
+   "timelineCoachmarkTitle": {
+      "message": "新增：精簡時間軸"
+   },
+   "timelineCoachmarkToggle": {
+      "message": "使用精簡索引"
+   },
+   "timelineCollapse": {
+      "message": "收起"
+   },
+   "timelineCompactOpenPreview": {
+      "message": "開啟時間軸預覽"
+   },
+   "timelineExpand": {
+      "message": "展開"
+   },
+   "timelineLevel1": {
+      "message": "一級"
+   },
+   "timelineLevel2": {
+      "message": "二級"
+   },
+   "timelineLevel3": {
+      "message": "三級"
+   },
+   "timelineLevelTitle": {
+      "message": "節點層級"
+   },
+   "timelineOptions": {
+      "message": "時間軸選項"
+   },
+   "timelinePreviewNoMessages": {
+      "message": "暫無訊息"
+   },
+   "timelinePreviewNoResults": {
+      "message": "無結果"
+   },
+   "timelinePreviewSearch": {
+      "message": "搜尋..."
+   },
+   "timelineRulerCoachmarkBody": {
+      "message": "緊湊的訊號簇會隨閱讀位置形成波峰。懸停任一刻度，即時預覽使用者提問與模型回覆。"
+   },
+   "timelineRulerCoachmarkTitle": {
+      "message": "新增：刻度時間軸"
+   },
+   "timelineRulerCoachmarkToggle": {
+      "message": "使用刻度時間軸"
+   },
+   "timelineStyle": {
+      "message": "時間軸樣式"
+   },
+   "timelineStyleCompact": {
+      "message": "精簡索引"
+   },
+   "timelineStyleDots": {
+      "message": "節點"
+   },
+   "timelineStyleRuler": {
+      "message": "刻度"
+   },
+   "updateNow": {
+      "message": "立即更新"
+   },
+   "uploadInProgress": {
+      "message": "上傳中..."
+   },
+   "uploadSuccess": {
+      "message": "✓ 上傳成功"
+   },
+   "usageCoachmarkBody": {
+      "message": "在輸入框旁隨時查看你剩餘的 Gemini 5 小時與每週額度。"
+   },
+   "usageCoachmarkTitle": {
+      "message": "新功能：用量額度"
+   },
+   "usageCoachmarkToggle": {
+      "message": "顯示用量膠囊"
+   },
+   "usageStatusDaily": {
+      "message": "5h"
+   },
+   "usageStatusDaysAgo": {
+      "message": "{n} 天前更新"
+   },
+   "usageStatusEmptyHint": {
+      "message": "點此取得用量"
+   },
+   "usageStatusHoursAgo": {
+      "message": "{n} 小時前更新"
+   },
+   "usageStatusJustUpdated": {
+      "message": "剛剛更新"
+   },
+   "usageStatusMinutesAgo": {
+      "message": "{n} 分鐘前更新"
+   },
+   "usageStatusOpenHint": {
+      "message": "開啟用量上限"
+   },
+   "usageStatusRefresh": {
+      "message": "重新整理"
+   },
+   "usageStatusResets": {
+      "message": "重置於"
+   },
+   "usageStatusTitle": {
+      "message": "Gemini 用量上限"
+   },
+   "usageStatusToggle": {
+      "message": "用量狀態列"
+   },
+   "usageStatusToggleHint": {
+      "message": "在聊天框附近顯示 5h 和每週用量上限"
+   },
+   "usageStatusWeekly": {
+      "message": "每週"
+   },
+   "viewStarredHistory": {
+      "message": "檢視收藏庫"
+   },
+   "visualEffect": {
+      "message": "視覺特效"
+   },
+   "visualEffectHint": {
+      "message": "為頁面增添季節氛圍"
+   },
+   "visualEffectOff": {
+      "message": "關閉"
+   },
+   "visualEffectRain": {
+      "message": "雨"
+   },
+   "visualEffectSakura": {
+      "message": "櫻花"
+   },
+   "visualEffectSnow": {
+      "message": "飄雪"
+   },
+   "watermarkNotice_body": {
+      "message": "Gemini 已提供官方的可見浮水印開關。如果帳號中有 Media watermark，建議設為 Off，改用 Gemini 官方功能，並關閉 Voyager 去浮水印。官方方案更穩定，Voyager 的其他功能不受影響。"
+   },
+   "watermarkNotice_caveat": {
+      "message": "找不到 Media watermark？這項功能仍在逐步開放，可以繼續使用 Voyager 去浮水印。無論使用哪種方式，SynthID 和 C2PA 中繼資料都會保留。"
+   },
+   "watermarkNotice_detected": {
+      "message": "最近生成的圖片已沒有可見浮水印"
+   },
+   "watermarkNotice_disableCta": {
+      "message": "已設為 Off，關閉 Voyager 去浮水印"
+   },
+   "watermarkNotice_done": {
+      "message": "Voyager 去浮水印已關閉，其他功能不受影響。"
+   },
+   "watermarkNotice_error": {
+      "message": "無法更新設定，請再試一次。"
+   },
+   "watermarkNotice_imageAlt": {
+      "message": "Gemini 設定中 Media watermark 選為 Off"
+   },
+   "watermarkNotice_keepCta": {
+      "message": "沒有這個選項，繼續用 Voyager"
+   },
+   "watermarkNotice_path": {
+      "message": "設定 → Media watermark → Off"
+   },
+   "watermarkNotice_title": {
+      "message": "Gemini 現在可以關閉可見浮水印"
+   },
+   "wavedromCloseFullscreen": {
+      "message": "關閉 (ESC)"
+   },
+   "wavedromCodeButton": {
+      "message": "\u003C/> 程式碼"
+   },
+   "wavedromDiagramButton": {
+      "message": "〜 圖示"
+   },
+   "wavedromFullscreenHint": {
+      "message": "捲動縮放 • 拖曳平移 • ESC 關閉"
+   },
+   "wavedromResetView": {
+      "message": "重設檢視"
+   },
+   "wavedromZoomIn": {
+      "message": "放大"
+   },
+   "wavedromZoomOut": {
+      "message": "縮小"
+   },
+   "websiteAdded": {
+      "message": "網站已新增"
+   },
+   "websiteRemoved": {
+      "message": "網站已移除"
+   },
+   "welcomeArrowLabel": {
+      "message": "在這裡"
+   },
+   "welcomeOpenGemini": {
+      "message": "打開 Gemini"
+   },
+   "welcomeOtherSites": {
+      "message": "Claude、ChatGPT 和 DeepSeek 在 Voyager 彈出視窗裡開啟。"
+   },
+   "welcomePinDone": {
+      "message": "已釘選，Voyager 在工具列上了。"
+   },
+   "welcomePinStepsChrome": {
+      "message": "點選右上角的拼圖圖示，再點 Voyager 旁邊的圖釘。"
+   },
+   "welcomePinStepsEdge": {
+      "message": "點選右上角的「擴充功能」按鈕，再點 Voyager 旁邊的眼睛圖示。"
+   },
+   "welcomePinStepsFirefox": {
+      "message": "點選右上角的「擴充功能」按鈕，打開 Voyager 旁邊的齒輪選單，選擇「釘選到工具列」。"
+   },
+   "welcomePinWaiting": {
+      "message": "等待釘選…"
+   },
+   "welcomeStepDone": {
+      "message": "完成"
+   },
+   "welcomeStepOpenBody": {
+      "message": "Voyager 住在對話頁裡。打開 Gemini，會有一段簡短的導覽帶你熟悉。"
+   },
+   "welcomeStepOpenTitle": {
+      "message": "打開 Gemini"
+   },
+   "welcomeStepPinBody": {
+      "message": "Voyager 的設定都在工具列圖示裡，釘選之後每次少點一步。"
+   },
+   "welcomeStepPinTitle": {
+      "message": "把 Voyager 釘選到工具列"
+   },
+   "welcomeSubtitle": {
+      "message": "兩步就緒。"
+   },
+   "welcomeTitle": {
+      "message": "歡迎使用 Voyager"
+   },
+   "yesterday": {
+      "message": "昨天"
+   }
+}

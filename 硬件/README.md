@@ -99,7 +99,7 @@ cd tools
 python build_netlist.py      # 重建网表 → netlist.csv / netlist.json / bom.csv（带 U5 对齐自检）
 python gen_dot.py            # 重建 Graphviz 二分图
 python validate.py           # 校验所有 md 文档（Mermaid / 图片链接 / 代码围栏）
-python _cover.py             # 逐位号核对：采购清单是否覆盖 BOM 全部位号
+python ..\pcb-review-2026-09-27\_cover.py   # 逐位号核对：采购清单是否覆盖 BOM 全部位号（脚本在 pcb-review-2026-09-27\，不在 tools\）
 # 其余：schematic_audit.py / placement_audit.py / pitch_check.py / hole_check.py / export_cart.py
 ```
 

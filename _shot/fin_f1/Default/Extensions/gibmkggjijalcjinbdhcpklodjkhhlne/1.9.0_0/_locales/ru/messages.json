@@ -1,0 +1,2378 @@
+{
+   "addWebsite": {
+      "message": "Добавить сайт"
+   },
+   "aiOrgCopied": {
+      "message": "Скопировано!"
+   },
+   "aiOrgCopyButton": {
+      "message": "ИИ-организация"
+   },
+   "aiOrgCopyHint": {
+      "message": "Копирует все разговоры и структуру папок в виде промпта. Вставьте в Gemini, чтобы получить импортируемый план папок."
+   },
+   "aiOrgCurrentFolders": {
+      "message": "Текущая структура папок"
+   },
+   "aiOrgEmpty": {
+      "message": "пусто"
+   },
+   "aiOrgError": {
+      "message": "Ошибка — сначала откройте Gemini"
+   },
+   "aiOrgInstructions": {
+      "message": "Инструкции"
+   },
+   "aiOrgInstructionsBody": {
+      "message": "На основе разговоров и структуры папок выше, пожалуйста, реорганизуйте их в логическую иерархию папок. Выведите JSON-файл в точном формате ниже, который можно напрямую импортировать в расширение Voyager (используйте стратегию импорта \"Слияние\"). Сохраните существующие хорошо организованные папки, создайте новые по мере необходимости и переместите неклассифицированные разговоры в подходящие папки. Каждой папке нужен уникальный ID (используйте короткую случайную строку), и каждый разговор должен сохранить свои оригинальные conversationId и url."
+   },
+   "aiOrgNoConversations": {
+      "message": "Чаты не найдены — откройте и прокрутите список чатов, затем повторите попытку"
+   },
+   "aiOrgUnfiledConversations": {
+      "message": "Неклассифицированные разговоры"
+   },
+   "aistudioEnterSend": {
+      "message": "Enter для отправки в AI Studio"
+   },
+   "aistudioEnterSendHint": {
+      "message": "Нажмите Enter для отправки сообщений, {modifier}+Enter для новой строки"
+   },
+   "aistudio_hide_archived_nudge_body": {
+      "message": "Voyager может скрыть из таблицы библиотеки беседы, уже распределённые по папкам, оставив только неклассифицированные."
+   },
+   "aistudio_hide_archived_nudge_dismiss": {
+      "message": "Не сейчас"
+   },
+   "aistudio_hide_archived_nudge_enable": {
+      "message": "Включить"
+   },
+   "aistudio_hide_archived_nudge_footnote": {
+      "message": "Работает только в AI Studio — настройка для Gemini сохраняется отдельно."
+   },
+   "aistudio_hide_archived_nudge_title": {
+      "message": "Наведите порядок в библиотеке AI Studio"
+   },
+   "allowCollapseWhenNotEmpty": {
+      "message": "Позволить сворачивать с содержимым"
+   },
+   "allowCollapseWhenNotEmptyHint": {
+      "message": "Сворачивать область ввода, даже если она содержит текст или вложения"
+   },
+   "backupConfigSaved": {
+      "message": "✓ Настройки бэкапа сохранены"
+   },
+   "backupConfigureInOptions": {
+      "message": "Настройка бэкапа требует страницы Опций. Нажмите кнопку ниже, чтобы открыть её (нажмите три точки рядом со значком расширения → Опции)."
+   },
+   "backupDataAccessHint": {
+      "message": "Из-за ограничений безопасности браузера эта страница Опций не может получить прямой доступ к промптам и папкам со страниц Gemini. Пожалуйста, используйте функции Менеджера промптов и Экспорта папок на странице Gemini для ручного резервного копирования."
+   },
+   "backupDataAccessNotice": {
+      "message": "Ограничение доступа к данным"
+   },
+   "backupEnabled": {
+      "message": "Включить авто-бэкап"
+   },
+   "backupError": {
+      "message": "✗ Ошибка бэкапа: {error}"
+   },
+   "backupFolderSelected": {
+      "message": "Папка для бэкапа: {folder}"
+   },
+   "backupIncludeFolders": {
+      "message": "Включить папки"
+   },
+   "backupIncludePrompts": {
+      "message": "Включить промпты"
+   },
+   "backupIntervalDaily": {
+      "message": "Ежедневно"
+   },
+   "backupIntervalLabel": {
+      "message": "Интервал бэкапа"
+   },
+   "backupIntervalManual": {
+      "message": "Только вручную"
+   },
+   "backupIntervalWeekly": {
+      "message": "Еженедельно (7 дней)"
+   },
+   "backupLastBackup": {
+      "message": "Последний бэкап: {time}"
+   },
+   "backupNever": {
+      "message": "Никогда"
+   },
+   "backupNotSupported": {
+      "message": "⚠️ Авто-бэкап требует современный браузер с поддержкой File System Access API"
+   },
+   "backupNow": {
+      "message": "Создать бэкап сейчас"
+   },
+   "backupOptions": {
+      "message": "Авто-резервное копирование"
+   },
+   "backupPermissionDenied": {
+      "message": "⚠️ Нет доступа к этой директории. Пожалуйста, выберите другое место (например, Документы, Загрузки или папку на Рабочем столе)"
+   },
+   "backupSelectFolder": {
+      "message": "Выбрать папку для бэкапа"
+   },
+   "backupSelectFolderFirst": {
+      "message": "Пожалуйста, сначала выберите папку для бэкапа"
+   },
+   "backupSuccess": {
+      "message": "✓ Бэкап создан: {prompts} промптов, {folders} папок, {conversations} разговоров"
+   },
+   "backupUserCancelled": {
+      "message": "Бэкап отменен"
+   },
+   "batch_delete_button": {
+      "message": "Удалить выбранные"
+   },
+   "batch_delete_confirm": {
+      "message": "Вы уверены, что хотите удалить {count} разговор(ов)? Это действие нельзя отменить."
+   },
+   "batch_delete_in_progress": {
+      "message": "Удаление... ({current}/{total})"
+   },
+   "batch_delete_limit_reached": {
+      "message": "Максимум {max} разговоров может быть выбрано за раз"
+   },
+   "batch_delete_match_patterns": {
+      "message": "delete,confirm,yes,ok,remove,удалить,подтвердить,да,ок,убрать"
+   },
+   "batch_delete_partial": {
+      "message": "Удаление завершено: {success} успешно, {failed} не удалось"
+   },
+   "batch_delete_success": {
+      "message": "✓ Удалено {count} разговор(ов)"
+   },
+   "cancelDefaultModel": {
+      "message": "Cancel default model"
+   },
+   "cancelDefaultThinkingLevel": {
+      "message": "Cancel default thinking level"
+   },
+   "canvasExportCopied": {
+      "message": "Canvas скопирован как Markdown"
+   },
+   "canvasExportCopyMarkdown": {
+      "message": "Скопировать как Markdown"
+   },
+   "canvasExportCopyMarkdownTooltip": {
+      "message": "Скопировать содержимое Canvas как Markdown"
+   },
+   "canvasExportEmpty": {
+      "message": "Содержимое Canvas пусто"
+   },
+   "canvasExportFailed": {
+      "message": "Не удалось скопировать содержимое Canvas"
+   },
+   "capturing": {
+      "message": "Захват диалога..."
+   },
+   "changelog_badge_mode": {
+      "message": "Сообщать об обновлениях значком NEW"
+   },
+   "changelog_badge_mode_hint": {
+      "message": "При выходе новой версии показывает NEW на плавающей кнопке вместо автоматического открытия списка изменений."
+   },
+   "changelog_close": {
+      "message": "Понятно"
+   },
+   "changelog_docs_hint": {
+      "message": "Подробности в документации"
+   },
+   "changelog_docs_link": {
+      "message": "Документация"
+   },
+   "changelog_follow_cta": {
+      "message": "Получайте свежие обновления — подпишитесь на меня в соцсетях, новые релизы и быстрые исправления появляются там первыми."
+   },
+   "changelog_rate_chrome": {
+      "message": "Нравится Voyager? Оценка в Chrome Web Store помогает другим пользователям найти расширение!"
+   },
+   "changelog_rate_chrome_cta": {
+      "message": "Оценить"
+   },
+   "changelog_rate_edge": {
+      "message": "Нравится Voyager? Оценка в магазине надстроек Edge помогает другим пользователям найти расширение!"
+   },
+   "changelog_rate_edge_cta": {
+      "message": "Оценить"
+   },
+   "changelog_recommendation": {
+      "message": "Если Voyager был полезен, поделитесь им с друзьями или в соцсетях — не забудьте отметить автора!"
+   },
+   "changelog_social_xiaohongshu": {
+      "message": "Xiaohongshu"
+   },
+   "changelog_title": {
+      "message": "Что нового"
+   },
+   "chatFontSize": {
+      "message": "Размер шрифта чата"
+   },
+   "chatFontSizeLarge": {
+      "message": "Крупный"
+   },
+   "chatFontSizeSmall": {
+      "message": "Мелкий"
+   },
+   "chatLineHeight": {
+      "message": "Интервалы чата"
+   },
+   "chatLineHeightLoose": {
+      "message": "Свободный"
+   },
+   "chatLineHeightTight": {
+      "message": "Плотный"
+   },
+   "chatParagraphSpacing": {
+      "message": "Интервал между абзацами чата"
+   },
+   "chatWidth": {
+      "message": "Ширина чата"
+   },
+   "chatWidthNarrow": {
+      "message": "Узкая"
+   },
+   "chatWidthWide": {
+      "message": "Широкая"
+   },
+   "checkServer": {
+      "message": "Пожалуйста, запустите сервер AI Sync в VS Code"
+   },
+   "cloudSync": {
+      "message": "Облачная синхронизация"
+   },
+   "cloudSyncDescription": {
+      "message": "Синхронизация папок и промптов с Google Drive"
+   },
+   "cloudSyncDescriptionICloud": {
+      "message": "Синхронизация данных Voyager через ваше личное хранилище iCloud"
+   },
+   "coachmarkClose": {
+      "message": "Закрыть"
+   },
+   "coachmarkDismiss": {
+      "message": "Готово"
+   },
+   "coachmarkNext": {
+      "message": "Далее"
+   },
+   "contextSync": {
+      "message": "Синхронизация контекста"
+   },
+   "contextSyncDescription": {
+      "message": "Синхронизируйте контекст чата с вашей локальной IDE"
+   },
+   "conversationSortCoachmarkBody": {
+      "message": "Ручная сортировка сохраняет порядок, заданный перетаскиванием. Недавно открытые беседы возвращаются наверх. Режим можно сменить в любой момент в настройках папок."
+   },
+   "conversationSortCoachmarkTitle": {
+      "message": "Новое: сортировка бесед"
+   },
+   "conversation_more": {
+      "message": "Больше опций"
+   },
+   "conversation_move_to_folder": {
+      "message": "Переместить в папку"
+   },
+   "conversation_move_to_folder_title": {
+      "message": "Переместить в папку"
+   },
+   "conversation_star": {
+      "message": "Пометить разговор"
+   },
+   "conversation_unstar": {
+      "message": "Снять пометку"
+   },
+   "conversation_untitled": {
+      "message": "Без названия"
+   },
+   "ctrlEnterSend": {
+      "message": "{modifier}+Enter для отправки"
+   },
+   "ctrlEnterSendHint": {
+      "message": "Нажмите {modifier}+Enter для отправки сообщений, Enter для новой строки"
+   },
+   "currentPlatform": {
+      "message": "Current platform"
+   },
+   "currentVersionLabel": {
+      "message": "Текущая"
+   },
+   "customWebsites": {
+      "message": "Пользовательские сайты"
+   },
+   "customWebsitesHint": {
+      "message": "Добавьте сайты, на которых вы хотите использовать Менеджер промптов. Только Менеджер промптов будет активирован на этих сайтах."
+   },
+   "customWebsitesNote": {
+      "message": "Совет: Вас попросят разрешить доступ при добавлении сайта. После предоставления разрешения перезагрузите этот сайт, чтобы Менеджер промптов мог запуститься."
+   },
+   "customWebsitesPlaceholder": {
+      "message": "Введите URL сайта (например, chatgpt.com)"
+   },
+   "daysAgo": {
+      "message": "дн. назад"
+   },
+   "deepResearchDownload": {
+      "message": "Скачать содержимое мыслей"
+   },
+   "deepResearchDownloadTooltip": {
+      "message": "Скачать содержимое мыслей как Markdown"
+   },
+   "deepResearchSaveReport": {
+      "message": "Save Report"
+   },
+   "deepResearchSaveReportTooltip": {
+      "message": "Export this research report"
+   },
+   "deepResearch_exportedAt": {
+      "message": "Экспортировано"
+   },
+   "deepResearch_researchedWebsites": {
+      "message": "Исследованные сайты"
+   },
+   "deepResearch_thinkingPhase": {
+      "message": "Фаза размышления"
+   },
+   "deepResearch_totalPhases": {
+      "message": "Всего фаз"
+   },
+   "defaultModelAutoApplyFailed": {
+      "message": "Модель по умолчанию не удалось применить 3 раза подряд. Возможно, меню Gemini изменилось — вы можете временно отключить эту функцию."
+   },
+   "defaultModelAutoApplyFailedAction": {
+      "message": "Поставить на паузу"
+   },
+   "defaultModelAutoApplyFailedFallback": {
+      "message": "Нажмите значок Voyager на панели инструментов, чтобы открыть настройки, и отключите эту функцию."
+   },
+   "defaultModelCleared": {
+      "message": "Default model cleared"
+   },
+   "defaultModelSet": {
+      "message": "Default model set: $1"
+   },
+   "defaultThinkingLevelCleared": {
+      "message": "Default thinking level cleared"
+   },
+   "defaultThinkingLevelSet": {
+      "message": "Default thinking level set: $1"
+   },
+   "diagnosticsClose": {
+      "message": "Закрыть"
+   },
+   "diagnosticsCopied": {
+      "message": "Скопировано"
+   },
+   "diagnosticsCopyFailed": {
+      "message": "Буфер обмена недоступен. Выделите текст вручную или скачайте JSON."
+   },
+   "diagnosticsCopyMarkdown": {
+      "message": "Копировать Markdown"
+   },
+   "diagnosticsCopying": {
+      "message": "Копирование…"
+   },
+   "diagnosticsDownloadJson": {
+      "message": "Скачать JSON"
+   },
+   "diagnosticsHint": {
+      "message": "Просмотрите обезличенные сведения о среде и настройках плагинов для отчёта об ошибке."
+   },
+   "diagnosticsPreview": {
+      "message": "Предпросмотр"
+   },
+   "diagnosticsPreviewTitle": {
+      "message": "Предпросмотр диагностики"
+   },
+   "diagnosticsPrivacyNote": {
+      "message": "Проверьте перед отправкой. Промпты, переписки, аккаунты, учётные данные и частные URL исключены."
+   },
+   "diagnosticsTitle": {
+      "message": "Диагностика проблемы"
+   },
+   "downloadError": {
+      "message": "Ошибка"
+   },
+   "downloadInProgress": {
+      "message": "Downloading..."
+   },
+   "downloadLargeWarning": {
+      "message": "Предупреждение о большом файле"
+   },
+   "downloadMergeSuccess": {
+      "message": "✓ Downloaded and merged"
+   },
+   "downloadProcessing": {
+      "message": "Обработка водяного знака"
+   },
+   "downloadSuccess": {
+      "message": "Скачивание..."
+   },
+   "downloadingOriginal": {
+      "message": "Скачивание оригинального изображения"
+   },
+   "downloadingOriginalLarge": {
+      "message": "Скачивание оригинального изображения (большой файл)"
+   },
+   "draftAutoSave": {
+      "message": "Автосохранение черновика"
+   },
+   "draftAutoSaveHint": {
+      "message": "Автоматически сохранять и восстанавливать неотправленный текст при обновлении страницы или повторном открытии беседы"
+   },
+   "draggableTimeline": {
+      "message": "Перетаскиваемый таймлайн"
+   },
+   "echartsCloseFullscreen": {
+      "message": "Закрыть (ESC)"
+   },
+   "echartsCodeButton": {
+      "message": "\u003C/> Код"
+   },
+   "echartsDiagramButton": {
+      "message": "📊 График"
+   },
+   "echartsFullscreenButton": {
+      "message": "На весь экран"
+   },
+   "echartsFullscreenHint": {
+      "message": "Нажмите ESC для закрытия"
+   },
+   "editInputWidth": {
+      "message": "Ширина поля ввода"
+   },
+   "editInputWidthNarrow": {
+      "message": "Узкая"
+   },
+   "editInputWidthWide": {
+      "message": "Широкая"
+   },
+   "enableAccountIsolation": {
+      "message": "Enable Hard Isolation"
+   },
+   "enableAccountIsolationHint": {
+      "message": "Strictly isolate folder and cloud sync data by Google account to prevent cross-account mixing."
+   },
+   "enableDefaultModelAutoApply": {
+      "message": "Автоматически применять модель по умолчанию в новых чатах"
+   },
+   "enableDefaultModelAutoApplyHint": {
+      "message": "Автоматически переключает на отмеченную звёздочкой модель и уровень рассуждений по умолчанию при начале нового диалога. Отключите, если редизайн Gemini вызывает сбои авто-выбора."
+   },
+   "enableEchartsRendering": {
+      "message": "Включить отрисовку ECharts"
+   },
+   "enableEchartsRenderingHint": {
+      "message": "Автоматически отображать блоки кода с опциями ECharts в виде интерактивных графиков"
+   },
+   "enableFolderFeature": {
+      "message": "Включить функцию папок"
+   },
+   "enableFolderFloatingMode": {
+      "message": "Плавающая панель папок"
+   },
+   "enableFolderFloatingModeHint": {
+      "message": "Показывать папки в перемещаемом плавающем окне вместо боковой панели."
+   },
+   "enableForkFeature": {
+      "message": "Включить ветвление диалога"
+   },
+   "enableForkFeatureHint": {
+      "message": "Показывать кнопку Fork и индикаторы веток в диалогах Gemini"
+   },
+   "enableFormulaCopy": {
+      "message": "Включить копирование формул"
+   },
+   "enableFormulaCopyHint": {
+      "message": "Копирует формулу в выбранном формате при нажатии на неё."
+   },
+   "enableHighlights": {
+      "message": "Включить выделения"
+   },
+   "enableHighlightsHint": {
+      "message": "Выделяет выбранный текст ответа, позволяет выбрать цвет и запоминает последний использованный."
+   },
+   "enableInputCollapse": {
+      "message": "Включить сворачивание ввода"
+   },
+   "enableInputCollapseHint": {
+      "message": "Сворачивать поле ввода, когда оно пустое, для увеличения пространства для чтения"
+   },
+   "enableMarkerLevel": {
+      "message": "Включить уровни узлов"
+   },
+   "enableMarkerLevelHint": {
+      "message": "Щелкните правой кнопкой мыши по узлам таймлайна, чтобы установить их уровень и свернуть дочерние элементы"
+   },
+   "enableMermaidRendering": {
+      "message": "Включить рендеринг диаграмм Mermaid"
+   },
+   "enableMermaidRenderingHint": {
+      "message": "Автоматически рендерить диаграммы Mermaid в блоках кода"
+   },
+   "enableOnAIStudio": {
+      "message": "Включить в AI Studio"
+   },
+   "enableOnAIStudioHint": {
+      "message": "Отключите, чтобы деактивировать функции Voyager в AI Studio (Prompt Manager остаётся активным)"
+   },
+   "enablePromptManagerOnSite": {
+      "message": "Включить менеджер промптов на {site}"
+   },
+   "enablePromptManagerOnSiteHint": {
+      "message": "Используйте сохранённые промпты на этом сайте. Потребуется разрешение на доступ."
+   },
+   "enableQuoteReply": {
+      "message": "Включить ответ с цитированием"
+   },
+   "enableQuoteReplyHint": {
+      "message": "Показывать плавающую кнопку для цитирования выделенного текста при выделении текста в разговорах"
+   },
+   "enableShortcuts": {
+      "message": "Включить горячие клавиши"
+   },
+   "enableTabTitleUpdate": {
+      "message": "Синхронизировать заголовок вкладки с разговором"
+   },
+   "enableTabTitleUpdateHint": {
+      "message": "Gemini официально добавил эту функцию в июне 2026 года, поэтому Voyager держит этот параметр отключенным."
+   },
+   "enableWaveDromRendering": {
+      "message": "Включить рендеринг временных диаграмм WaveDrom"
+   },
+   "enableWaveDromRenderingHint": {
+      "message": "Автоматически отображает блоки кода WaveJSON в виде интерактивных временных диаграмм"
+   },
+   "experimentalLabel": {
+      "message": "Экспериментально"
+   },
+   "exportChatJson": {
+      "message": "Экспорт истории диалога"
+   },
+   "export_collecting_desc": {
+      "message": "Пожалуйста, подождите…"
+   },
+   "export_collecting_title": {
+      "message": "Собираем диалог"
+   },
+   "export_dialog_safari_cmdp_hint": {
+      "message": "Совет для Safari: нажмите «Экспорт» ниже, подождите немного, затем нажмите ⌘P и выберите «Сохранить как PDF»."
+   },
+   "export_dialog_safari_markdown_hint": {
+      "message": "Примечание: из-за ограничений Safari изображения из истории чата извлечь нельзя. Для полного экспорта используйте экспорт в PDF."
+   },
+   "export_dialog_select": {
+      "message": "Выберите формат экспорта:"
+   },
+   "export_dialog_title": {
+      "message": "Экспорт разговора"
+   },
+   "export_dialog_warning": {
+      "message": "⚠️ После нажатия на экспорт система автоматически перейдет к первому сообщению для загрузки всего контента. Пожалуйста, не совершайте никаких действий; экспорт продолжится автоматически после перехода."
+   },
+   "export_error_generic": {
+      "message": "Не удалось экспортировать: {error}"
+   },
+   "export_error_refresh_retry": {
+      "message": "Экспорт изображения не удался из-за проблем с сетью. Обновите страницу и попробуйте снова."
+   },
+   "export_fontsize_label": {
+      "message": "Размер шрифта"
+   },
+   "export_fontsize_preview": {
+      "message": "Съешь ещё этих мягких французских булок, да выпей чаю."
+   },
+   "export_format_image_description": {
+      "message": "Один PNG-файл, удобно для отправки с мобильного."
+   },
+   "export_format_json_description": {
+      "message": "Машиночитаемый формат для разработчиков"
+   },
+   "export_format_markdown_description": {
+      "message": "Чистый текстовый формат (рекомендуется)"
+   },
+   "export_format_pdf_description": {
+      "message": "Формат для печати (через Сохранить как PDF)"
+   },
+   "export_image_progress": {
+      "message": "Generating image..."
+   },
+   "export_image_width_label": {
+      "message": "Ширина изображения"
+   },
+   "export_image_width_medium": {
+      "message": "Средняя (Планшеты)"
+   },
+   "export_image_width_narrow": {
+      "message": "Узкая (Телефоны)"
+   },
+   "export_image_width_wide": {
+      "message": "Широкая (ПК)"
+   },
+   "export_markdown_prompt_heading": {
+      "message": "Использовать запросы как заголовки ходов"
+   },
+   "export_markdown_prompt_heading_hint": {
+      "message": "Добавляет каждый запрос пользователя в заголовок хода и убирает дублирующий раздел «Пользователь»."
+   },
+   "export_md_include_source_confirm": {
+      "message": "Экспортируемый контент содержит изображения из веб-поиска. Включить ссылки на источники изображений в Markdown?"
+   },
+   "export_select_mode_count": {
+      "message": "Выбрано {count}"
+   },
+   "export_select_mode_empty": {
+      "message": "Please select at least one message to export."
+   },
+   "export_select_mode_only_ai": {
+      "message": "Выбрать только ИИ"
+   },
+   "export_select_mode_only_user": {
+      "message": "Выбрать только пользователя"
+   },
+   "export_select_mode_select_all": {
+      "message": "Выбрать все"
+   },
+   "export_select_mode_select_below": {
+      "message": "Select messages below"
+   },
+   "export_select_mode_toggle": {
+      "message": "Select message"
+   },
+   "export_speaker_ai_label": {
+      "message": "Метка ИИ"
+   },
+   "export_speaker_assistant_default": {
+      "message": "Ассистент"
+   },
+   "export_speaker_names": {
+      "message": "Имена участников"
+   },
+   "export_speaker_user_default": {
+      "message": "Пользователь"
+   },
+   "export_speaker_user_label": {
+      "message": "Метка пользователя"
+   },
+   "export_toast_safari_pdf_ready": {
+      "message": "Теперь можно нажать Command + P, чтобы экспортировать PDF."
+   },
+   "extDescription": {
+      "message": "Удобное рабочее пространство для Gemini™, Claude™ и ChatGPT™: промпты, чтение, организация, экспорт и многое другое."
+   },
+   "extName": {
+      "message": "Voyager"
+   },
+   "extensionVersion": {
+      "message": "Версия"
+   },
+   "fableVerifiedBadgeAlt": {
+      "message": "Fable 5 Verified"
+   },
+   "firstNode": {
+      "message": "Первый ход"
+   },
+   "floatingFabLabel": {
+      "message": "Открыть плавающие папки"
+   },
+   "floatingModeNudgeBody": {
+      "message": "Voyager не смог найти боковую панель Gemini, возможно, из-за изменения макета страницы. Папки по-прежнему доступны в плавающем окне."
+   },
+   "floatingModeNudgeDismiss": {
+      "message": "Не сейчас"
+   },
+   "floatingModeNudgeEnable": {
+      "message": "Открыть плавающее окно"
+   },
+   "floatingModeNudgeTitle": {
+      "message": "Боковая панель недоступна — открыть папки в плавающем окне?"
+   },
+   "floatingPanelCancel": {
+      "message": "Отмена"
+   },
+   "floatingPanelClose": {
+      "message": "Закрыть"
+   },
+   "floatingPanelCloudSync": {
+      "message": "Синхронизировать из облака"
+   },
+   "floatingPanelCloudUpload": {
+      "message": "Загрузить в облако"
+   },
+   "floatingPanelCollapseFolder": {
+      "message": "Свернуть"
+   },
+   "floatingPanelColor": {
+      "message": "Цвет"
+   },
+   "floatingPanelCreateFolder": {
+      "message": "Создать папку"
+   },
+   "floatingPanelCreateSubfolder": {
+      "message": "Создать подпапку"
+   },
+   "floatingPanelDeleteConfirm": {
+      "message": "Удалить эту папку и все ее содержимое?"
+   },
+   "floatingPanelDeleteFolder": {
+      "message": "Удалить"
+   },
+   "floatingPanelEmpty": {
+      "message": "Пока нет папок."
+   },
+   "floatingPanelExpandFolder": {
+      "message": "Развернуть"
+   },
+   "floatingPanelFolderNamePlaceholder": {
+      "message": "Название папки"
+   },
+   "floatingPanelGestureHint": {
+      "message": "Двойной клик — переименовать · ПКМ — закрепить/цвет/удалить."
+   },
+   "floatingPanelMoveHint": {
+      "message": "Чтобы добавить разговор: меню ⋮ у разговора → «Переместить в папку»."
+   },
+   "floatingPanelPinFolder": {
+      "message": "Закрепить"
+   },
+   "floatingPanelRemoveConversation": {
+      "message": "Удалить из папки"
+   },
+   "floatingPanelRenameFolder": {
+      "message": "Переименовать"
+   },
+   "floatingPanelSave": {
+      "message": "Сохранить"
+   },
+   "floatingPanelStarConversation": {
+      "message": "Добавить звезду"
+   },
+   "floatingPanelTitle": {
+      "message": "Папки"
+   },
+   "floatingPanelUnpinFolder": {
+      "message": "Открепить"
+   },
+   "floatingPanelUnstarConversation": {
+      "message": "Убрать звезду"
+   },
+   "floatingPanelUntitled": {
+      "message": "Без названия"
+   },
+   "flow": {
+      "message": "Поток"
+   },
+   "folderActivityCoachmarkBody": {
+      "message": "Сосредоточьтесь на текущих беседах: приоритетных, сегодняшних и недавних — без перемещения из папок."
+   },
+   "folderActivityCoachmarkTitle": {
+      "message": "Новое: представление «Активность»"
+   },
+   "folderActivityCoachmarkToggle": {
+      "message": "Использовать представление «Активность»"
+   },
+   "folderAsProject_collapse": {
+      "message": "Свернуть"
+   },
+   "folderAsProject_description": {
+      "message": "Показывает выбор папки в новых чатах и автоматически добавляет разговор в выбранную папку при первой отправке"
+   },
+   "folderAsProject_editInstructions": {
+      "message": "Изменить инструкции"
+   },
+   "folderAsProject_enable": {
+      "message": "Включить Папку как Проект"
+   },
+   "folderAsProject_expand": {
+      "message": "Развернуть"
+   },
+   "folderAsProject_noFolder": {
+      "message": "Без папки"
+   },
+   "folderAsProject_selectFolder": {
+      "message": "Выбрать папку…"
+   },
+   "folderAsProject_setInstructions": {
+      "message": "Задать инструкции"
+   },
+   "folderManager_dataLossWarning": {
+      "message": "⚠️ Внимание: не удалось загрузить данные папок. Ваши папки могут быть повреждены. Пожалуйста, проверьте консоль браузера для получения подробной информации и попробуйте восстановить из резервной копии, если она доступна."
+   },
+   "folderOptions": {
+      "message": "Настройки папок"
+   },
+   "folderSearchCoachmarkBody": {
+      "message": "Ищите названия папок и чатов прямо в разделе папок."
+   },
+   "folderSearchCoachmarkTitle": {
+      "message": "Новое: поиск папок"
+   },
+   "folderSearchCoachmarkToggle": {
+      "message": "Показывать поиск папок"
+   },
+   "folderSpacing": {
+      "message": "Расстояние между папками"
+   },
+   "folderSpacingCompact": {
+      "message": "Компактно"
+   },
+   "folderSpacingSpacious": {
+      "message": "Просторно"
+   },
+   "folderTreeIndent": {
+      "message": "Отступ подпапок"
+   },
+   "folderTreeIndentCompact": {
+      "message": "Узкий"
+   },
+   "folderTreeIndentSpacious": {
+      "message": "Широкий"
+   },
+   "folder_activity_empty": {
+      "message": "В папках пока нет разговоров"
+   },
+   "folder_activity_priority": {
+      "message": "Приоритет"
+   },
+   "folder_activity_today": {
+      "message": "Сегодня"
+   },
+   "folder_activity_top_level": {
+      "message": "Верхний уровень"
+   },
+   "folder_activity_turn_off": {
+      "message": "Выключить режим активности"
+   },
+   "folder_activity_turn_on": {
+      "message": "Включить режим активности"
+   },
+   "folder_activity_yesterday": {
+      "message": "Вчера"
+   },
+   "folder_anchor_move_above_notebooks": {
+      "message": "Переместить папки над Notebooks"
+   },
+   "folder_anchor_move_above_recents": {
+      "message": "Переместить папки над Recents"
+   },
+   "folder_batch_remove_confirm": {
+      "message": "Удалить {count} выбранных диалог(ов) из этой папки?"
+   },
+   "folder_change_color": {
+      "message": "Изменить цвет"
+   },
+   "folder_cloud": {
+      "message": "Облачная синхронизация"
+   },
+   "folder_cloud_sync": {
+      "message": "Синхронизировать из облака"
+   },
+   "folder_cloud_upload": {
+      "message": "Загрузить в облако"
+   },
+   "folder_color_blue": {
+      "message": "Синий"
+   },
+   "folder_color_custom": {
+      "message": "Пользовательский"
+   },
+   "folder_color_default": {
+      "message": "По умолчанию"
+   },
+   "folder_color_green": {
+      "message": "Зеленый"
+   },
+   "folder_color_orange": {
+      "message": "Оранжевый"
+   },
+   "folder_color_pink": {
+      "message": "Розовый"
+   },
+   "folder_color_purple": {
+      "message": "Фиолетовый"
+   },
+   "folder_color_red": {
+      "message": "Красный"
+   },
+   "folder_color_yellow": {
+      "message": "Желтый"
+   },
+   "folder_create": {
+      "message": "Создать папку"
+   },
+   "folder_create_subfolder": {
+      "message": "Создать подпапку"
+   },
+   "folder_delete": {
+      "message": "Удалить"
+   },
+   "folder_delete_confirm": {
+      "message": "Удалить эту папку и все её содержимое?"
+   },
+   "folder_empty": {
+      "message": "Папок пока нет"
+   },
+   "folder_export": {
+      "message": "Экспорт папок"
+   },
+   "folder_export_success": {
+      "message": "✓ Папки успешно экспортированы"
+   },
+   "folder_filter_current_user": {
+      "message": "Показывать только текущий аккаунт"
+   },
+   "folder_import": {
+      "message": "Импорт папок"
+   },
+   "folder_import_confirm_overwrite": {
+      "message": "Это заменит все существующие папки. Будет создана резервная копия. Продолжить?"
+   },
+   "folder_import_error": {
+      "message": "✗ Ошибка импорта: {error}"
+   },
+   "folder_import_export": {
+      "message": "Импорт/Экспорт папок"
+   },
+   "folder_import_invalid_format": {
+      "message": "Неверный формат файла. Пожалуйста, выберите допустимый файл конфигурации папок."
+   },
+   "folder_import_merge": {
+      "message": "Объединить с существующими папками"
+   },
+   "folder_import_overwrite": {
+      "message": "Перезаписать существующие папки"
+   },
+   "folder_import_paste_json": {
+      "message": "Или вставить JSON напрямую"
+   },
+   "folder_import_paste_placeholder": {
+      "message": "Вставьте JSON сюда..."
+   },
+   "folder_import_select_file": {
+      "message": "Выберите файл JSON для импорта"
+   },
+   "folder_import_strategy": {
+      "message": "Стратегия импорта:"
+   },
+   "folder_import_success": {
+      "message": "✓ Импортировано папок: {folders}, разговоров: {conversations}"
+   },
+   "folder_import_success_skipped": {
+      "message": "✓ Импортировано папок: {folders}, разговоров: {conversations} ({skipped} дубликатов пропущено)"
+   },
+   "folder_import_title": {
+      "message": "Импорт конфигурации папок"
+   },
+   "folder_item_font_size": {
+      "message": "Размер текста"
+   },
+   "folder_item_font_size_decrease": {
+      "message": "Уменьшить"
+   },
+   "folder_item_font_size_increase": {
+      "message": "Увеличить"
+   },
+   "folder_manage_in_library": {
+      "message": "Управлять в библиотеке"
+   },
+   "folder_multi_select_count": {
+      "message": "Выбрано: {count}"
+   },
+   "folder_multi_select_exit": {
+      "message": "Выйти из режима множественного выбора"
+   },
+   "folder_name_prompt": {
+      "message": "Введите имя папки:"
+   },
+   "folder_new_chat_in_folder": {
+      "message": "Новый чат в этой папке"
+   },
+   "folder_pin": {
+      "message": "Закрепить папку"
+   },
+   "folder_remove_conversation": {
+      "message": "Убрать из папки"
+   },
+   "folder_remove_conversation_action": {
+      "message": "Убрать"
+   },
+   "folder_remove_conversation_confirm": {
+      "message": "Убрать \"{title}\" из этой папки?"
+   },
+   "folder_rename": {
+      "message": "Переименовать"
+   },
+   "folder_rename_prompt": {
+      "message": "Введите новое имя:"
+   },
+   "folder_save_error": {
+      "message": "Не удалось сохранить изменения в папках. Повторите попытку."
+   },
+   "folder_search_empty": {
+      "message": "Нет подходящих папок или чатов"
+   },
+   "folder_search_mode_folder": {
+      "message": "Только папки"
+   },
+   "folder_search_placeholder": {
+      "message": "Поиск папок и чатов"
+   },
+   "folder_settings": {
+      "message": "Настройки папок"
+   },
+   "folder_sort": {
+      "message": "Сортировка чатов"
+   },
+   "folder_sort_manual": {
+      "message": "Ручной порядок"
+   },
+   "folder_sort_recent": {
+      "message": "Недавно открытые"
+   },
+   "folder_sort_recent_drag_hint": {
+      "message": "Переключитесь на ручной порядок, чтобы изменить порядок чатов в этой папке."
+   },
+   "folder_title": {
+      "message": "Папки"
+   },
+   "folder_uncategorized": {
+      "message": "Без категории"
+   },
+   "folder_unpin": {
+      "message": "Открепить папку"
+   },
+   "foldersHide": {
+      "message": "Скрыть папки"
+   },
+   "foldersShow": {
+      "message": "Показать папки"
+   },
+   "forkBranch": {
+      "message": "Branch"
+   },
+   "forkCancel": {
+      "message": "Cancel"
+   },
+   "forkConfirm": {
+      "message": "Fork conversation from this point?"
+   },
+   "forkConfirmBtn": {
+      "message": "Fork"
+   },
+   "forkConversation": {
+      "message": "Fork"
+   },
+   "forkCurrent": {
+      "message": "Current"
+   },
+   "forkDeleteData": {
+      "message": "Удалить эту ветку"
+   },
+   "forkDeleteDataConfirm": {
+      "message": "Удалить эту связь ветвления? Будут удалены только метаданные ветвления Voyager, сами диалоги не удаляются."
+   },
+   "forkManualUploadHint": {
+      "message": "Перетащите {filename} в Gemini и отправьте его в течение 2 минут, чтобы создать ветку."
+   },
+   "forkManualUploadPrompt": {
+      "message": "Я прикрепил(а) {filename}; это контекст предыдущего разговора. Используй вложение как контекст и ответь на мой новый запрос ниже.\n\nНовый запрос:\n"
+   },
+   "forkMarkdownBtn": {
+      "message": "Скачать MD"
+   },
+   "forkOriginal": {
+      "message": "Original"
+   },
+   "forkPasteHint": {
+      "message": "Press Enter to send and create the fork"
+   },
+   "forkPreparing": {
+      "message": "Preparing fork..."
+   },
+   "formulaCopyFormat": {
+      "message": "Формат копирования формулы"
+   },
+   "formulaCopyFormatHint": {
+      "message": "Выберите формат при копировании формул щелчком мыши"
+   },
+   "formulaCopyFormatLatex": {
+      "message": "LaTeX"
+   },
+   "formulaCopyFormatNoDollar": {
+      "message": "LaTeX (без знака доллара)"
+   },
+   "formulaCopyFormatNotion": {
+      "message": "Notion ($$ Формат)"
+   },
+   "formulaCopyFormatUnicodeMath": {
+      "message": "MathML (Word)"
+   },
+   "formula_copied": {
+      "message": "✓ Формула скопирована"
+   },
+   "formula_copy_failed": {
+      "message": "✗ Не удалось скопировать"
+   },
+   "geminiOnlyNotice": {
+      "message": "Работает по умолчанию в Gemini (включая Enterprise) и AI Studio. Добавьте другие сайты ниже, чтобы включить там Менеджер промптов."
+   },
+   "gemsHide": {
+      "message": "Скрыть Gems"
+   },
+   "gemsShow": {
+      "message": "Показать Gems"
+   },
+   "gemsSidebarCount": {
+      "message": "Недавние Gems в боковой панели"
+   },
+   "gemsSidebarCountMany": {
+      "message": "Много"
+   },
+   "gemsSidebarCountOff": {
+      "message": "Откл."
+   },
+   "generalOptions": {
+      "message": "Общие настройки"
+   },
+   "googleImageCorrupted": {
+      "message": "Исходное изображение, полученное от Google, повреждено (это не вызвано Voyager); скачанный файл может быть размытым или неполным."
+   },
+   "hideArchivedConversations": {
+      "message": "Скрыть архивные разговоры"
+   },
+   "hideArchivedNudgeBody": {
+      "message": "Voyager может скрывать из основного списка разговоры, уже разложенные по папкам, чтобы показывать только активные чаты. Ничего не удаляется — они остаются доступны в своих папках."
+   },
+   "hideArchivedNudgeDismiss": {
+      "message": "Не сейчас"
+   },
+   "hideArchivedNudgeEnable": {
+      "message": "Включить"
+   },
+   "hideArchivedNudgeFootnote": {
+      "message": "Изменить можно в любое время во всплывающем окне расширения → Параметры папок."
+   },
+   "hideArchivedNudgeTitle": {
+      "message": "Наведите порядок на боковой панели"
+   },
+   "hideInputHalo": {
+      "message": "Скрыть ореол поля ввода"
+   },
+   "hideInputHaloHint": {
+      "message": "Скрывает синий радиально-градиентный ореол за полем ввода чата Gemini"
+   },
+   "hideOuterContainer": {
+      "message": "Скрыть внешний контейнер"
+   },
+   "hidePromptManager": {
+      "message": "Скрыть Менеджер промптов"
+   },
+   "hidePromptManagerHint": {
+      "message": "Скрыть плавающую кнопку Менеджера промптов на странице"
+   },
+   "highlightAction": {
+      "message": "Выделить"
+   },
+   "highlightAriaLabel": {
+      "message": "Сохранённое выделение. Открыть аннотацию."
+   },
+   "highlightCloudSync": {
+      "message": "Синхронизировать выделения"
+   },
+   "highlightCloudSyncHint": {
+      "message": "Хранит выделения в отдельном файле Drive для каждой учётной записи. При включении синхронизации Drive они добавляются по умолчанию и всегда безопасно объединяются."
+   },
+   "highlightColor": {
+      "message": "Цвет выделения"
+   },
+   "highlightCustomColor": {
+      "message": "Выбрать свой цвет"
+   },
+   "highlightDeleteFailed": {
+      "message": "Не удалось удалить выделение"
+   },
+   "highlightImportSuccess": {
+      "message": "Импортировано выделений: {count}"
+   },
+   "highlightNotePlaceholder": {
+      "message": "Добавить заметку (необязательно)"
+   },
+   "highlightSaveFailed": {
+      "message": "Не удалось сохранить выделение"
+   },
+   "highlightSaved": {
+      "message": "Выделение сохранено"
+   },
+   "highlightTimelineAriaLabel": {
+      "message": "Открыть сохранённое выделение"
+   },
+   "highlightTooLong": {
+      "message": "Выбранный фрагмент слишком длинный. Выберите более короткий."
+   },
+   "hoursAgo": {
+      "message": "ч. назад"
+   },
+   "ideOffline": {
+      "message": "IDE Оффлайн"
+   },
+   "ideOnline": {
+      "message": "IDE Онлайн"
+   },
+   "inputCollapseOptions": {
+      "message": "Параметры ввода"
+   },
+   "inputCollapsePlaceholder": {
+      "message": "Сообщение Gemini"
+   },
+   "inputCollapseShortcutHint": {
+      "message": "{modifier}+I для раскрытия"
+   },
+   "inputVimMode": {
+      "message": "Vim-режим ввода"
+   },
+   "inputVimModeHint": {
+      "message": "В поле вопроса используйте i/Escape для режимов вставки/normal, v для выделения и движения Vim"
+   },
+   "invalidUrl": {
+      "message": "Неверный формат URL"
+   },
+   "jump": {
+      "message": "Прыжок"
+   },
+   "justNow": {
+      "message": "Только что"
+   },
+   "keyboardShortcuts": {
+      "message": "Горячие клавиши"
+   },
+   "language": {
+      "message": "Язык"
+   },
+   "lastNode": {
+      "message": "Последний ход"
+   },
+   "lastSynced": {
+      "message": "Последняя синхронизация: {time}"
+   },
+   "lastUploaded": {
+      "message": "Загружено: {time}"
+   },
+   "latestVersionLabel": {
+      "message": "Последняя"
+   },
+   "loading": {
+      "message": "Загрузка..."
+   },
+   "minutesAgo": {
+      "message": "мин. назад"
+   },
+   "modifierAlt": {
+      "message": "Alt"
+   },
+   "modifierCtrl": {
+      "message": "Ctrl"
+   },
+   "modifierMeta": {
+      "message": "Cmd/Win"
+   },
+   "modifierNone": {
+      "message": "Нет"
+   },
+   "modifierShift": {
+      "message": "Shift"
+   },
+   "moveSectionDown": {
+      "message": "Переместить вниз"
+   },
+   "moveSectionUp": {
+      "message": "Переместить вверх"
+   },
+   "nanobananaBadgeRecommended": {
+      "message": "Рекомендуется"
+   },
+   "nanobananaBadgeUnstable": {
+      "message": "Нестабильно"
+   },
+   "nanobananaDownloadHint": {
+      "message": "При нажатии кнопки скачивания сохранённый файл выходит без водяного знака."
+   },
+   "nanobananaDownloadLabel": {
+      "message": "Удалять водяной знак при скачивании"
+   },
+   "nanobananaDownloadTooltip": {
+      "message": "Скачать изображение без водяного знака (Image Refinement)"
+   },
+   "nanobananaOptions": {
+      "message": "Настройки Image Refinement"
+   },
+   "nanobananaPreviewHint": {
+      "message": "Также обрабатывает изображения, показанные на экране. Работает медленнее; во время обработки картинка может на мгновение мигнуть."
+   },
+   "nanobananaPreviewLabel": {
+      "message": "Удалять водяной знак в превью"
+   },
+   "neverSynced": {
+      "message": "Никогда не синхронизировалось"
+   },
+   "neverUploaded": {
+      "message": "Никогда не загружалось"
+   },
+   "newVersionAvailable": {
+      "message": "Доступна новая версия"
+   },
+   "nextNode": {
+      "message": "Следующий узел"
+   },
+   "noStarredMessages": {
+      "message": "Нет избранных сообщений"
+   },
+   "notebooksHide": {
+      "message": "Скрыть Notebooks"
+   },
+   "notebooksShow": {
+      "message": "Показать Notebooks"
+   },
+   "officialDocs": {
+      "message": "Официальная документация"
+   },
+   "openFloatingFolderOnStartup": {
+      "message": "Открывать плавающую панель при запуске"
+   },
+   "openFloatingFolderOnStartupHint": {
+      "message": "Если выключено, Voyager запускается только с плавающей кнопкой; нажмите ее, чтобы открыть папки."
+   },
+   "openOptionsPage": {
+      "message": "Открыть страницу Опций"
+   },
+   "optionsComingSoon": {
+      "message": "Больше опций скоро..."
+   },
+   "optionsPageSubtitle": {
+      "message": "Настройки расширения"
+   },
+   "permissionDenied": {
+      "message": "В доступе отказано. Пожалуйста, разрешите доступ к этому сайту."
+   },
+   "permissionRequestFailed": {
+      "message": "Не удалось запросить разрешение. Пожалуйста, попробуйте снова или предоставьте доступ в настройках расширения."
+   },
+   "persistentExportToolbar": {
+      "message": "Показывать плавающую кнопку экспорта"
+   },
+   "persistentExportToolbarHint": {
+      "message": "Добавляет кнопку экспорта в правом верхнем углу, когда заголовок Gemini больше её не отображает. Отключите, чтобы скрыть."
+   },
+   "pinTimelinePreview": {
+      "message": "Закрепить панель предпросмотра"
+   },
+   "pinTimelinePreviewHint": {
+      "message": "Держать панель предпросмотра открытой рядом с таймлайном."
+   },
+   "platformAIStudio": {
+      "message": "AI Studio"
+   },
+   "platformGemini": {
+      "message": "Gemini"
+   },
+   "pluginChangelogLabel": {
+      "message": "Что нового:"
+   },
+   "pluginGrantRequiredAccess": {
+      "message": "Предоставить необходимый доступ к сайту"
+   },
+   "pluginNeedsNewerVoyager": {
+      "message": "Требуется движок плагинов Voyager {engine}"
+   },
+   "pluginNeedsSiteAdapterUpdate": {
+      "message": "Требуется обновлённый адаптер {site}"
+   },
+   "pluginNeedsVoyagerUpdate": {
+      "message": "Для работы нужна более новая версия Voyager"
+   },
+   "pluginNoEffectOnPage": {
+      "message": "На этой странице не нашлось ничего, с чем можно работать"
+   },
+   "pluginPermissionDenied": {
+      "message": "Доступ к сайту отклонён — плагин не может работать без него."
+   },
+   "pluginSourceBuiltin": {
+      "message": "Встроенный"
+   },
+   "pluginSourceBundled": {
+      "message": "В комплекте"
+   },
+   "pluginSourceOnline": {
+      "message": "Онлайн-каталог"
+   },
+   "pluginUnsupportedPlatform": {
+      "message": "Не поддерживается в этом браузере — невозможно предоставить доступ к сайту, нужный плагину."
+   },
+   "pluginUpdateAfterReload": {
+      "message": "Обновление {version} применится после перезагрузки страницы"
+   },
+   "pluginUpdateNeedsNewerVoyager": {
+      "message": "Для обновления {version} нужна более новая версия Voyager."
+   },
+   "pluginUpdatedBadge": {
+      "message": "Обновлён"
+   },
+   "pluginViewSource": {
+      "message": "Исходник"
+   },
+   "pluginsCheckInterval": {
+      "message": "Проверять каждые"
+   },
+   "pluginsDescription": {
+      "message": "Включайте плагины, улучшающие другие сайты ИИ. При включении запрашивается доступ к этому сайту. Включённые плагины проверяют обновления на voyager.nagi.fun."
+   },
+   "pluginsEmpty": {
+      "message": "Нет доступных плагинов."
+   },
+   "pluginsIntervalDaily": {
+      "message": "24 часа"
+   },
+   "pluginsIntervalHourly": {
+      "message": "1 час"
+   },
+   "pluginsIntervalManual": {
+      "message": "Только вручную"
+   },
+   "pluginsIntervalSixHours": {
+      "message": "6 часов"
+   },
+   "pluginsLastChecked": {
+      "message": "Последняя проверка: {time}"
+   },
+   "pluginsLoading": {
+      "message": "Загрузка плагинов…"
+   },
+   "pluginsNeverChecked": {
+      "message": "Ещё не проверялось"
+   },
+   "pluginsNoOnlineCatalog": {
+      "message": "Для этого сайта пока нет онлайн-каталога."
+   },
+   "pluginsOnlineUpdates": {
+      "message": "Онлайн-обновления плагинов"
+   },
+   "pluginsOnlineUpdatesHint": {
+      "message": "Проверяет обновления плагинов для этого сайта на voyager.nagi.fun — отправляется только имя сайта, без файлов cookie и содержимого страницы. Если выключить, подключается только кнопка обновления выше."
+   },
+   "pluginsRefresh": {
+      "message": "Проверить обновления плагинов сейчас"
+   },
+   "pluginsTitle": {
+      "message": "Плагины"
+   },
+   "pm_add": {
+      "message": "Добавить"
+   },
+   "pm_all_tags": {
+      "message": "Все"
+   },
+   "pm_backup": {
+      "message": "Локальное резервное копирование"
+   },
+   "pm_backup_cancelled": {
+      "message": "Резервное копирование отменено"
+   },
+   "pm_backup_error": {
+      "message": "✗ Ошибка резервного копирования"
+   },
+   "pm_backup_hint_options": {
+      "message": "Эта функция интегрирована в Менеджер промптов на странице Gemini."
+   },
+   "pm_backup_note": {
+      "message": "Резервные копии включают все промпты и папки, сохраненные в папке с отметкой времени (формат: backup-YYYYMMDD-HHMMSS)"
+   },
+   "pm_backup_step1": {
+      "message": "Откройте страницу Gemini (gemini.google.com)"
+   },
+   "pm_backup_step2": {
+      "message": "Нажмите на значок расширения в правом нижнем углу, чтобы открыть Менеджер промптов"
+   },
+   "pm_backup_step3": {
+      "message": "Нажмите кнопку \"💾 Локальное резервное копирование\" и выберите папку для резервного копирования"
+   },
+   "pm_backup_tooltip": {
+      "message": "Резервное копирование промптов и папок в папку с отметкой времени"
+   },
+   "pm_cancel": {
+      "message": "Отмена"
+   },
+   "pm_collapse": {
+      "message": "Свернуть"
+   },
+   "pm_convert_braces": {
+      "message": "Преобразовать {name} в {{name}}"
+   },
+   "pm_copied": {
+      "message": "Скопировано"
+   },
+   "pm_copy": {
+      "message": "Копировать"
+   },
+   "pm_delete": {
+      "message": "Удалить"
+   },
+   "pm_delete_confirm": {
+      "message": "Удалить этот промпт?"
+   },
+   "pm_deleted": {
+      "message": "Удалено"
+   },
+   "pm_duplicate": {
+      "message": "Дублировать промпт"
+   },
+   "pm_edit": {
+      "message": "Редактировать"
+   },
+   "pm_empty": {
+      "message": "Промптов пока нет"
+   },
+   "pm_expand": {
+      "message": "Развернуть"
+   },
+   "pm_export": {
+      "message": "Экспорт"
+   },
+   "pm_export_format": {
+      "message": "Формат экспорта"
+   },
+   "pm_fill_copy": {
+      "message": "Скопировать"
+   },
+   "pm_fill_insert": {
+      "message": "Вставить"
+   },
+   "pm_fill_keep_raw": {
+      "message": "Оставить как есть"
+   },
+   "pm_fill_title": {
+      "message": "Заполните переменные"
+   },
+   "pm_import": {
+      "message": "Импорт"
+   },
+   "pm_import_empty": {
+      "message": "Файл импорта не содержит промптов"
+   },
+   "pm_import_invalid": {
+      "message": "Неверный формат файла"
+   },
+   "pm_import_success": {
+      "message": "Импортировано {count} промптов"
+   },
+   "pm_inserted": {
+      "message": "Вставлено"
+   },
+   "pm_lock": {
+      "message": "Заблокировать позицию"
+   },
+   "pm_name_conflict_badge": {
+      "message": "Имя дублируется — переименуйте для /"
+   },
+   "pm_name_duplicate": {
+      "message": "Промпт с таким названием уже существует"
+   },
+   "pm_name_placeholder": {
+      "message": "Название"
+   },
+   "pm_name_required": {
+      "message": "Название промпта обязательно"
+   },
+   "pm_open_prompt_manager": {
+      "message": "Открыть менеджер промптов"
+   },
+   "pm_pin": {
+      "message": "Закрепить сверху"
+   },
+   "pm_prompt_manager": {
+      "message": "Менеджер промптов"
+   },
+   "pm_prompt_placeholder": {
+      "message": "Текст промпта"
+   },
+   "pm_reorder": {
+      "message": "Перетащите, чтобы изменить порядок (клавиши ↑/↓)"
+   },
+   "pm_save": {
+      "message": "Сохранить"
+   },
+   "pm_saved": {
+      "message": "Сохранено"
+   },
+   "pm_search_placeholder": {
+      "message": "Поиск промптов или тегов"
+   },
+   "pm_sent_chip_hint": {
+      "message": "Нажмите, чтобы показать отправленный текст"
+   },
+   "pm_settings": {
+      "message": "Настройки"
+   },
+   "pm_settings_fallback": {
+      "message": "Пожалуйста, нажмите на значок расширения на панели инструментов браузера, чтобы открыть настройки"
+   },
+   "pm_settings_tooltip": {
+      "message": "Открыть настройки расширения"
+   },
+   "pm_starred_library": {
+      "message": "Библиотека сохранённого"
+   },
+   "pm_starred_load_error": {
+      "message": "Не удалось загрузить избранные сообщения"
+   },
+   "pm_starred_no_results": {
+      "message": "Нет избранных сообщений по вашему запросу"
+   },
+   "pm_starred_open": {
+      "message": "Открыть избранное сообщение"
+   },
+   "pm_starred_search_placeholder": {
+      "message": "Поиск по сохранённым материалам"
+   },
+   "pm_starred_untitled": {
+      "message": "Беседа без названия"
+   },
+   "pm_tags_placeholder": {
+      "message": "Теги (через запятую)"
+   },
+   "pm_theme_dark": {
+      "message": "Переключить на тёмную тему"
+   },
+   "pm_theme_light": {
+      "message": "Переключить на светлую тему"
+   },
+   "pm_title": {
+      "message": "Voyager"
+   },
+   "pm_unlock": {
+      "message": "Разблокировать позицию"
+   },
+   "pm_unpin": {
+      "message": "Открепить"
+   },
+   "pm_view_comfortable": {
+      "message": "Переключить на удобный вид"
+   },
+   "pm_view_compact": {
+      "message": "Переключить на компактный список"
+   },
+   "popupPinHint": {
+      "message": "Закрепите Voyager на панели инструментов, чтобы в следующий раз обойтись без лишнего клика."
+   },
+   "popupPinHintDismiss": {
+      "message": "Закрыть"
+   },
+   "popupSettingsSearchClear": {
+      "message": "Очистить поиск"
+   },
+   "popupSettingsSearchNoResults": {
+      "message": "Нет подходящих настроек"
+   },
+   "popupSettingsSearchPlaceholder": {
+      "message": "Поиск настроек"
+   },
+   "preventAutoScroll": {
+      "message": "Предотвращение автопрокрутки"
+   },
+   "preventAutoScrollHint": {
+      "message": "Сохраняет позицию при чтении более ранних ответов. Сразу после открытия или смены чата Gemini всё ещё может перейти к последнему сообщению."
+   },
+   "previousNode": {
+      "message": "Предыдущий узел"
+   },
+   "promptCloudError": {
+      "message": "Не удалось синхронизировать с облаком. Убедитесь, что вы вошли в Google Drive."
+   },
+   "promptCloudPull": {
+      "message": "Загрузить (объединить)"
+   },
+   "promptCloudPullEmpty": {
+      "message": "В облаке пока нет промптов"
+   },
+   "promptCloudPullSuccess": {
+      "message": "Объединено промптов из облака: {count}"
+   },
+   "promptCloudPush": {
+      "message": "Выгрузить (объединить)"
+   },
+   "promptCloudPushSuccess": {
+      "message": "В облако выгружено объединённых промптов: {count}"
+   },
+   "promptDataMigration": {
+      "message": "Данные промптов"
+   },
+   "promptDataMigrationHint": {
+      "message": "Экспортируйте или импортируйте сохраненные промпты как локальный JSON-файл."
+   },
+   "promptExportError": {
+      "message": "Не удалось экспортировать"
+   },
+   "promptExportSuccess": {
+      "message": "Экспортировано промптов: {count}"
+   },
+   "promptHistoryCancel": {
+      "message": "Отмена"
+   },
+   "promptHistoryClear": {
+      "message": "Очистить"
+   },
+   "promptHistoryClearConfirm": {
+      "message": "Очистить историю запросов для этого аккаунта Gemini?"
+   },
+   "promptHistoryCopied": {
+      "message": "Скопировано"
+   },
+   "promptHistoryCopy": {
+      "message": "Копировать"
+   },
+   "promptHistoryCopyFailed": {
+      "message": "Не удалось скопировать"
+   },
+   "promptHistoryDelete": {
+      "message": "Удалить"
+   },
+   "promptHistoryEdited": {
+      "message": "Изменено"
+   },
+   "promptHistoryEmpty": {
+      "message": "История пока пуста"
+   },
+   "promptHistoryEnabledHint": {
+      "message": "Сохранять отправленные и обновлённые запросы на этом устройстве отдельно для каждого аккаунта Gemini."
+   },
+   "promptHistoryInsert": {
+      "message": "Вставить"
+   },
+   "promptHistoryInsertFailed": {
+      "message": "Ошибка вставки"
+   },
+   "promptHistoryInserted": {
+      "message": "Вставлено"
+   },
+   "promptHistorySent": {
+      "message": "Отправлено"
+   },
+   "promptHistoryStorageFailed": {
+      "message": "Не удалось сохранить историю. Проверьте хранилище расширения."
+   },
+   "promptHistoryTitle": {
+      "message": "История запросов"
+   },
+   "promptImportError": {
+      "message": "Не удалось импортировать"
+   },
+   "promptInsertOnClick": {
+      "message": "Вставлять промпт по клику"
+   },
+   "promptInsertOnClickHint": {
+      "message": "Если включено, клик по промпту вставляет его в поле Gemini. Если выключено, сохраняется стандартное поведение копирования."
+   },
+   "promptManagerOptions": {
+      "message": "Менеджер промптов"
+   },
+   "promptNameConflictsDetected": {
+      "message": "Все промпты сохранены. У {count} совпадают имена, поэтому они недоступны через / до переименования"
+   },
+   "promptReorderCoachmarkBody": {
+      "message": "Перетащите строку за ручку, чтобы изменить порядок, или закрепите промпт сверху звёздочкой."
+   },
+   "promptReorderCoachmarkTitle": {
+      "message": "Новое: упорядочьте свои промпты"
+   },
+   "quoteReply": {
+      "message": "Цитировать"
+   },
+   "remoteAnnouncementDefaultTitle": {
+      "message": "Объявление Voyager"
+   },
+   "remoteAnnouncementDismiss": {
+      "message": "Закрыть"
+   },
+   "remoteAnnouncementNotification": {
+      "message": "Удалённые объявления"
+   },
+   "remoteAnnouncementNotificationHint": {
+      "message": "Voyager локально проверяет публичный JSON-файл на GitHub и показывает только текстовые объявления/ссылки. Он не может внедрять или выполнять удалённый код либо управлять вашим компьютером."
+   },
+   "remoteAnnouncementOpen": {
+      "message": "Открыть"
+   },
+   "remoteAnnouncementSystemPermissionCta": {
+      "message": "Включить системные оповещения"
+   },
+   "removeFromStarred": {
+      "message": "Убрать из избранного"
+   },
+   "removeWebsite": {
+      "message": "Удалить"
+   },
+   "resetPosition": {
+      "message": "Сбросить позицию"
+   },
+   "resetShortcuts": {
+      "message": "Сбросить по умолчанию"
+   },
+   "resetTimelinePosition": {
+      "message": "Сбросить позицию таймлайна"
+   },
+   "responseCompleteForegroundToast": {
+      "message": "Новый ответ завершён"
+   },
+   "responseCompleteNotification": {
+      "message": "Уведомления о завершении ответа"
+   },
+   "responseCompleteNotificationHint": {
+      "message": "Отправлять системное уведомление, когда Gemini завершает ответ."
+   },
+   "responseCompleteNotificationHintSafari": {
+      "message": "В Safari это системное уведомление отправляет приложение Gemini Voyager для macOS."
+   },
+   "responseCompleteNotificationMessage": {
+      "message": "Ответ Gemini завершён"
+   },
+   "safariEnterFix": {
+      "message": "Исправить клавишу Enter в Safari"
+   },
+   "safariEnterFixHint": {
+      "message": "Отправка сообщений одним нажатием Enter (исправление проблемы двойного Enter в Safari)"
+   },
+   "safariUpdateNotSynced": {
+      "message": "Источник обновления ещё не синхронизирован, попробуйте через несколько часов"
+   },
+   "savedLibraryAll": {
+      "message": "Все"
+   },
+   "savedLibraryEmpty": {
+      "message": "Сохранённых элементов пока нет"
+   },
+   "savedLibraryHighlights": {
+      "message": "Выделения"
+   },
+   "savedLibraryNoHighlights": {
+      "message": "Выделений пока нет"
+   },
+   "savedLibrarySearchPlaceholder": {
+      "message": "Поиск по избранному и выделениям"
+   },
+   "savedLibraryStars": {
+      "message": "Избранное"
+   },
+   "scrollMode": {
+      "message": "Режим прокрутки"
+   },
+   "setAsDefaultModel": {
+      "message": "Set as default model"
+   },
+   "setAsDefaultThinkingLevel": {
+      "message": "Set as default thinking level"
+   },
+   "shortcutKey": {
+      "message": "Клавиша"
+   },
+   "shortcutModifiers": {
+      "message": "Модификаторы"
+   },
+   "shortcutsDescription": {
+      "message": "Навигация по узлам таймлайна с помощью клавиатуры"
+   },
+   "shortcutsResetSuccess": {
+      "message": "Горячие клавиши сброшены"
+   },
+   "showFolderSearch": {
+      "message": "Показывать поиск папок"
+   },
+   "showHighlightTimelineMarkers": {
+      "message": "Показывать выделения на шкале"
+   },
+   "showHighlightTimelineMarkersHint": {
+      "message": "Показывает цветную метку положения для каждого сохранённого выделения. Отключение не удаляет сами выделения."
+   },
+   "showMessageTimestamps": {
+      "message": "Показывать временные метки сообщений"
+   },
+   "showMessageTimestampsHint": {
+      "message": "Показывать, когда было отправлено каждое сообщение"
+   },
+   "sidebarAutoHide": {
+      "message": "Авто-скрытие боковой панели"
+   },
+   "sidebarAutoHideHint": {
+      "message": "Автоматически сворачивать боковую панель при уходе мыши, разворачивать при наведении"
+   },
+   "sidebarCollapseNudgeBody": {
+      "message": "В боковой панели останется тонкая полоска. Нажмите ее в любой момент, чтобы снова развернуть этот раздел."
+   },
+   "sidebarCollapseNudgeDismiss": {
+      "message": "Понятно"
+   },
+   "sidebarCollapseNudgeTitle": {
+      "message": "Свернутые разделы остаются здесь"
+   },
+   "sidebarFullHide": {
+      "message": "Полностью скрыть боковую панель"
+   },
+   "sidebarFullHideHint": {
+      "message": "Полностью скрыть свёрнутую боковую панель"
+   },
+   "sidebarWidth": {
+      "message": "Ширина боковой панели"
+   },
+   "sidebarWidthNarrow": {
+      "message": "Узкая"
+   },
+   "sidebarWidthWide": {
+      "message": "Широкая"
+   },
+   "signInWithGoogle": {
+      "message": "Войти через Google"
+   },
+   "signOut": {
+      "message": "Выйти"
+   },
+   "slashPromptCoachmarkBody": {
+      "message": "Введите / в поле Gemini, чтобы быстро вставить сохранённый промпт."
+   },
+   "slashPromptCoachmarkTitle": {
+      "message": "Новое: вставка промптов через /"
+   },
+   "slashPromptCoachmarkToggle": {
+      "message": "Включить вставку промптов через /"
+   },
+   "slashPromptEnabled": {
+      "message": "Включить быструю вставку промптов через /"
+   },
+   "slashPromptEnabledHint": {
+      "message": "Введите / в поле Gemini, чтобы быстро вставить сохранённый промпт."
+   },
+   "sponsorMe": {
+      "message": "Спонсировать меня"
+   },
+   "starProject": {
+      "message": "Поддержать меня ⭐"
+   },
+   "starredHistory": {
+      "message": "Библиотека сохранённого"
+   },
+   "storageQuotaAttention": {
+      "message": "Близко к пределу"
+   },
+   "storageQuotaBreakdown": {
+      "message": "Состав хранилища"
+   },
+   "storageQuotaCache": {
+      "message": "Восстанавливаемый кэш"
+   },
+   "storageQuotaClearConfirm": {
+      "message": "Очистить «{category}»? Будут удалены данные только этой категории."
+   },
+   "storageQuotaCritical": {
+      "message": "Почти заполнено"
+   },
+   "storageQuotaDraftClearConfirm": {
+      "message": "Удалить все неотправленные черновики? Это действие нельзя отменить."
+   },
+   "storageQuotaEffectiveLimit": {
+      "message": "Текущий действующий лимит: {size}. Voyager применяет меньшее из этого значения и выбранного мягкого лимита."
+   },
+   "storageQuotaHealthy": {
+      "message": "Места достаточно"
+   },
+   "storageQuotaHighlightClearConfirm": {
+      "message": "Удалить все сохранённые выделения и аннотации? Это действие нельзя отменить."
+   },
+   "storageQuotaHighlights": {
+      "message": "Выделения"
+   },
+   "storageQuotaLocal": {
+      "message": "Локальные данные расширения"
+   },
+   "storageQuotaManage": {
+      "message": "Управление хранилищем"
+   },
+   "storageQuotaOther": {
+      "message": "Прочее"
+   },
+   "storageQuotaSafariLimit": {
+      "message": "Safari 15 может увеличить локальное хранилище лишь примерно с 5 до 10 МБ. Оно всё равно может заполниться."
+   },
+   "storageQuotaSoftLimit": {
+      "message": "Мягкий лимит Voyager"
+   },
+   "storageQuotaSync": {
+      "message": "Синхронизированные настройки"
+   },
+   "storageQuotaTitle": {
+      "message": "Хранилище"
+   },
+   "storageQuotaUnknown": {
+      "message": "Данные об использовании недоступны"
+   },
+   "storageQuotaUnknownLimit": {
+      "message": "Не удалось определить версию Safari. В старых версиях расширение хранилища может оставаться ограниченным."
+   },
+   "storageQuotaUnlock": {
+      "message": "Расширить локальное хранилище"
+   },
+   "storageQuotaWarningToast": {
+      "message": "Хранилище Voyager заполнено на {percent} %. Откройте окно расширения, чтобы проверить или очистить данные."
+   },
+   "syncAuthFailed": {
+      "message": "Ошибка аутентификации"
+   },
+   "syncConnectGoogleDrive": {
+      "message": "Подключить Google Диск"
+   },
+   "syncDeleteICloudBackup": {
+      "message": "Удалить резервную копию iCloud"
+   },
+   "syncDeleteICloudConfirm": {
+      "message": "Удалить все резервные копии Voyager из iCloud? Локальные данные останутся на этом Mac. Это действие нельзя отменить."
+   },
+   "syncDeleteICloudFailed": {
+      "message": "✗ Не удалось удалить резервную копию iCloud: {error}"
+   },
+   "syncDeleteICloudSuccess": {
+      "message": "✓ Удалено файлов iCloud: {count}; локальные данные не изменены"
+   },
+   "syncDeletingICloudBackup": {
+      "message": "Удаление резервной копии iCloud…"
+   },
+   "syncDownloadFailed": {
+      "message": "Скачивание не удалось"
+   },
+   "syncError": {
+      "message": "✗ Ошибка синхронизации: {error}"
+   },
+   "syncInProgress": {
+      "message": "Синхронизация..."
+   },
+   "syncMerge": {
+      "message": "Синхронизация"
+   },
+   "syncMode": {
+      "message": "Режим синхронизации"
+   },
+   "syncModeDisabled": {
+      "message": "Отключено"
+   },
+   "syncModeManual": {
+      "message": "Вручную"
+   },
+   "syncNoData": {
+      "message": "Данные синхронизации не найдены в Drive"
+   },
+   "syncNow": {
+      "message": "Синхронизировать сейчас"
+   },
+   "syncOverwrite": {
+      "message": "Перезаписать"
+   },
+   "syncOverwriteConfirm": {
+      "message": "Перезаписать локальные данные облачной копией? Локальные изменения, которые не были загружены, будут потеряны."
+   },
+   "syncOverwriteMissingFolders": {
+      "message": "В Drive нет резервной копии папок для перезаписи. Локальные папки не были изменены."
+   },
+   "syncProvider": {
+      "message": "Сервис хранения"
+   },
+   "syncProviderGoogleDrive": {
+      "message": "Google Drive"
+   },
+   "syncProviderICloud": {
+      "message": "iCloud"
+   },
+   "syncServerPort": {
+      "message": "Порт сервера"
+   },
+   "syncSuccess": {
+      "message": "✓ Синхронизация успешна"
+   },
+   "syncSuccessFoldersMissing": {
+      "message": "✓ Остальные данные синхронизированы; резервная копия папок не найдена"
+   },
+   "syncSuccessHighlightsSkipped": {
+      "message": "✓ Синхронизировано; выделения пропущены. Откройте Gemini и повторите попытку"
+   },
+   "syncToIDE": {
+      "message": "Синхронизировать с IDE"
+   },
+   "syncUpload": {
+      "message": "Загрузить"
+   },
+   "syncUploadFailed": {
+      "message": "Загрузка не удалась"
+   },
+   "syncedSuccess": {
+      "message": "Синхронизировано успешно!"
+   },
+   "syncing": {
+      "message": "Синхронизация..."
+   },
+   "themeColor": {
+      "message": "Акцентный цвет"
+   },
+   "themeColorDesc": {
+      "message": "Настройте акцентный цвет Voyager для этого сайта."
+   },
+   "themeColorReset": {
+      "message": "Сбросить по умолчанию"
+   },
+   "timelineCoachmarkBody": {
+      "message": "Освободите правый край: наведите курсор на компактный указатель, чтобы открыть все сообщения в одной панели."
+   },
+   "timelineCoachmarkTitle": {
+      "message": "Новое: компактная шкала времени"
+   },
+   "timelineCoachmarkToggle": {
+      "message": "Использовать компактную шкалу"
+   },
+   "timelineCollapse": {
+      "message": "Свернуть"
+   },
+   "timelineCompactOpenPreview": {
+      "message": "Открыть обзор временной шкалы"
+   },
+   "timelineExpand": {
+      "message": "Развернуть"
+   },
+   "timelineLevel1": {
+      "message": "Уровень 1"
+   },
+   "timelineLevel2": {
+      "message": "Уровень 2"
+   },
+   "timelineLevel3": {
+      "message": "Уровень 3"
+   },
+   "timelineLevelTitle": {
+      "message": "Уровень узла"
+   },
+   "timelineOptions": {
+      "message": "Настройки таймлайна"
+   },
+   "timelinePreviewNoMessages": {
+      "message": "Нет сообщений"
+   },
+   "timelinePreviewNoResults": {
+      "message": "Нет результатов"
+   },
+   "timelinePreviewSearch": {
+      "message": "Поиск..."
+   },
+   "timelineRulerCoachmarkBody": {
+      "message": "Компактный индикатор следует за позицией чтения. Наведите на отметку, чтобы сразу увидеть вопрос и ответ."
+   },
+   "timelineRulerCoachmarkTitle": {
+      "message": "Новое: шкала времени"
+   },
+   "timelineRulerCoachmarkToggle": {
+      "message": "Использовать шкалу времени"
+   },
+   "timelineStyle": {
+      "message": "Стиль временной шкалы"
+   },
+   "timelineStyleCompact": {
+      "message": "Компактный"
+   },
+   "timelineStyleDots": {
+      "message": "Узлы"
+   },
+   "timelineStyleRuler": {
+      "message": "Шкала"
+   },
+   "updateNow": {
+      "message": "Обновить"
+   },
+   "uploadInProgress": {
+      "message": "Uploading..."
+   },
+   "uploadSuccess": {
+      "message": "✓ Uploaded successfully"
+   },
+   "usageCoachmarkBody": {
+      "message": "Следите за оставшимися лимитами Gemini (за 5 часов и за неделю) прямо рядом с полем чата."
+   },
+   "usageCoachmarkTitle": {
+      "message": "Новое: лимиты использования"
+   },
+   "usageCoachmarkToggle": {
+      "message": "Показать индикатор использования"
+   },
+   "usageStatusDaily": {
+      "message": "5h"
+   },
+   "usageStatusDaysAgo": {
+      "message": "Обновлено {n} дн назад"
+   },
+   "usageStatusEmptyHint": {
+      "message": "Нажмите, чтобы загрузить данные"
+   },
+   "usageStatusHoursAgo": {
+      "message": "Обновлено {n} ч назад"
+   },
+   "usageStatusJustUpdated": {
+      "message": "Только что обновлено"
+   },
+   "usageStatusMinutesAgo": {
+      "message": "Обновлено {n} мин назад"
+   },
+   "usageStatusOpenHint": {
+      "message": "Открыть лимиты использования"
+   },
+   "usageStatusRefresh": {
+      "message": "Обновить"
+   },
+   "usageStatusResets": {
+      "message": "Сброс"
+   },
+   "usageStatusTitle": {
+      "message": "Лимиты использования Gemini"
+   },
+   "usageStatusToggle": {
+      "message": "Панель статуса использования"
+   },
+   "usageStatusToggleHint": {
+      "message": "Показывать 5h и недельные лимиты использования рядом с полем чата"
+   },
+   "usageStatusWeekly": {
+      "message": "За неделю"
+   },
+   "viewStarredHistory": {
+      "message": "Открыть библиотеку сохранённого"
+   },
+   "visualEffect": {
+      "message": "Визуальные эффекты"
+   },
+   "visualEffectHint": {
+      "message": "Добавьте сезонную атмосферу на страницу"
+   },
+   "visualEffectOff": {
+      "message": "Выкл"
+   },
+   "visualEffectRain": {
+      "message": "Дождь"
+   },
+   "visualEffectSakura": {
+      "message": "Сакура"
+   },
+   "visualEffectSnow": {
+      "message": "Снег"
+   },
+   "watermarkNotice_body": {
+      "message": "В Gemini появилась официальная настройка для скрытия видимого водяного знака. Если в вашем аккаунте есть Media watermark, установите её в Off, используйте встроенную функцию Gemini и отключите удаление водяных знаков в Voyager. Официальная функция надёжнее и не влияет на остальные возможности Voyager."
+   },
+   "watermarkNotice_caveat": {
+      "message": "Не видите Media watermark? Функция всё ещё развёртывается, поэтому можно продолжить использовать удаление водяных знаков в Voyager. SynthID и метаданные C2PA сохраняются в любом случае."
+   },
+   "watermarkNotice_detected": {
+      "message": "На последних изображениях нет видимого водяного знака"
+   },
+   "watermarkNotice_disableCta": {
+      "message": "Уже Off, отключить удаление в Voyager"
+   },
+   "watermarkNotice_done": {
+      "message": "Удаление водяных знаков в Voyager отключено. Остальные функции продолжают работать."
+   },
+   "watermarkNotice_error": {
+      "message": "Не удалось обновить настройку. Попробуйте ещё раз."
+   },
+   "watermarkNotice_imageAlt": {
+      "message": "Настройки Gemini с Media watermark в положении Off"
+   },
+   "watermarkNotice_keepCta": {
+      "message": "Настройки нет, продолжить с Voyager"
+   },
+   "watermarkNotice_path": {
+      "message": "Настройки → Media watermark → Off"
+   },
+   "watermarkNotice_title": {
+      "message": "Теперь Gemini может скрывать видимый водяной знак"
+   },
+   "wavedromCloseFullscreen": {
+      "message": "Закрыть (ESC)"
+   },
+   "wavedromCodeButton": {
+      "message": "\u003C/> Код"
+   },
+   "wavedromDiagramButton": {
+      "message": "〜 Диаграмма"
+   },
+   "wavedromFullscreenHint": {
+      "message": "Колесо — масштаб • Перетаскивание — перемещение • ESC — закрыть"
+   },
+   "wavedromResetView": {
+      "message": "Сброс"
+   },
+   "wavedromZoomIn": {
+      "message": "Приблизить"
+   },
+   "wavedromZoomOut": {
+      "message": "Отдалить"
+   },
+   "websiteAdded": {
+      "message": "Сайт добавлен"
+   },
+   "websiteRemoved": {
+      "message": "Сайт удален"
+   },
+   "welcomeArrowLabel": {
+      "message": "Вот здесь"
+   },
+   "welcomeOpenGemini": {
+      "message": "Открыть Gemini"
+   },
+   "welcomeOtherSites": {
+      "message": "Claude, ChatGPT и DeepSeek включаются во всплывающем окне Voyager."
+   },
+   "welcomePinDone": {
+      "message": "Закреплено. Voyager на вашей панели инструментов."
+   },
+   "welcomePinStepsChrome": {
+      "message": "Нажмите значок пазла в правом верхнем углу, затем кнопку закрепления рядом с Voyager."
+   },
+   "welcomePinStepsEdge": {
+      "message": "Нажмите кнопку «Расширения» в правом верхнем углу, затем значок глаза рядом с Voyager."
+   },
+   "welcomePinStepsFirefox": {
+      "message": "Нажмите кнопку «Расширения» в правом верхнем углу, откройте меню шестерёнки рядом с Voyager и выберите «Закрепить на панели инструментов»."
+   },
+   "welcomePinWaiting": {
+      "message": "Ожидание закрепления…"
+   },
+   "welcomeStepDone": {
+      "message": "Готово"
+   },
+   "welcomeStepOpenBody": {
+      "message": "Voyager работает внутри страницы чата. Откройте Gemini, и короткий тур покажет, что где."
+   },
+   "welcomeStepOpenTitle": {
+      "message": "Открыть Gemini"
+   },
+   "welcomeStepPinBody": {
+      "message": "Настройки Voyager открываются через значок на панели инструментов. Закрепите его, чтобы каждый раз экономить один клик."
+   },
+   "welcomeStepPinTitle": {
+      "message": "Закрепите Voyager на панели инструментов"
+   },
+   "welcomeSubtitle": {
+      "message": "Два быстрых шага, и всё готово."
+   },
+   "welcomeTitle": {
+      "message": "Добро пожаловать в Voyager"
+   },
+   "yesterday": {
+      "message": "Вчера"
+   }
+}

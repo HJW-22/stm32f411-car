@@ -100,7 +100,7 @@
 #define BUZZER_PIN          GPIO_PIN_10   /* PB10 -> R15 220R -> Q2 栅极 */
 #define BUZZER_PORT         GPIOB
 #define KEY_ADC_PIN         GPIO_PIN_0    /* PB0  ADC1_IN8  四键梯田 */
-#define BAT_ADC_PIN         GPIO_PIN_1    /* PB1  ADC1_IN9  12V/6 分压 */
+#define BAT_ADC_PIN         GPIO_PIN_1    /* PB1  ADC1_IN9  12V÷5.5455 分压（实物 R8=22K）*/
 #define ADC_GPIO_PORT       GPIOB
 
 #define LED_PIN             GPIO_PIN_13   /* PC13 WeAct 板载 LED，低电平点亮 */
@@ -123,7 +123,7 @@
 #define BAT_DIV_NUM         5.5455f       /* (100K+22K)/22K = 5.5455（实物 22K，见上）*/
 #define VREF_V              3.3f
 #define ADC_FULL            4095.0f
-#define BAT_MV_PER_COUNT    (VREF_V * BAT_DIV_NUM * 1000.0f / (ADC_FULL + 1.0f))  /* ≈4.835 mV */
+#define BAT_MV_PER_COUNT    (VREF_V * BAT_DIV_NUM * 1000.0f / (ADC_FULL + 1.0f))  /* ≈4.469 mV */
 
 /* ---------------------------------------------------------------- 全局外设句柄
  * 定义在各自的 .c 里；这里统一 extern，避免每个文件重复声明。

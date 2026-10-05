@@ -1,0 +1,2378 @@
+{
+   "addWebsite": {
+      "message": "ウェブサイトを追加"
+   },
+   "aiOrgCopied": {
+      "message": "コピーしました！"
+   },
+   "aiOrgCopyButton": {
+      "message": "AI 整理"
+   },
+   "aiOrgCopyHint": {
+      "message": "すべての会話とフォルダ構造をプロンプトとしてコピーします。Gemini に貼り付けて、インポート可能なフォルダプランを取得できます。"
+   },
+   "aiOrgCurrentFolders": {
+      "message": "現在のフォルダ構造"
+   },
+   "aiOrgEmpty": {
+      "message": "空"
+   },
+   "aiOrgError": {
+      "message": "失敗 — 先に Gemini を開いてください"
+   },
+   "aiOrgInstructions": {
+      "message": "指示"
+   },
+   "aiOrgInstructionsBody": {
+      "message": "上記の会話とフォルダ構造に基づいて、論理的なフォルダ階層に再整理してください。以下の形式の JSON ファイルを出力し、Voyager 拡張機能に直接インポートできるようにしてください（「マージ」インポート戦略を使用）。既存の整理済みフォルダはそのまま維持し、必要に応じて新しいフォルダを作成し、未分類の会話を適切なフォルダに移動してください。各フォルダには一意の ID（短いランダム文字列）が必要で、各会話は元の conversationId と url を保持する必要があります。"
+   },
+   "aiOrgNoConversations": {
+      "message": "会話が見つかりません — チャット一覧を開いてスクロールしてから再試行してください"
+   },
+   "aiOrgUnfiledConversations": {
+      "message": "未分類の会話"
+   },
+   "aistudioEnterSend": {
+      "message": "AI Studio で Enter 送信"
+   },
+   "aistudioEnterSendHint": {
+      "message": "AI Studio では Enter で送信、{modifier}+Enter で改行"
+   },
+   "aistudio_hide_archived_nudge_body": {
+      "message": "Voyager はフォルダに振り分け済みの会話をライブラリの一覧から隠せます。未分類だけが残ります。"
+   },
+   "aistudio_hide_archived_nudge_dismiss": {
+      "message": "あとで"
+   },
+   "aistudio_hide_archived_nudge_enable": {
+      "message": "有効化"
+   },
+   "aistudio_hide_archived_nudge_footnote": {
+      "message": "AI Studio でのみ有効 — Gemini の設定とは別に保存されます。"
+   },
+   "aistudio_hide_archived_nudge_title": {
+      "message": "AI Studio のライブラリを整理"
+   },
+   "allowCollapseWhenNotEmpty": {
+      "message": "内容ありでも折りたたみを許可"
+   },
+   "allowCollapseWhenNotEmptyHint": {
+      "message": "テキストや添付ファイルがある場合でも入力欄を折りたたみます"
+   },
+   "backupConfigSaved": {
+      "message": "✓ バックアップ設定を保存しました"
+   },
+   "backupConfigureInOptions": {
+      "message": "バックアップの設定はオプションページで行う必要があります。下のボタンをクリックして開いてください（拡張機能アイコン横の 3 点リーダ → オプション）。"
+   },
+   "backupDataAccessHint": {
+      "message": "ブラウザのセキュリティ制限により、このオプションページからは Gemini ページ上のプロンプトやフォルダデータに直接アクセスできません。手動バックアップには、Gemini ページ上のプロンプトマネージャーとフォルダエクスポート機能をご利用ください。"
+   },
+   "backupDataAccessNotice": {
+      "message": "データアクセスの制限"
+   },
+   "backupEnabled": {
+      "message": "自動バックアップを有効化"
+   },
+   "backupError": {
+      "message": "✗ バックアップ失敗：{error}"
+   },
+   "backupFolderSelected": {
+      "message": "バックアップフォルダ：{folder}"
+   },
+   "backupIncludeFolders": {
+      "message": "フォルダを含める"
+   },
+   "backupIncludePrompts": {
+      "message": "プロンプトを含める"
+   },
+   "backupIntervalDaily": {
+      "message": "毎日"
+   },
+   "backupIntervalLabel": {
+      "message": "バックアップ間隔"
+   },
+   "backupIntervalManual": {
+      "message": "手動のみ"
+   },
+   "backupIntervalWeekly": {
+      "message": "毎週 (7 日ごと)"
+   },
+   "backupLastBackup": {
+      "message": "前回のバックアップ：{time}"
+   },
+   "backupNever": {
+      "message": "なし"
+   },
+   "backupNotSupported": {
+      "message": "⚠️ 自動バックアップには File System Access API に対応した最新のブラウザが必要です"
+   },
+   "backupNow": {
+      "message": "今すぐバックアップ"
+   },
+   "backupOptions": {
+      "message": "自動バックアップ"
+   },
+   "backupPermissionDenied": {
+      "message": "⚠️ このディレクトリにはアクセスできません。別の場所（ドキュメント、ダウンロード、デスクトップなど）を選択してください。"
+   },
+   "backupSelectFolder": {
+      "message": "バックアップ先を選択"
+   },
+   "backupSelectFolderFirst": {
+      "message": "先にバックアップフォルダを選択してください"
+   },
+   "backupSuccess": {
+      "message": "✓ バックアップ完了：プロンプト {prompts} 件，フォルダ {folders} 件，会話 {conversations} 件"
+   },
+   "backupUserCancelled": {
+      "message": "バックアップをキャンセルしました"
+   },
+   "batch_delete_button": {
+      "message": "選択した項目を削除"
+   },
+   "batch_delete_confirm": {
+      "message": "{count} 件の会話を削除してもよろしいですか？この操作は取り消せません。"
+   },
+   "batch_delete_in_progress": {
+      "message": "削除中... ({current}/{total})"
+   },
+   "batch_delete_limit_reached": {
+      "message": "一度に選択できる会話は最大 {max} 件です"
+   },
+   "batch_delete_match_patterns": {
+      "message": "delete,confirm,yes,ok,remove，削除，確認，確定，はい"
+   },
+   "batch_delete_partial": {
+      "message": "削除完了：成功 {success} 件，失敗 {failed} 件"
+   },
+   "batch_delete_success": {
+      "message": "✓ {count} 件の会話を削除しました"
+   },
+   "cancelDefaultModel": {
+      "message": "Cancel default model"
+   },
+   "cancelDefaultThinkingLevel": {
+      "message": "Cancel default thinking level"
+   },
+   "canvasExportCopied": {
+      "message": "Canvas を Markdown としてコピーしました"
+   },
+   "canvasExportCopyMarkdown": {
+      "message": "Markdown としてコピー"
+   },
+   "canvasExportCopyMarkdownTooltip": {
+      "message": "Canvas の内容を Markdown としてコピー"
+   },
+   "canvasExportEmpty": {
+      "message": "Canvas の内容が空です"
+   },
+   "canvasExportFailed": {
+      "message": "Canvas の内容をコピーできませんでした"
+   },
+   "capturing": {
+      "message": "対話をキャプチャ中..."
+   },
+   "changelog_badge_mode": {
+      "message": "NEWバッジで更新を通知"
+   },
+   "changelog_badge_mode_hint": {
+      "message": "新しいバージョンが公開されたとき、変更履歴を自動で開かず、フローティングボタンにNEWバッジを表示します。"
+   },
+   "changelog_close": {
+      "message": "了解"
+   },
+   "changelog_docs_hint": {
+      "message": "詳細はドキュメントへ"
+   },
+   "changelog_docs_link": {
+      "message": "ドキュメント"
+   },
+   "changelog_follow_cta": {
+      "message": "最新情報をキャッチ — 新機能や即時の修正は SNS で真っ先にお知らせします。フォローお願いします！"
+   },
+   "changelog_rate_chrome": {
+      "message": "Voyager を気に入っていただけましたか？Chrome ウェブストアでの評価が大きな励みになります！"
+   },
+   "changelog_rate_chrome_cta": {
+      "message": "評価する"
+   },
+   "changelog_rate_edge": {
+      "message": "Voyager を気に入っていただけましたか？Edge アドオンストアでの評価が大きな励みになります！"
+   },
+   "changelog_rate_edge_cta": {
+      "message": "評価する"
+   },
+   "changelog_recommendation": {
+      "message": "Voyager がお役に立てたら、友達や SNS でシェアしていただけると嬉しいです！作者をタグ付けしてくれると励みになります！"
+   },
+   "changelog_social_xiaohongshu": {
+      "message": "小紅書"
+   },
+   "changelog_title": {
+      "message": "新機能"
+   },
+   "chatFontSize": {
+      "message": "チャットのフォントサイズ"
+   },
+   "chatFontSizeLarge": {
+      "message": "大"
+   },
+   "chatFontSizeSmall": {
+      "message": "小"
+   },
+   "chatLineHeight": {
+      "message": "チャットの間隔"
+   },
+   "chatLineHeightLoose": {
+      "message": "広め"
+   },
+   "chatLineHeightTight": {
+      "message": "狭め"
+   },
+   "chatParagraphSpacing": {
+      "message": "チャットの段落間隔"
+   },
+   "chatWidth": {
+      "message": "チャットの幅"
+   },
+   "chatWidthNarrow": {
+      "message": "狭い"
+   },
+   "chatWidthWide": {
+      "message": "広い"
+   },
+   "checkServer": {
+      "message": "VS Code で AI Sync サーバーを起動してください"
+   },
+   "cloudSync": {
+      "message": "クラウド同期"
+   },
+   "cloudSyncDescription": {
+      "message": "フォルダとプロンプトを Google ドライブに同期します"
+   },
+   "cloudSyncDescriptionICloud": {
+      "message": "Voyager データをプライベート iCloud ストレージで同期します"
+   },
+   "coachmarkClose": {
+      "message": "閉じる"
+   },
+   "coachmarkDismiss": {
+      "message": "完了"
+   },
+   "coachmarkNext": {
+      "message": "次へ"
+   },
+   "contextSync": {
+      "message": "コンテキスト同期"
+   },
+   "contextSyncDescription": {
+      "message": "チャットのコンテキストをローカル IDE に同期します"
+   },
+   "conversationSortCoachmarkBody": {
+      "message": "「手動並べ替え」はドラッグ＆ドロップで決めた順序を保持します。「最近開いた順」は、アクセスした会話を上位に移動します。フォルダ設定でいつでも切り替えられます。"
+   },
+   "conversationSortCoachmarkTitle": {
+      "message": "新機能：会話の並べ替え"
+   },
+   "conversation_more": {
+      "message": "その他のオプション"
+   },
+   "conversation_move_to_folder": {
+      "message": "フォルダへ移動"
+   },
+   "conversation_move_to_folder_title": {
+      "message": "フォルダへ移動"
+   },
+   "conversation_star": {
+      "message": "会話にスターを付ける"
+   },
+   "conversation_unstar": {
+      "message": "スターを外す"
+   },
+   "conversation_untitled": {
+      "message": "無題"
+   },
+   "ctrlEnterSend": {
+      "message": "{modifier}+Enter で送信"
+   },
+   "ctrlEnterSendHint": {
+      "message": "{modifier}+Enter でメッセージを送信、Enter で改行"
+   },
+   "currentPlatform": {
+      "message": "Current platform"
+   },
+   "currentVersionLabel": {
+      "message": "現在のバージョン"
+   },
+   "customWebsites": {
+      "message": "カスタムウェブサイト"
+   },
+   "customWebsitesHint": {
+      "message": "プロンプトマネージャーを使用したいウェブサイトを追加します。これらのサイトではプロンプトマネージャーのみが有効になります。"
+   },
+   "customWebsitesNote": {
+      "message": "ヒント：サイトを追加するとアクセスの許可を求められます。許可した後、プロンプトマネージャーを開始するにはそのサイトを再読み込みしてください。"
+   },
+   "customWebsitesPlaceholder": {
+      "message": "ウェブサイトの URL を入力 (例：chatgpt.com)"
+   },
+   "daysAgo": {
+      "message": "日前"
+   },
+   "deepResearchDownload": {
+      "message": "思考内容をダウンロード"
+   },
+   "deepResearchDownloadTooltip": {
+      "message": "思考内容を Markdown 形式でダウンロード"
+   },
+   "deepResearchSaveReport": {
+      "message": "レポートを保存"
+   },
+   "deepResearchSaveReportTooltip": {
+      "message": "この調査レポートをエクスポート"
+   },
+   "deepResearch_exportedAt": {
+      "message": "エクスポート日時"
+   },
+   "deepResearch_researchedWebsites": {
+      "message": "調査済みサイト"
+   },
+   "deepResearch_thinkingPhase": {
+      "message": "思考フェーズ"
+   },
+   "deepResearch_totalPhases": {
+      "message": "総思考フェーズ"
+   },
+   "defaultModelAutoApplyFailed": {
+      "message": "デフォルトモデルの自動適用が 3 回連続で失敗しました。Gemini のメニューが変わった可能性があります。いったんこの機能をオフにできます。"
+   },
+   "defaultModelAutoApplyFailedAction": {
+      "message": "設定で一時停止"
+   },
+   "defaultModelAutoApplyFailedFallback": {
+      "message": "ツールバーの Voyager アイコンをクリックして設定を開き、この機能をオフにしてください。"
+   },
+   "defaultModelCleared": {
+      "message": "Default model cleared"
+   },
+   "defaultModelSet": {
+      "message": "Default model set: $1"
+   },
+   "defaultThinkingLevelCleared": {
+      "message": "Default thinking level cleared"
+   },
+   "defaultThinkingLevelSet": {
+      "message": "Default thinking level set: $1"
+   },
+   "diagnosticsClose": {
+      "message": "閉じる"
+   },
+   "diagnosticsCopied": {
+      "message": "コピーしました"
+   },
+   "diagnosticsCopyFailed": {
+      "message": "クリップボードを使用できません。プレビューを手動で選択するか JSON をダウンロードしてください。"
+   },
+   "diagnosticsCopyMarkdown": {
+      "message": "Markdown をコピー"
+   },
+   "diagnosticsCopying": {
+      "message": "コピー中…"
+   },
+   "diagnosticsDownloadJson": {
+      "message": "JSON をダウンロード"
+   },
+   "diagnosticsHint": {
+      "message": "Issue 報告用に匿名化された環境情報とプラグイン設定を確認します。"
+   },
+   "diagnosticsPreview": {
+      "message": "プレビュー"
+   },
+   "diagnosticsPreviewTitle": {
+      "message": "診断情報のプレビュー"
+   },
+   "diagnosticsPrivacyNote": {
+      "message": "共有前に確認してください。プロンプト、会話、アカウント、認証情報、非公開 URL は含まれません。"
+   },
+   "diagnosticsTitle": {
+      "message": "問題診断"
+   },
+   "downloadError": {
+      "message": "失敗"
+   },
+   "downloadInProgress": {
+      "message": "Downloading..."
+   },
+   "downloadLargeWarning": {
+      "message": "大容量ファイル警告"
+   },
+   "downloadMergeSuccess": {
+      "message": "✓ Downloaded and merged"
+   },
+   "downloadProcessing": {
+      "message": "透かしを処理中"
+   },
+   "downloadSuccess": {
+      "message": "ダウンロード中..."
+   },
+   "downloadingOriginal": {
+      "message": "元画像をダウンロード中"
+   },
+   "downloadingOriginalLarge": {
+      "message": "元画像をダウンロード中（大きいファイル）"
+   },
+   "draftAutoSave": {
+      "message": "下書きの自動保存"
+   },
+   "draftAutoSaveHint": {
+      "message": "ページの更新や会話の再表示時に、未送信の入力内容を自動的に保存・復元します"
+   },
+   "draggableTimeline": {
+      "message": "ドラッグ可能なタイムライン"
+   },
+   "echartsCloseFullscreen": {
+      "message": "閉じる（ESC）"
+   },
+   "echartsCodeButton": {
+      "message": "\u003C/> コード"
+   },
+   "echartsDiagramButton": {
+      "message": "📊 チャート"
+   },
+   "echartsFullscreenButton": {
+      "message": "全画面"
+   },
+   "echartsFullscreenHint": {
+      "message": "ESC キーで閉じる"
+   },
+   "editInputWidth": {
+      "message": "入力欄の幅"
+   },
+   "editInputWidthNarrow": {
+      "message": "狭い"
+   },
+   "editInputWidthWide": {
+      "message": "広い"
+   },
+   "enableAccountIsolation": {
+      "message": "Enable Hard Isolation"
+   },
+   "enableAccountIsolationHint": {
+      "message": "Strictly isolate folder and cloud sync data by Google account to prevent cross-account mixing."
+   },
+   "enableDefaultModelAutoApply": {
+      "message": "新しい会話でデフォルトモデルを自動適用"
+   },
+   "enableDefaultModelAutoApplyHint": {
+      "message": "新しい会話を開始するとき、星をつけたデフォルトモデルと思考レベルに自動的に切り替えます。Gemini のデザイン変更で自動選択が誤動作するときはオフにしてください。"
+   },
+   "enableEchartsRendering": {
+      "message": "ECharts レンダリングを有効にする"
+   },
+   "enableEchartsRenderingHint": {
+      "message": "ECharts のオプションコードブロックをインタラクティブなチャートとして自動レンダリング"
+   },
+   "enableFolderFeature": {
+      "message": "フォルダ機能を有効化"
+   },
+   "enableFolderFloatingMode": {
+      "message": "フローティングフォルダパネルを使用"
+   },
+   "enableFolderFloatingModeHint": {
+      "message": "サイドバーではなく、ドラッグ可能なフローティングウィンドウでフォルダを表示します。"
+   },
+   "enableForkFeature": {
+      "message": "会話分岐を有効化"
+   },
+   "enableForkFeatureHint": {
+      "message": "Gemini の会話で Fork ボタンと分岐番号を表示します"
+   },
+   "enableFormulaCopy": {
+      "message": "数式コピーを有効にする"
+   },
+   "enableFormulaCopyHint": {
+      "message": "数式をクリックすると、選択した形式でコピーします。"
+   },
+   "enableHighlights": {
+      "message": "ハイライトを有効化"
+   },
+   "enableHighlightsHint": {
+      "message": "選択した回答テキストをハイライトし、色を選んで最後に使った色を記憶します。"
+   },
+   "enableInputCollapse": {
+      "message": "入力欄の自動非表示を有効化"
+   },
+   "enableInputCollapseHint": {
+      "message": "空の時に入力欄を折りたたみ、広い読書スペースを確保します"
+   },
+   "enableMarkerLevel": {
+      "message": "ノード階層を有効化"
+   },
+   "enableMarkerLevelHint": {
+      "message": "タイムラインノードを右クリックして階層を設定し、子ノードを折りたたみます"
+   },
+   "enableMermaidRendering": {
+      "message": "Mermaid 図表のレンダリング"
+   },
+   "enableMermaidRenderingHint": {
+      "message": "コードブロック内の Mermaid ダイアグラムを自動的にレンダリングします"
+   },
+   "enableOnAIStudio": {
+      "message": "AI Studio で有効化"
+   },
+   "enableOnAIStudioHint": {
+      "message": "オフにすると AI Studio での Voyager 機能が無効になります（Prompt Manager は除く）"
+   },
+   "enablePromptManagerOnSite": {
+      "message": "{site} でプロンプトマネージャーを有効化"
+   },
+   "enablePromptManagerOnSiteHint": {
+      "message": "保存したプロンプトをこのサイトで使えます。有効化時にアクセス許可を求められます。"
+   },
+   "enableQuoteReply": {
+      "message": "引用返信を有効化"
+   },
+   "enableQuoteReplyHint": {
+      "message": "会話でテキストを選択したときに、選択したテキストを引用するフローティングボタンを表示します"
+   },
+   "enableShortcuts": {
+      "message": "キーボードショートカットを有効化"
+   },
+   "enableTabTitleUpdate": {
+      "message": "タブタイトルの同期"
+   },
+   "enableTabTitleUpdateHint": {
+      "message": "Gemini 公式が 2026 年 6 月にこの機能を実装したため、Voyager ではこの設定を無効化しています。"
+   },
+   "enableWaveDromRendering": {
+      "message": "WaveDrom タイミング図のレンダリングを有効化"
+   },
+   "enableWaveDromRenderingHint": {
+      "message": "コードブロック内の WaveJSON をインタラクティブなタイミング図として自動描画します"
+   },
+   "experimentalLabel": {
+      "message": "実験的"
+   },
+   "exportChatJson": {
+      "message": "会話履歴をエクスポート"
+   },
+   "export_collecting_desc": {
+      "message": "しばらくお待ちください…"
+   },
+   "export_collecting_title": {
+      "message": "会話を収集しています"
+   },
+   "export_dialog_safari_cmdp_hint": {
+      "message": "Safari のヒント：下の「エクスポート」を選択し、少し待ってから ⌘P を押して「PDF として保存」を選択してください。"
+   },
+   "export_dialog_safari_markdown_hint": {
+      "message": "注意：Safari の制限により、チャット履歴内の画像は抽出できません。完全にエクスポートするには、PDF エクスポートを使用してください。"
+   },
+   "export_dialog_select": {
+      "message": "エクスポート形式を選択："
+   },
+   "export_dialog_title": {
+      "message": "会話のエクスポート"
+   },
+   "export_dialog_warning": {
+      "message": "⚠️ エクスポート開始後、全内容を読み込むために最初のメッセージへ自動移動します。移動中は何もしないでください。完了後、エクスポートが自動的に再開されます。"
+   },
+   "export_error_generic": {
+      "message": "エクスポートに失敗しました：{error}"
+   },
+   "export_error_refresh_retry": {
+      "message": "ネットワークの問題により画像のエクスポートに失敗しました。ページを再読み込みして再試行してください。"
+   },
+   "export_fontsize_label": {
+      "message": "フォントサイズ"
+   },
+   "export_fontsize_preview": {
+      "message": "吾輩は猫である。名前はまだない。"
+   },
+   "export_format_image_description": {
+      "message": "モバイル共有に便利な単一の PNG 画像。"
+   },
+   "export_format_json_description": {
+      "message": "開発者向けの機械可読形式"
+   },
+   "export_format_markdown_description": {
+      "message": "クリーンで汎用性の高いテキスト形式（推奨）"
+   },
+   "export_format_pdf_description": {
+      "message": "印刷に適した形式（PDF として保存）"
+   },
+   "export_image_progress": {
+      "message": "画像を生成中..."
+   },
+   "export_image_width_label": {
+      "message": "画像の幅"
+   },
+   "export_image_width_medium": {
+      "message": "標準 (タブレット)"
+   },
+   "export_image_width_narrow": {
+      "message": "狭い (スマホ)"
+   },
+   "export_image_width_wide": {
+      "message": "広い (デスクトップ)"
+   },
+   "export_markdown_prompt_heading": {
+      "message": "プロンプトをターン見出しにする"
+   },
+   "export_markdown_prompt_heading_hint": {
+      "message": "各ユーザープロンプトをターン見出しに追加し、重複する「ユーザー」セクションを省略します。"
+   },
+   "export_md_include_source_confirm": {
+      "message": "エクスポートするコンテンツにウェブ検索画像が含まれています。Markdown に画像のソースリンクを含めますか？"
+   },
+   "export_select_mode_count": {
+      "message": "{count}件選択中"
+   },
+   "export_select_mode_empty": {
+      "message": "エクスポートするメッセージを 1 つ以上選択してください"
+   },
+   "export_select_mode_only_ai": {
+      "message": "AIのみ選択"
+   },
+   "export_select_mode_only_user": {
+      "message": "ユーザーのみ選択"
+   },
+   "export_select_mode_select_all": {
+      "message": "すべて選択"
+   },
+   "export_select_mode_select_below": {
+      "message": "以下のメッセージを選択"
+   },
+   "export_select_mode_toggle": {
+      "message": "メッセージを選択"
+   },
+   "export_speaker_ai_label": {
+      "message": "AIラベル"
+   },
+   "export_speaker_assistant_default": {
+      "message": "アシスタント"
+   },
+   "export_speaker_names": {
+      "message": "話者名"
+   },
+   "export_speaker_user_default": {
+      "message": "ユーザー"
+   },
+   "export_speaker_user_label": {
+      "message": "ユーザーラベル"
+   },
+   "export_toast_safari_pdf_ready": {
+      "message": "今すぐ Command + P を押して PDF を書き出せます。"
+   },
+   "extDescription": {
+      "message": "Gemini™、Claude™、ChatGPT™ をもっと快適に。プロンプト、読書支援、整理、エクスポートなどを一つに。"
+   },
+   "extName": {
+      "message": "Voyager"
+   },
+   "extensionVersion": {
+      "message": "バージョン"
+   },
+   "fableVerifiedBadgeAlt": {
+      "message": "Fable 5 Verified"
+   },
+   "firstNode": {
+      "message": "最初のターンへ"
+   },
+   "floatingFabLabel": {
+      "message": "フローティングフォルダを開く"
+   },
+   "floatingModeNudgeBody": {
+      "message": "Voyager は Gemini のサイドバーを見つけられませんでした。レイアウトが変更された可能性があります。フローティングウィンドウでフォルダを引き続きご利用いただけます。"
+   },
+   "floatingModeNudgeDismiss": {
+      "message": "あとで"
+   },
+   "floatingModeNudgeEnable": {
+      "message": "フローティングウィンドウを開く"
+   },
+   "floatingModeNudgeTitle": {
+      "message": "サイドバーが見つかりません — フォルダをフローティングウィンドウで開きますか？"
+   },
+   "floatingPanelCancel": {
+      "message": "キャンセル"
+   },
+   "floatingPanelClose": {
+      "message": "閉じる"
+   },
+   "floatingPanelCloudSync": {
+      "message": "クラウドから同期"
+   },
+   "floatingPanelCloudUpload": {
+      "message": "クラウドにアップロード"
+   },
+   "floatingPanelCollapseFolder": {
+      "message": "折りたたむ"
+   },
+   "floatingPanelColor": {
+      "message": "色"
+   },
+   "floatingPanelCreateFolder": {
+      "message": "フォルダを作成"
+   },
+   "floatingPanelCreateSubfolder": {
+      "message": "サブフォルダを作成"
+   },
+   "floatingPanelDeleteConfirm": {
+      "message": "このフォルダとすべての内容を削除しますか？"
+   },
+   "floatingPanelDeleteFolder": {
+      "message": "削除"
+   },
+   "floatingPanelEmpty": {
+      "message": "フォルダはまだありません。"
+   },
+   "floatingPanelExpandFolder": {
+      "message": "展開"
+   },
+   "floatingPanelFolderNamePlaceholder": {
+      "message": "フォルダ名"
+   },
+   "floatingPanelGestureHint": {
+      "message": "ダブルクリックで名前変更 · 右クリックで固定/色/削除。"
+   },
+   "floatingPanelMoveHint": {
+      "message": "会話を追加するには、会話行の ⋮ メニュー →「フォルダへ移動」。"
+   },
+   "floatingPanelPinFolder": {
+      "message": "ピン留め"
+   },
+   "floatingPanelRemoveConversation": {
+      "message": "フォルダから削除"
+   },
+   "floatingPanelRenameFolder": {
+      "message": "名前を変更"
+   },
+   "floatingPanelSave": {
+      "message": "保存"
+   },
+   "floatingPanelStarConversation": {
+      "message": "スターを付ける"
+   },
+   "floatingPanelTitle": {
+      "message": "フォルダ"
+   },
+   "floatingPanelUnpinFolder": {
+      "message": "ピン留めを解除"
+   },
+   "floatingPanelUnstarConversation": {
+      "message": "スターを外す"
+   },
+   "floatingPanelUntitled": {
+      "message": "タイトルなし"
+   },
+   "flow": {
+      "message": "フロー"
+   },
+   "folderActivityCoachmarkBody": {
+      "message": "進行中の会話を「優先」「今日」「最近の日付」でまとめます。フォルダ内の配置は変わりません。"
+   },
+   "folderActivityCoachmarkTitle": {
+      "message": "新機能：Activity ビュー"
+   },
+   "folderActivityCoachmarkToggle": {
+      "message": "Activity ビューを使用"
+   },
+   "folderAsProject_collapse": {
+      "message": "折りたたむ"
+   },
+   "folderAsProject_description": {
+      "message": "新しいチャット画面でフォルダ選択ツールを表示し、最初のメッセージ送信時に会話を選択したフォルダに自動追加します"
+   },
+   "folderAsProject_editInstructions": {
+      "message": "指示を編集"
+   },
+   "folderAsProject_enable": {
+      "message": "フォルダをプロジェクトとして有効化"
+   },
+   "folderAsProject_expand": {
+      "message": "展開"
+   },
+   "folderAsProject_noFolder": {
+      "message": "フォルダなし"
+   },
+   "folderAsProject_selectFolder": {
+      "message": "フォルダを選択…"
+   },
+   "folderAsProject_setInstructions": {
+      "message": "指示を設定"
+   },
+   "folderManager_dataLossWarning": {
+      "message": "⚠️ 警告：フォルダデータの読み込みに失敗しました。データが破損している可能性があります。ブラウザのコンソールで詳細を確認し、可能であればバックアップから復元してください。"
+   },
+   "folderOptions": {
+      "message": "フォルダオプション"
+   },
+   "folderSearchCoachmarkBody": {
+      "message": "フォルダ欄からフォルダ名とチャットタイトルを直接検索できます。"
+   },
+   "folderSearchCoachmarkTitle": {
+      "message": "新機能: フォルダ検索"
+   },
+   "folderSearchCoachmarkToggle": {
+      "message": "フォルダ検索を表示"
+   },
+   "folderSpacing": {
+      "message": "フォルダ間隔"
+   },
+   "folderSpacingCompact": {
+      "message": "コンパクト"
+   },
+   "folderSpacingSpacious": {
+      "message": "ゆったり"
+   },
+   "folderTreeIndent": {
+      "message": "サブフォルダのインデント"
+   },
+   "folderTreeIndentCompact": {
+      "message": "狭い"
+   },
+   "folderTreeIndentSpacious": {
+      "message": "広い"
+   },
+   "folder_activity_empty": {
+      "message": "フォルダ内に会話はまだありません"
+   },
+   "folder_activity_priority": {
+      "message": "優先"
+   },
+   "folder_activity_today": {
+      "message": "今日"
+   },
+   "folder_activity_top_level": {
+      "message": "トップレベル"
+   },
+   "folder_activity_turn_off": {
+      "message": "アクティビティ表示をオフ"
+   },
+   "folder_activity_turn_on": {
+      "message": "アクティビティ表示をオン"
+   },
+   "folder_activity_yesterday": {
+      "message": "昨日"
+   },
+   "folder_anchor_move_above_notebooks": {
+      "message": "フォルダを Notebooks の上に移動"
+   },
+   "folder_anchor_move_above_recents": {
+      "message": "フォルダを Recents の上に移動"
+   },
+   "folder_batch_remove_confirm": {
+      "message": "選択した {count} 件の会話をこのフォルダから削除しますか？"
+   },
+   "folder_change_color": {
+      "message": "色を変更"
+   },
+   "folder_cloud": {
+      "message": "クラウド同期"
+   },
+   "folder_cloud_sync": {
+      "message": "クラウドから同期"
+   },
+   "folder_cloud_upload": {
+      "message": "クラウドにアップロード"
+   },
+   "folder_color_blue": {
+      "message": "青"
+   },
+   "folder_color_custom": {
+      "message": "カスタム"
+   },
+   "folder_color_default": {
+      "message": "デフォルト"
+   },
+   "folder_color_green": {
+      "message": "緑"
+   },
+   "folder_color_orange": {
+      "message": "オレンジ"
+   },
+   "folder_color_pink": {
+      "message": "ピンク"
+   },
+   "folder_color_purple": {
+      "message": "紫"
+   },
+   "folder_color_red": {
+      "message": "赤"
+   },
+   "folder_color_yellow": {
+      "message": "黄色"
+   },
+   "folder_create": {
+      "message": "フォルダを作成"
+   },
+   "folder_create_subfolder": {
+      "message": "サブフォルダを作成"
+   },
+   "folder_delete": {
+      "message": "削除"
+   },
+   "folder_delete_confirm": {
+      "message": "このフォルダとその中身をすべて削除しますか？"
+   },
+   "folder_empty": {
+      "message": "フォルダがありません"
+   },
+   "folder_export": {
+      "message": "フォルダをエクスポート"
+   },
+   "folder_export_success": {
+      "message": "✓ フォルダをエクスポートしました"
+   },
+   "folder_filter_current_user": {
+      "message": "現在のアカウントのみ表示"
+   },
+   "folder_import": {
+      "message": "フォルダをインポート"
+   },
+   "folder_import_confirm_overwrite": {
+      "message": "既存のフォルダ構造がすべて置換されます。バックアップが作成されます。続行しますか？"
+   },
+   "folder_import_error": {
+      "message": "✗ インポート失敗：{error}"
+   },
+   "folder_import_export": {
+      "message": "フォルダのインポート/エクスポート"
+   },
+   "folder_import_invalid_format": {
+      "message": "無効なファイル形式です。正しいフォルダ設定ファイルを選択してください。"
+   },
+   "folder_import_merge": {
+      "message": "既存のフォルダと統合する"
+   },
+   "folder_import_overwrite": {
+      "message": "既存のフォルダを上書きする"
+   },
+   "folder_import_paste_json": {
+      "message": "または JSON を直接貼り付け"
+   },
+   "folder_import_paste_placeholder": {
+      "message": "ここに JSON を貼り付け..."
+   },
+   "folder_import_select_file": {
+      "message": "インポートする JSON ファイルを選択"
+   },
+   "folder_import_strategy": {
+      "message": "インポート方法："
+   },
+   "folder_import_success": {
+      "message": "✓ フォルダ {folders} 件、会話 {conversations} 件をインポートしました"
+   },
+   "folder_import_success_skipped": {
+      "message": "✓ フォルダ {folders} 件、会話 {conversations} 件をインポートしました (重複 {skipped} 件をスキップ)"
+   },
+   "folder_import_title": {
+      "message": "フォルダ設定のインポート"
+   },
+   "folder_item_font_size": {
+      "message": "文字サイズ"
+   },
+   "folder_item_font_size_decrease": {
+      "message": "小さく"
+   },
+   "folder_item_font_size_increase": {
+      "message": "大きく"
+   },
+   "folder_manage_in_library": {
+      "message": "ライブラリで管理"
+   },
+   "folder_multi_select_count": {
+      "message": "{count} 件選択中"
+   },
+   "folder_multi_select_exit": {
+      "message": "複数選択モードを終了"
+   },
+   "folder_name_prompt": {
+      "message": "フォルダ名を入力："
+   },
+   "folder_new_chat_in_folder": {
+      "message": "このフォルダで新規チャット"
+   },
+   "folder_pin": {
+      "message": "フォルダをピン留め"
+   },
+   "folder_remove_conversation": {
+      "message": "フォルダから削除"
+   },
+   "folder_remove_conversation_action": {
+      "message": "削除"
+   },
+   "folder_remove_conversation_confirm": {
+      "message": "「{title}」をこのフォルダから削除しますか？"
+   },
+   "folder_rename": {
+      "message": "名前を変更"
+   },
+   "folder_rename_prompt": {
+      "message": "新しい名前を入力："
+   },
+   "folder_save_error": {
+      "message": "フォルダの変更を保存できませんでした。もう一度お試しください。"
+   },
+   "folder_search_empty": {
+      "message": "一致するフォルダまたはチャットはありません"
+   },
+   "folder_search_mode_folder": {
+      "message": "フォルダのみ"
+   },
+   "folder_search_placeholder": {
+      "message": "フォルダとチャットを検索"
+   },
+   "folder_settings": {
+      "message": "フォルダ設定"
+   },
+   "folder_sort": {
+      "message": "会話を並べ替え"
+   },
+   "folder_sort_manual": {
+      "message": "手動順"
+   },
+   "folder_sort_recent": {
+      "message": "最近開いた順"
+   },
+   "folder_sort_recent_drag_hint": {
+      "message": "フォルダ内の会話を並べ替えるには「手動順」に切り替えてください。"
+   },
+   "folder_title": {
+      "message": "フォルダ"
+   },
+   "folder_uncategorized": {
+      "message": "未分類"
+   },
+   "folder_unpin": {
+      "message": "ピン留めを解除"
+   },
+   "foldersHide": {
+      "message": "フォルダを非表示"
+   },
+   "foldersShow": {
+      "message": "フォルダを表示"
+   },
+   "forkBranch": {
+      "message": "Branch"
+   },
+   "forkCancel": {
+      "message": "Cancel"
+   },
+   "forkConfirm": {
+      "message": "Fork conversation from this point?"
+   },
+   "forkConfirmBtn": {
+      "message": "Fork"
+   },
+   "forkConversation": {
+      "message": "Fork"
+   },
+   "forkCurrent": {
+      "message": "Current"
+   },
+   "forkDeleteData": {
+      "message": "この分岐を削除"
+   },
+   "forkDeleteDataConfirm": {
+      "message": "この分岐リンクを削除しますか？Voyager の分岐メタデータのみ削除され、会話自体は削除されません。"
+   },
+   "forkManualUploadHint": {
+      "message": "{filename} を 2 分以内に Gemini へドラッグして送信すると、分岐が作成されます。"
+   },
+   "forkManualUploadPrompt": {
+      "message": "{filename} を添付しました。これは前の会話のコンテキストです。添付ファイルを背景として使い、下の新しい依頼に答えてください。\n\n新しい依頼：\n"
+   },
+   "forkMarkdownBtn": {
+      "message": "MD をダウンロード"
+   },
+   "forkOriginal": {
+      "message": "Original"
+   },
+   "forkPasteHint": {
+      "message": "Press Enter to send and create the fork"
+   },
+   "forkPreparing": {
+      "message": "Preparing fork..."
+   },
+   "formulaCopyFormat": {
+      "message": "数式コピー形式"
+   },
+   "formulaCopyFormatHint": {
+      "message": "数式をクリックしてコピーする際の形式を選択します"
+   },
+   "formulaCopyFormatLatex": {
+      "message": "LaTeX"
+   },
+   "formulaCopyFormatNoDollar": {
+      "message": "LaTeX (ドル記号なし)"
+   },
+   "formulaCopyFormatNotion": {
+      "message": "Notion ($$ 形式)"
+   },
+   "formulaCopyFormatUnicodeMath": {
+      "message": "MathML (Word)"
+   },
+   "formula_copied": {
+      "message": "✓ 数式をコピーしました"
+   },
+   "formula_copy_failed": {
+      "message": "✗ コピーに失敗しました"
+   },
+   "geminiOnlyNotice": {
+      "message": "デフォルトでは Gemini（Enterprise 版含む）と AI Studio で動作します。他のサイトでプロンプトマネージャーを使用するには、以下で追加してください。"
+   },
+   "gemsHide": {
+      "message": "Gems を非表示"
+   },
+   "gemsShow": {
+      "message": "Gems を表示"
+   },
+   "gemsSidebarCount": {
+      "message": "サイドバーの最近の Gems"
+   },
+   "gemsSidebarCountMany": {
+      "message": "多め"
+   },
+   "gemsSidebarCountOff": {
+      "message": "オフ"
+   },
+   "generalOptions": {
+      "message": "一般オプション"
+   },
+   "googleImageCorrupted": {
+      "message": "Google から返された元画像が破損しています（Voyager が原因ではありません）。ダウンロード画像がぼやけているか、一部欠けている可能性があります"
+   },
+   "hideArchivedConversations": {
+      "message": "フォルダに入れた会話をメインリストから隠す"
+   },
+   "hideArchivedNudgeBody": {
+      "message": "Voyager はフォルダに入れた会話をメインリストから自動で非表示にできます。会話は削除されず、フォルダ内からいつでも確認できます。"
+   },
+   "hideArchivedNudgeDismiss": {
+      "message": "後で"
+   },
+   "hideArchivedNudgeEnable": {
+      "message": "今すぐ有効化"
+   },
+   "hideArchivedNudgeFootnote": {
+      "message": "拡張機能ポップアップ → フォルダ設定でいつでも切り替えできます。"
+   },
+   "hideArchivedNudgeTitle": {
+      "message": "サイドバーを整理"
+   },
+   "hideInputHalo": {
+      "message": "入力欄の光暈を非表示"
+   },
+   "hideInputHaloHint": {
+      "message": "Gemini のチャット入力欄の背後にある青いラジアルグラデーションの光暈を非表示にします"
+   },
+   "hideOuterContainer": {
+      "message": "外側のコンテナを隠す"
+   },
+   "hidePromptManager": {
+      "message": "プロンプトマネージャーを隠す"
+   },
+   "hidePromptManagerHint": {
+      "message": "ページ上のプロンプトマネージャーのフローティングアイコンを非表示にします"
+   },
+   "highlightAction": {
+      "message": "ハイライト"
+   },
+   "highlightAriaLabel": {
+      "message": "保存済みハイライト。注釈を開く。"
+   },
+   "highlightCloudSync": {
+      "message": "ハイライトを同期"
+   },
+   "highlightCloudSyncHint": {
+      "message": "ハイライトをアカウント別の Drive ファイルに保存します。Drive 同期を有効にすると既定で含まれ、常に安全にマージされます。"
+   },
+   "highlightColor": {
+      "message": "ハイライトの色"
+   },
+   "highlightCustomColor": {
+      "message": "カスタム色を選択"
+   },
+   "highlightDeleteFailed": {
+      "message": "ハイライトを削除できませんでした"
+   },
+   "highlightImportSuccess": {
+      "message": "{count} 件のハイライトを読み込みました"
+   },
+   "highlightNotePlaceholder": {
+      "message": "メモを追加（任意）"
+   },
+   "highlightSaveFailed": {
+      "message": "ハイライトを保存できませんでした"
+   },
+   "highlightSaved": {
+      "message": "ハイライトを保存しました"
+   },
+   "highlightTimelineAriaLabel": {
+      "message": "保存済みハイライトを開く"
+   },
+   "highlightTooLong": {
+      "message": "選択範囲が長すぎます。短く選択してください。"
+   },
+   "hoursAgo": {
+      "message": "時間前"
+   },
+   "ideOffline": {
+      "message": "IDE オフライン"
+   },
+   "ideOnline": {
+      "message": "IDE オンライン"
+   },
+   "inputCollapseOptions": {
+      "message": "入力オプション"
+   },
+   "inputCollapsePlaceholder": {
+      "message": "Gemini にメッセージを送信"
+   },
+   "inputCollapseShortcutHint": {
+      "message": "{modifier}+I で展開"
+   },
+   "inputVimMode": {
+      "message": "入力 Vim モード"
+   },
+   "inputVimModeHint": {
+      "message": "質問入力内で i/Escape で挿入/ノーマルを切り替え、v で選択し、Vim 移動を使えます"
+   },
+   "invalidUrl": {
+      "message": "無効な URL 形式です"
+   },
+   "jump": {
+      "message": "ジャンプ"
+   },
+   "justNow": {
+      "message": "たった今"
+   },
+   "keyboardShortcuts": {
+      "message": "キーボードショートカット"
+   },
+   "language": {
+      "message": "言語"
+   },
+   "lastNode": {
+      "message": "最後のターンへ"
+   },
+   "lastSynced": {
+      "message": "最終同期：{time}"
+   },
+   "lastUploaded": {
+      "message": "アップロード：{time}"
+   },
+   "latestVersionLabel": {
+      "message": "最新バージョン"
+   },
+   "loading": {
+      "message": "読み込み中..."
+   },
+   "minutesAgo": {
+      "message": "分前"
+   },
+   "modifierAlt": {
+      "message": "Alt"
+   },
+   "modifierCtrl": {
+      "message": "Ctrl"
+   },
+   "modifierMeta": {
+      "message": "Cmd/Win"
+   },
+   "modifierNone": {
+      "message": "なし"
+   },
+   "modifierShift": {
+      "message": "Shift"
+   },
+   "moveSectionDown": {
+      "message": "下に移動"
+   },
+   "moveSectionUp": {
+      "message": "上に移動"
+   },
+   "nanobananaBadgeRecommended": {
+      "message": "推奨"
+   },
+   "nanobananaBadgeUnstable": {
+      "message": "不安定"
+   },
+   "nanobananaDownloadHint": {
+      "message": "ダウンロードボタンを押すと、保存されるファイルから透かしが除去されます。"
+   },
+   "nanobananaDownloadLabel": {
+      "message": "ダウンロード時に透かしを除去"
+   },
+   "nanobananaDownloadTooltip": {
+      "message": "透かしなし画像をダウンロード (Image Refinement)"
+   },
+   "nanobananaOptions": {
+      "message": "Image Refinement オプション"
+   },
+   "nanobananaPreviewHint": {
+      "message": "画面に表示される画像も処理します。動作はやや重く、処理中に画像が一瞬ちらつくことがあります。"
+   },
+   "nanobananaPreviewLabel": {
+      "message": "プレビュー時に透かしを除去"
+   },
+   "neverSynced": {
+      "message": "未同期"
+   },
+   "neverUploaded": {
+      "message": "未アップロード"
+   },
+   "newVersionAvailable": {
+      "message": "新しいバージョンが利用可能です"
+   },
+   "nextNode": {
+      "message": "次のノードへ"
+   },
+   "noStarredMessages": {
+      "message": "スター付きメッセージはまだありません"
+   },
+   "notebooksHide": {
+      "message": "ノートブックを非表示"
+   },
+   "notebooksShow": {
+      "message": "ノートブックを表示"
+   },
+   "officialDocs": {
+      "message": "公式ドキュメント"
+   },
+   "openFloatingFolderOnStartup": {
+      "message": "起動時にフローティングパネルを開く"
+   },
+   "openFloatingFolderOnStartupHint": {
+      "message": "オフにすると、Voyager はフローティングボタンだけを表示し、クリックするとフォルダを開けます。"
+   },
+   "openOptionsPage": {
+      "message": "オプションページを開く"
+   },
+   "optionsComingSoon": {
+      "message": "さらに多くのオプションを近日追加予定です..."
+   },
+   "optionsPageSubtitle": {
+      "message": "拡張機能のオプション"
+   },
+   "permissionDenied": {
+      "message": "権限が拒否されました。このウェブサイトへのアクセスを許可してください。"
+   },
+   "permissionRequestFailed": {
+      "message": "権限のリクエストに失敗しました。もう一度試すか、拡張機能の設定でアクセスを許可してください。"
+   },
+   "persistentExportToolbar": {
+      "message": "フローティングエクスポートボタンを表示"
+   },
+   "persistentExportToolbarHint": {
+      "message": "Gemini のヘッダーにエクスポート項目が表示されないとき、右上にエクスポートボタンを表示します。オフで非表示。"
+   },
+   "pinTimelinePreview": {
+      "message": "プレビューを固定表示"
+   },
+   "pinTimelinePreviewHint": {
+      "message": "タイムライン横のプレビューパネルを開いたままにします。"
+   },
+   "platformAIStudio": {
+      "message": "AI Studio"
+   },
+   "platformGemini": {
+      "message": "Gemini"
+   },
+   "pluginChangelogLabel": {
+      "message": "更新内容:"
+   },
+   "pluginGrantRequiredAccess": {
+      "message": "必要なサイトアクセスを許可"
+   },
+   "pluginNeedsNewerVoyager": {
+      "message": "Voyager プラグインエンジン {engine} が必要です"
+   },
+   "pluginNeedsSiteAdapterUpdate": {
+      "message": "更新された {site} アダプターが必要です"
+   },
+   "pluginNeedsVoyagerUpdate": {
+      "message": "実行するには新しいバージョンの Voyager が必要です"
+   },
+   "pluginNoEffectOnPage": {
+      "message": "このページには処理できる対象が見つかりませんでした"
+   },
+   "pluginPermissionDenied": {
+      "message": "サイトの権限が拒否されたため、プラグインを実行できません。"
+   },
+   "pluginSourceBuiltin": {
+      "message": "内蔵"
+   },
+   "pluginSourceBundled": {
+      "message": "同梱"
+   },
+   "pluginSourceOnline": {
+      "message": "オンラインカタログ"
+   },
+   "pluginUnsupportedPlatform": {
+      "message": "このブラウザでは利用できません。プラグインに必要なサイト権限を付与できません。"
+   },
+   "pluginUpdateAfterReload": {
+      "message": "更新 {version} はページを再読み込みすると適用されます"
+   },
+   "pluginUpdateNeedsNewerVoyager": {
+      "message": "更新版 {version} には新しい Voyager が必要です。"
+   },
+   "pluginUpdatedBadge": {
+      "message": "更新あり"
+   },
+   "pluginViewSource": {
+      "message": "ソース"
+   },
+   "pluginsCheckInterval": {
+      "message": "確認する間隔"
+   },
+   "pluginsDescription": {
+      "message": "他の AI サイトを強化するプラグインを有効化します。オンにするとそのサイトへのアクセス権限を要求します。有効なプラグインは voyager.nagi.fun で更新を確認します。"
+   },
+   "pluginsEmpty": {
+      "message": "利用できるプラグインはありません。"
+   },
+   "pluginsIntervalDaily": {
+      "message": "24 時間"
+   },
+   "pluginsIntervalHourly": {
+      "message": "1 時間"
+   },
+   "pluginsIntervalManual": {
+      "message": "手動のみ"
+   },
+   "pluginsIntervalSixHours": {
+      "message": "6 時間"
+   },
+   "pluginsLastChecked": {
+      "message": "最終確認: {time}"
+   },
+   "pluginsLoading": {
+      "message": "プラグインを読み込み中…"
+   },
+   "pluginsNeverChecked": {
+      "message": "まだ確認していません"
+   },
+   "pluginsNoOnlineCatalog": {
+      "message": "このサイトのオンラインカタログはまだありません。"
+   },
+   "pluginsOnlineUpdates": {
+      "message": "プラグインのオンライン更新"
+   },
+   "pluginsOnlineUpdatesHint": {
+      "message": "このサイト向けのプラグイン更新を voyager.nagi.fun で確認します。送信するのはサイト名だけで、Cookie やページ内容は送りません。オフにすると、上の更新ボタンだけが通信します。"
+   },
+   "pluginsRefresh": {
+      "message": "プラグインの更新を今すぐ確認"
+   },
+   "pluginsTitle": {
+      "message": "プラグイン"
+   },
+   "pm_add": {
+      "message": "追加"
+   },
+   "pm_all_tags": {
+      "message": "すべて"
+   },
+   "pm_backup": {
+      "message": "ローカルバックアップ"
+   },
+   "pm_backup_cancelled": {
+      "message": "バックアップをキャンセルしました"
+   },
+   "pm_backup_error": {
+      "message": "✗ バックアップに失敗しました"
+   },
+   "pm_backup_hint_options": {
+      "message": "この機能は Gemini ページのプロンプトマネージャーに統合されています。"
+   },
+   "pm_backup_note": {
+      "message": "すべてのプロンプトとフォルダが含まれ、タイムスタンプ付きのフォルダに保存されます (形式：backup-YYYYMMDD-HHMMSS)"
+   },
+   "pm_backup_step1": {
+      "message": "Gemini のページ (gemini.google.com) を開きます"
+   },
+   "pm_backup_step2": {
+      "message": "右下の拡張機能アイコンをクリックしてプロンプトマネージャーを開きます"
+   },
+   "pm_backup_step3": {
+      "message": "「💾 ローカルバックアップ」ボタンをクリックし、バックアップ先フォルダを選択します"
+   },
+   "pm_backup_tooltip": {
+      "message": "プロンプトとフォルダをタイムスタンプ付きフォルダにバックアップ"
+   },
+   "pm_cancel": {
+      "message": "キャンセル"
+   },
+   "pm_collapse": {
+      "message": "折りたたむ"
+   },
+   "pm_convert_braces": {
+      "message": "{name} を {{name}} に変換"
+   },
+   "pm_copied": {
+      "message": "コピーしました"
+   },
+   "pm_copy": {
+      "message": "コピー"
+   },
+   "pm_delete": {
+      "message": "削除"
+   },
+   "pm_delete_confirm": {
+      "message": "このプロンプトを削除しますか？"
+   },
+   "pm_deleted": {
+      "message": "削除しました"
+   },
+   "pm_duplicate": {
+      "message": "プロンプトを複製"
+   },
+   "pm_edit": {
+      "message": "編集"
+   },
+   "pm_empty": {
+      "message": "まだプロンプトがありません"
+   },
+   "pm_expand": {
+      "message": "展開"
+   },
+   "pm_export": {
+      "message": "エクスポート"
+   },
+   "pm_export_format": {
+      "message": "エクスポート形式"
+   },
+   "pm_fill_copy": {
+      "message": "コピー"
+   },
+   "pm_fill_insert": {
+      "message": "挿入"
+   },
+   "pm_fill_keep_raw": {
+      "message": "そのまま挿入"
+   },
+   "pm_fill_title": {
+      "message": "変数を入力する"
+   },
+   "pm_import": {
+      "message": "インポート"
+   },
+   "pm_import_empty": {
+      "message": "インポートファイルにプロンプトがありません"
+   },
+   "pm_import_invalid": {
+      "message": "無効なファイル形式です"
+   },
+   "pm_import_success": {
+      "message": "{count} 件のプロンプトをインポートしました"
+   },
+   "pm_inserted": {
+      "message": "入力欄に挿入しました"
+   },
+   "pm_lock": {
+      "message": "位置を固定"
+   },
+   "pm_name_conflict_badge": {
+      "message": "名前が重複 — / で使うには変更してください"
+   },
+   "pm_name_duplicate": {
+      "message": "同じプロンプト名が既に存在します"
+   },
+   "pm_name_placeholder": {
+      "message": "名前"
+   },
+   "pm_name_required": {
+      "message": "プロンプト名は必須です"
+   },
+   "pm_open_prompt_manager": {
+      "message": "プロンプト管理を開く"
+   },
+   "pm_pin": {
+      "message": "先頭に固定"
+   },
+   "pm_prompt_manager": {
+      "message": "プロンプトマネージャー"
+   },
+   "pm_prompt_placeholder": {
+      "message": "プロンプトのテキスト"
+   },
+   "pm_reorder": {
+      "message": "ドラッグして並べ替え（↑/↓ キー）"
+   },
+   "pm_save": {
+      "message": "保存"
+   },
+   "pm_saved": {
+      "message": "保存しました"
+   },
+   "pm_search_placeholder": {
+      "message": "プロンプトまたはタグを検索"
+   },
+   "pm_sent_chip_hint": {
+      "message": "クリックすると送信内容を表示します"
+   },
+   "pm_settings": {
+      "message": "設定"
+   },
+   "pm_settings_fallback": {
+      "message": "ブラウザツールバーの拡張機能アイコンをクリックして設定を開いてください"
+   },
+   "pm_settings_tooltip": {
+      "message": "拡張機能の設定を開く"
+   },
+   "pm_starred_library": {
+      "message": "保存済みライブラリ"
+   },
+   "pm_starred_load_error": {
+      "message": "スター付きメッセージを読み込めませんでした"
+   },
+   "pm_starred_no_results": {
+      "message": "検索に一致するスター付きメッセージはありません"
+   },
+   "pm_starred_open": {
+      "message": "スター付きメッセージを開く"
+   },
+   "pm_starred_search_placeholder": {
+      "message": "保存済み項目を検索"
+   },
+   "pm_starred_untitled": {
+      "message": "無題の会話"
+   },
+   "pm_tags_placeholder": {
+      "message": "タグ (カンマ区切り)"
+   },
+   "pm_theme_dark": {
+      "message": "ダークモードに切替"
+   },
+   "pm_theme_light": {
+      "message": "ライトモードに切替"
+   },
+   "pm_title": {
+      "message": "Voyager"
+   },
+   "pm_unlock": {
+      "message": "位置固定を解除"
+   },
+   "pm_unpin": {
+      "message": "固定を解除"
+   },
+   "pm_view_comfortable": {
+      "message": "快適表示に切替"
+   },
+   "pm_view_compact": {
+      "message": "コンパクト表示に切替"
+   },
+   "popupPinHint": {
+      "message": "Voyager をツールバーに固定すると、次回からワンクリック省けます。"
+   },
+   "popupPinHintDismiss": {
+      "message": "閉じる"
+   },
+   "popupSettingsSearchClear": {
+      "message": "検索をクリア"
+   },
+   "popupSettingsSearchNoResults": {
+      "message": "一致する設定がありません"
+   },
+   "popupSettingsSearchPlaceholder": {
+      "message": "設定を検索"
+   },
+   "preventAutoScroll": {
+      "message": "自動スクロール防止"
+   },
+   "preventAutoScrollHint": {
+      "message": "過去の回答を読んでいるときに現在位置を保ちます。チャットを開く・切り替えた直後だけ、最新メッセージへのジャンプを許可します。"
+   },
+   "previousNode": {
+      "message": "前のノードへ"
+   },
+   "promptCloudError": {
+      "message": "クラウド同期に失敗しました。Google Drive にログインしているか確認してください。"
+   },
+   "promptCloudPull": {
+      "message": "取得（マージ）"
+   },
+   "promptCloudPullEmpty": {
+      "message": "クラウドにはまだプロンプトがありません"
+   },
+   "promptCloudPullSuccess": {
+      "message": "クラウドから {count} 件のプロンプトをマージしました"
+   },
+   "promptCloudPush": {
+      "message": "アップロード（マージ）"
+   },
+   "promptCloudPushSuccess": {
+      "message": "マージ後の {count} 件のプロンプトをクラウドにアップロードしました"
+   },
+   "promptDataMigration": {
+      "message": "プロンプトデータ"
+   },
+   "promptDataMigrationHint": {
+      "message": "保存済みプロンプトをローカル JSON ファイルとしてエクスポートまたはインポートします。"
+   },
+   "promptExportError": {
+      "message": "エクスポートに失敗しました"
+   },
+   "promptExportSuccess": {
+      "message": "{count} 件のプロンプトをエクスポートしました"
+   },
+   "promptHistoryCancel": {
+      "message": "キャンセル"
+   },
+   "promptHistoryClear": {
+      "message": "クリア"
+   },
+   "promptHistoryClearConfirm": {
+      "message": "この Gemini アカウントのプロンプト履歴を消去しますか？"
+   },
+   "promptHistoryCopied": {
+      "message": "コピーしました"
+   },
+   "promptHistoryCopy": {
+      "message": "コピー"
+   },
+   "promptHistoryCopyFailed": {
+      "message": "コピーに失敗しました"
+   },
+   "promptHistoryDelete": {
+      "message": "削除"
+   },
+   "promptHistoryEdited": {
+      "message": "編集"
+   },
+   "promptHistoryEmpty": {
+      "message": "プロンプト履歴はありません"
+   },
+   "promptHistoryEnabledHint": {
+      "message": "送信・更新したプロンプトを、このデバイスに Gemini アカウントごとに保存します。"
+   },
+   "promptHistoryInsert": {
+      "message": "挿入"
+   },
+   "promptHistoryInsertFailed": {
+      "message": "挿入に失敗しました"
+   },
+   "promptHistoryInserted": {
+      "message": "挿入しました"
+   },
+   "promptHistorySent": {
+      "message": "送信"
+   },
+   "promptHistoryStorageFailed": {
+      "message": "プロンプト履歴を保存できませんでした。拡張機能のストレージを確認してください。"
+   },
+   "promptHistoryTitle": {
+      "message": "プロンプト履歴"
+   },
+   "promptImportError": {
+      "message": "インポートに失敗しました"
+   },
+   "promptInsertOnClick": {
+      "message": "クリック時にプロンプトを直接挿入"
+   },
+   "promptInsertOnClickHint": {
+      "message": "オンにすると、プロンプトをクリックしたときに Gemini の入力欄へ直接挿入します。オフでは既定のコピー動作のままです。"
+   },
+   "promptManagerOptions": {
+      "message": "プロンプトマネージャー"
+   },
+   "promptNameConflictsDetected": {
+      "message": "すべてのプロンプトを保持しました。名前が重複する {count} 件は、名前を変更するまで / から使用できません"
+   },
+   "promptReorderCoachmarkBody": {
+      "message": "行のハンドルをドラッグすると並べ替えでき、星をクリックするとよく使うプロンプトを先頭に固定できます。"
+   },
+   "promptReorderCoachmarkTitle": {
+      "message": "新機能：プロンプトを並べ替える"
+   },
+   "quoteReply": {
+      "message": "引用返信"
+   },
+   "remoteAnnouncementDefaultTitle": {
+      "message": "Voyager からのお知らせ"
+   },
+   "remoteAnnouncementDismiss": {
+      "message": "閉じる"
+   },
+   "remoteAnnouncementNotification": {
+      "message": "リモートお知らせ"
+   },
+   "remoteAnnouncementNotificationHint": {
+      "message": "Voyager は公開 GitHub JSON をローカルで定期確認し、テキスト/リンクのお知らせだけを表示します。リモートコードの注入や実行、端末の制御はできません。"
+   },
+   "remoteAnnouncementOpen": {
+      "message": "開く"
+   },
+   "remoteAnnouncementSystemPermissionCta": {
+      "message": "システム通知を有効化"
+   },
+   "removeFromStarred": {
+      "message": "スターを外す"
+   },
+   "removeWebsite": {
+      "message": "削除"
+   },
+   "resetPosition": {
+      "message": "位置をリセット"
+   },
+   "resetShortcuts": {
+      "message": "デフォルトに戻す"
+   },
+   "resetTimelinePosition": {
+      "message": "タイムラインの位置をリセット"
+   },
+   "responseCompleteForegroundToast": {
+      "message": "新しい回答が完了しました"
+   },
+   "responseCompleteNotification": {
+      "message": "Gemini 完了通知"
+   },
+   "responseCompleteNotificationHint": {
+      "message": "Gemini の回答が完了したらシステム通知を送信します。"
+   },
+   "responseCompleteNotificationHintSafari": {
+      "message": "Safari では、Gemini Voyager macOS アプリがこのシステム通知を送信します。"
+   },
+   "responseCompleteNotificationMessage": {
+      "message": "Gemini の回答が完了しました"
+   },
+   "safariEnterFix": {
+      "message": "Safari の Enter キーを修正"
+   },
+   "safariEnterFixHint": {
+      "message": "Enter を1回押すだけでメッセージを送信（Safari の2回押し問題を修正）"
+   },
+   "safariUpdateNotSynced": {
+      "message": "更新がまだ同期されていません。数時間後にもう一度お試しください"
+   },
+   "savedLibraryAll": {
+      "message": "すべて"
+   },
+   "savedLibraryEmpty": {
+      "message": "保存済み項目はまだありません"
+   },
+   "savedLibraryHighlights": {
+      "message": "ハイライト"
+   },
+   "savedLibraryNoHighlights": {
+      "message": "ハイライトはまだありません"
+   },
+   "savedLibrarySearchPlaceholder": {
+      "message": "スターとハイライトを検索"
+   },
+   "savedLibraryStars": {
+      "message": "スター"
+   },
+   "scrollMode": {
+      "message": "スクロールモード"
+   },
+   "setAsDefaultModel": {
+      "message": "Set as default model"
+   },
+   "setAsDefaultThinkingLevel": {
+      "message": "Set as default thinking level"
+   },
+   "shortcutKey": {
+      "message": "キー"
+   },
+   "shortcutModifiers": {
+      "message": "修飾キー"
+   },
+   "shortcutsDescription": {
+      "message": "キーボードショートカットを使ってタイムラインを移動します"
+   },
+   "shortcutsResetSuccess": {
+      "message": "ショートカットをデフォルトに戻しました"
+   },
+   "showFolderSearch": {
+      "message": "フォルダ検索を表示"
+   },
+   "showHighlightTimelineMarkers": {
+      "message": "タイムラインにハイライト位置を表示"
+   },
+   "showHighlightTimelineMarkersHint": {
+      "message": "保存したハイライトごとに色付きの位置マーカーを表示します。オフにしてもハイライト自体は残ります。"
+   },
+   "showMessageTimestamps": {
+      "message": "メッセージのタイムスタンプを表示"
+   },
+   "showMessageTimestampsHint": {
+      "message": "各メッセージの送信時刻を表示します"
+   },
+   "sidebarAutoHide": {
+      "message": "サイドバー自動非表示"
+   },
+   "sidebarAutoHideHint": {
+      "message": "マウスが離れると自動でサイドバーを折りたたみ、マウスが入ると展開します"
+   },
+   "sidebarCollapseNudgeBody": {
+      "message": "サイドバーには細いバーが残ります。いつでもクリックすると、このセクションを再び展開できます。"
+   },
+   "sidebarCollapseNudgeDismiss": {
+      "message": "了解"
+   },
+   "sidebarCollapseNudgeTitle": {
+      "message": "折りたたんでも戻せます"
+   },
+   "sidebarFullHide": {
+      "message": "サイドバー完全非表示"
+   },
+   "sidebarFullHideHint": {
+      "message": "折りたたみ時にサイドバーを完全に非表示にする"
+   },
+   "sidebarWidth": {
+      "message": "サイドバーの幅"
+   },
+   "sidebarWidthNarrow": {
+      "message": "狭い"
+   },
+   "sidebarWidthWide": {
+      "message": "広い"
+   },
+   "signInWithGoogle": {
+      "message": "Google でサインイン"
+   },
+   "signOut": {
+      "message": "サインアウト"
+   },
+   "slashPromptCoachmarkBody": {
+      "message": "Gemini の入力欄で / を入力すると、保存済みのプロンプトをすばやく挿入できます。"
+   },
+   "slashPromptCoachmarkTitle": {
+      "message": "新機能：スラッシュでプロンプトを挿入"
+   },
+   "slashPromptCoachmarkToggle": {
+      "message": "スラッシュでプロンプトを挿入"
+   },
+   "slashPromptEnabled": {
+      "message": "スラッシュでプロンプトをすばやく挿入"
+   },
+   "slashPromptEnabledHint": {
+      "message": "Gemini の入力欄で / を入力すると、保存済みのプロンプトをすばやく挿入できます。"
+   },
+   "sponsorMe": {
+      "message": "スポンサーする"
+   },
+   "starProject": {
+      "message": "応援する ⭐"
+   },
+   "starredHistory": {
+      "message": "保存済みライブラリ"
+   },
+   "storageQuotaAttention": {
+      "message": "上限に近づいています"
+   },
+   "storageQuotaBreakdown": {
+      "message": "ストレージの内訳"
+   },
+   "storageQuotaCache": {
+      "message": "再作成可能なキャッシュ"
+   },
+   "storageQuotaClearConfirm": {
+      "message": "「{category}」を消去しますか？このカテゴリのデータだけが削除されます。"
+   },
+   "storageQuotaCritical": {
+      "message": "まもなく満杯"
+   },
+   "storageQuotaDraftClearConfirm": {
+      "message": "未送信の下書きをすべて削除しますか？元に戻せません。"
+   },
+   "storageQuotaEffectiveLimit": {
+      "message": "現在の実効上限: {size}。Voyager はこの値と選択したソフト上限の低い方を適用します。"
+   },
+   "storageQuotaHealthy": {
+      "message": "十分な空き容量"
+   },
+   "storageQuotaHighlightClearConfirm": {
+      "message": "保存済みのハイライトと注釈をすべて削除しますか？元に戻せません。"
+   },
+   "storageQuotaHighlights": {
+      "message": "ハイライト"
+   },
+   "storageQuotaLocal": {
+      "message": "拡張機能のローカルデータ"
+   },
+   "storageQuotaManage": {
+      "message": "ストレージを管理"
+   },
+   "storageQuotaOther": {
+      "message": "その他"
+   },
+   "storageQuotaSafariLimit": {
+      "message": "Safari 15 ではローカル容量を約 5 MB から約 10 MB に増やせるだけで、満杯になる可能性があります。"
+   },
+   "storageQuotaSoftLimit": {
+      "message": "Voyager のソフト上限"
+   },
+   "storageQuotaSync": {
+      "message": "同期設定"
+   },
+   "storageQuotaTitle": {
+      "message": "ストレージ"
+   },
+   "storageQuotaUnknown": {
+      "message": "使用量を取得できません"
+   },
+   "storageQuotaUnknownLimit": {
+      "message": "Safari のバージョンを特定できません。古いバージョンでは拡張後も制限される場合があります。"
+   },
+   "storageQuotaUnlock": {
+      "message": "ローカル容量を拡張"
+   },
+   "storageQuotaWarningToast": {
+      "message": "Voyager のストレージ使用量が {percent}% です。拡張機能のポップアップを開いて確認または整理してください。"
+   },
+   "syncAuthFailed": {
+      "message": "認証に失敗しました"
+   },
+   "syncConnectGoogleDrive": {
+      "message": "Google ドライブに接続"
+   },
+   "syncDeleteICloudBackup": {
+      "message": "iCloud バックアップを削除"
+   },
+   "syncDeleteICloudConfirm": {
+      "message": "iCloud 上の Voyager バックアップをすべて削除しますか？この Mac のデータは残ります。この操作は元に戻せません。"
+   },
+   "syncDeleteICloudFailed": {
+      "message": "✗ iCloud バックアップを削除できませんでした: {error}"
+   },
+   "syncDeleteICloudSuccess": {
+      "message": "✓ iCloud バックアップ {count} 件を削除しました。ローカルデータは変更されていません"
+   },
+   "syncDeletingICloudBackup": {
+      "message": "iCloud バックアップを削除中…"
+   },
+   "syncDownloadFailed": {
+      "message": "ダウンロードに失敗しました"
+   },
+   "syncError": {
+      "message": "✗ 同期に失敗しました：{error}"
+   },
+   "syncInProgress": {
+      "message": "同期中..."
+   },
+   "syncMerge": {
+      "message": "ドライブからマージ"
+   },
+   "syncMode": {
+      "message": "同期モード"
+   },
+   "syncModeDisabled": {
+      "message": "無効"
+   },
+   "syncModeManual": {
+      "message": "手動"
+   },
+   "syncNoData": {
+      "message": "ドライブに同期データが見つかりません"
+   },
+   "syncNow": {
+      "message": "今すぐ同期"
+   },
+   "syncOverwrite": {
+      "message": "上書き"
+   },
+   "syncOverwriteConfirm": {
+      "message": "クラウドのコピーでローカルデータを上書きしますか？アップロードしていないローカル変更は失われます。"
+   },
+   "syncOverwriteMissingFolders": {
+      "message": "ドライブに上書き元のフォルダーバックアップがありません。ローカルフォルダーは変更されませんでした。"
+   },
+   "syncProvider": {
+      "message": "ストレージサービス"
+   },
+   "syncProviderGoogleDrive": {
+      "message": "Google ドライブ"
+   },
+   "syncProviderICloud": {
+      "message": "iCloud"
+   },
+   "syncServerPort": {
+      "message": "サーバーポート"
+   },
+   "syncSuccess": {
+      "message": "✓ 同期に成功しました"
+   },
+   "syncSuccessFoldersMissing": {
+      "message": "✓ その他のデータを同期しました。フォルダのバックアップはありません"
+   },
+   "syncSuccessHighlightsSkipped": {
+      "message": "✓ 同期完了。ハイライトはスキップされました。Geminiを開いて再試行してください"
+   },
+   "syncToIDE": {
+      "message": "IDE に同期"
+   },
+   "syncUpload": {
+      "message": "ドライブへ保存"
+   },
+   "syncUploadFailed": {
+      "message": "アップロードに失敗しました"
+   },
+   "syncedSuccess": {
+      "message": "同期に成功しました！"
+   },
+   "syncing": {
+      "message": "同期中..."
+   },
+   "themeColor": {
+      "message": "テーマカラー"
+   },
+   "themeColorDesc": {
+      "message": "このサイト用に Voyager のテーマカラーをカスタマイズします。"
+   },
+   "themeColorReset": {
+      "message": "デフォルトに戻す"
+   },
+   "timelineCoachmarkBody": {
+      "message": "右端をすっきり保ち、コンパクトなインデックスにカーソルを合わせると、すべてのメッセージを1つのパネルで表示できます。"
+   },
+   "timelineCoachmarkTitle": {
+      "message": "新機能：コンパクトタイムライン"
+   },
+   "timelineCoachmarkToggle": {
+      "message": "コンパクト表示を使う"
+   },
+   "timelineCollapse": {
+      "message": "折りたたむ"
+   },
+   "timelineCompactOpenPreview": {
+      "message": "タイムラインプレビューを開く"
+   },
+   "timelineExpand": {
+      "message": "展開"
+   },
+   "timelineLevel1": {
+      "message": "レベル 1"
+   },
+   "timelineLevel2": {
+      "message": "レベル 2"
+   },
+   "timelineLevel3": {
+      "message": "レベル 3"
+   },
+   "timelineLevelTitle": {
+      "message": "ノード階層"
+   },
+   "timelineOptions": {
+      "message": "タイムラインオプション"
+   },
+   "timelinePreviewNoMessages": {
+      "message": "メッセージなし"
+   },
+   "timelinePreviewNoResults": {
+      "message": "結果なし"
+   },
+   "timelinePreviewSearch": {
+      "message": "検索..."
+   },
+   "timelineRulerCoachmarkBody": {
+      "message": "コンパクトなシグナルが読んでいる位置に合わせて波のように動きます。目盛りに触れると、質問と回答をすぐにプレビューできます。"
+   },
+   "timelineRulerCoachmarkTitle": {
+      "message": "新機能：ルーラータイムライン"
+   },
+   "timelineRulerCoachmarkToggle": {
+      "message": "ルーラータイムラインを使用"
+   },
+   "timelineStyle": {
+      "message": "タイムライン表示"
+   },
+   "timelineStyleCompact": {
+      "message": "コンパクト"
+   },
+   "timelineStyleDots": {
+      "message": "ノード"
+   },
+   "timelineStyleRuler": {
+      "message": "目盛り"
+   },
+   "updateNow": {
+      "message": "更新する"
+   },
+   "uploadInProgress": {
+      "message": "Uploading..."
+   },
+   "uploadSuccess": {
+      "message": "✓ Uploaded successfully"
+   },
+   "usageCoachmarkBody": {
+      "message": "チャット欄のそばで、Gemini の 5 時間ごと・週ごとの残り使用量をいつでも確認できます。"
+   },
+   "usageCoachmarkTitle": {
+      "message": "新機能：使用量の上限"
+   },
+   "usageCoachmarkToggle": {
+      "message": "使用量ピルを表示"
+   },
+   "usageStatusDaily": {
+      "message": "5h"
+   },
+   "usageStatusDaysAgo": {
+      "message": "{n}日前に更新"
+   },
+   "usageStatusEmptyHint": {
+      "message": "クリックして使用量を取得"
+   },
+   "usageStatusHoursAgo": {
+      "message": "{n}時間前に更新"
+   },
+   "usageStatusJustUpdated": {
+      "message": "たった今更新"
+   },
+   "usageStatusMinutesAgo": {
+      "message": "{n}分前に更新"
+   },
+   "usageStatusOpenHint": {
+      "message": "利用上限を開く"
+   },
+   "usageStatusRefresh": {
+      "message": "更新"
+   },
+   "usageStatusResets": {
+      "message": "リセット"
+   },
+   "usageStatusTitle": {
+      "message": "Gemini の利用上限"
+   },
+   "usageStatusToggle": {
+      "message": "利用状況バー"
+   },
+   "usageStatusToggleHint": {
+      "message": "チャットボックスの近くに5hと週間の利用上限を表示します"
+   },
+   "usageStatusWeekly": {
+      "message": "週間"
+   },
+   "viewStarredHistory": {
+      "message": "保存済みライブラリを表示"
+   },
+   "visualEffect": {
+      "message": "ビジュアルエフェクト"
+   },
+   "visualEffectHint": {
+      "message": "ページに季節の雰囲気を演出"
+   },
+   "visualEffectOff": {
+      "message": "オフ"
+   },
+   "visualEffectRain": {
+      "message": "雨"
+   },
+   "visualEffectSakura": {
+      "message": "桜"
+   },
+   "visualEffectSnow": {
+      "message": "雪"
+   },
+   "watermarkNotice_body": {
+      "message": "Geminiに表示上の透かしを消す公式設定が追加されました。アカウントに「Media watermark」がある場合は「Off」にしてGemini公式の機能を使い、Voyagerの透かし除去をオフにすることをおすすめします。Gemini公式の機能のほうが安定しており、Voyagerのほかの機能には影響しません。"
+   },
+   "watermarkNotice_caveat": {
+      "message": "「Media watermark」が見つからない場合は、まだ提供されていないためVoyagerの透かし除去を引き続き使えます。どちらを使ってもSynthIDとC2PAメタデータは残ります。"
+   },
+   "watermarkNotice_detected": {
+      "message": "最近の画像には表示上の透かしがありません"
+   },
+   "watermarkNotice_disableCta": {
+      "message": "Offに設定済み、Voyagerの透かし除去をオフ"
+   },
+   "watermarkNotice_done": {
+      "message": "Voyagerの透かし除去をオフにしました。ほかの機能はそのまま使えます。"
+   },
+   "watermarkNotice_error": {
+      "message": "設定を更新できませんでした。もう一度お試しください。"
+   },
+   "watermarkNotice_imageAlt": {
+      "message": "Media watermark を Off に設定した Gemini の設定画面"
+   },
+   "watermarkNotice_keepCta": {
+      "message": "設定がないためVoyagerを使い続ける"
+   },
+   "watermarkNotice_path": {
+      "message": "設定 → Media watermark → Off"
+   },
+   "watermarkNotice_title": {
+      "message": "Geminiで表示上の透かしを消せるようになりました"
+   },
+   "wavedromCloseFullscreen": {
+      "message": "閉じる (ESC)"
+   },
+   "wavedromCodeButton": {
+      "message": "\u003C/> コード"
+   },
+   "wavedromDiagramButton": {
+      "message": "〜 図"
+   },
+   "wavedromFullscreenHint": {
+      "message": "スクロールで拡大縮小 • ドラッグで移動 • ESC で閉じる"
+   },
+   "wavedromResetView": {
+      "message": "リセット"
+   },
+   "wavedromZoomIn": {
+      "message": "拡大"
+   },
+   "wavedromZoomOut": {
+      "message": "縮小"
+   },
+   "websiteAdded": {
+      "message": "ウェブサイトを追加しました"
+   },
+   "websiteRemoved": {
+      "message": "ウェブサイトを削除しました"
+   },
+   "welcomeArrowLabel": {
+      "message": "ここです"
+   },
+   "welcomeOpenGemini": {
+      "message": "Gemini を開く"
+   },
+   "welcomeOtherSites": {
+      "message": "Claude、ChatGPT、DeepSeek は Voyager のポップアップから有効にします。"
+   },
+   "welcomePinDone": {
+      "message": "固定しました。Voyager はツールバーにあります。"
+   },
+   "welcomePinStepsChrome": {
+      "message": "右上のパズルアイコンをクリックし、Voyager の横のピンをクリックします。"
+   },
+   "welcomePinStepsEdge": {
+      "message": "右上の「拡張機能」ボタンをクリックし、Voyager の横の目のアイコンをクリックします。"
+   },
+   "welcomePinStepsFirefox": {
+      "message": "右上の「拡張機能」ボタンをクリックし、Voyager の横の歯車メニューから「ツールバーにピン留め」を選びます。"
+   },
+   "welcomePinWaiting": {
+      "message": "固定を待っています…"
+   },
+   "welcomeStepDone": {
+      "message": "完了"
+   },
+   "welcomeStepOpenBody": {
+      "message": "Voyager はチャットページの中で動きます。Gemini を開くと、短いツアーが案内します。"
+   },
+   "welcomeStepOpenTitle": {
+      "message": "Gemini を開く"
+   },
+   "welcomeStepPinBody": {
+      "message": "Voyager の設定はツールバーのアイコンから開きます。固定しておけば毎回ワンクリック省けます。"
+   },
+   "welcomeStepPinTitle": {
+      "message": "Voyager をツールバーに固定する"
+   },
+   "welcomeSubtitle": {
+      "message": "2 ステップで準備完了です。"
+   },
+   "welcomeTitle": {
+      "message": "Voyager へようこそ"
+   },
+   "yesterday": {
+      "message": "昨日"
+   }
+}

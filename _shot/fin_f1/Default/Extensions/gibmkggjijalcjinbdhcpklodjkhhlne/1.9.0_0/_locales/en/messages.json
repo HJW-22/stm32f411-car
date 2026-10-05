@@ -1,0 +1,2378 @@
+{
+   "addWebsite": {
+      "message": "Add website"
+   },
+   "aiOrgCopied": {
+      "message": "Copied!"
+   },
+   "aiOrgCopyButton": {
+      "message": "AI Organize"
+   },
+   "aiOrgCopyHint": {
+      "message": "Copies all conversations & folder structure as a prompt. Paste into Gemini to get an importable folder plan."
+   },
+   "aiOrgCurrentFolders": {
+      "message": "Current Folder Structure"
+   },
+   "aiOrgEmpty": {
+      "message": "empty"
+   },
+   "aiOrgError": {
+      "message": "Failed — open Gemini first"
+   },
+   "aiOrgInstructions": {
+      "message": "Instructions"
+   },
+   "aiOrgInstructionsBody": {
+      "message": "Based on the conversations and folder structure above, please reorganize them into a logical folder hierarchy. Output a JSON file using the exact format below that can be directly imported into the Voyager extension (use the \"Merge\" import strategy). Keep existing well-organized folders, create new ones as needed, and move unfiled conversations into appropriate folders. Each folder needs a unique ID (use a short random string), and each conversation must keep its original conversationId and url."
+   },
+   "aiOrgNoConversations": {
+      "message": "No chats found — open and scroll your chat list, then retry"
+   },
+   "aiOrgUnfiledConversations": {
+      "message": "Unfiled Conversations"
+   },
+   "aistudioEnterSend": {
+      "message": "Enter to send on AI Studio"
+   },
+   "aistudioEnterSendHint": {
+      "message": "Press Enter to send messages, {modifier}+Enter to add a new line"
+   },
+   "aistudio_hide_archived_nudge_body": {
+      "message": "Voyager can hide conversations already filed into folders from the Library table, leaving only uncategorized chats behind."
+   },
+   "aistudio_hide_archived_nudge_dismiss": {
+      "message": "Not now"
+   },
+   "aistudio_hide_archived_nudge_enable": {
+      "message": "Enable"
+   },
+   "aistudio_hide_archived_nudge_footnote": {
+      "message": "Applies to AI Studio only — your Gemini preference is kept separately."
+   },
+   "aistudio_hide_archived_nudge_title": {
+      "message": "Tidy up your AI Studio Library"
+   },
+   "allowCollapseWhenNotEmpty": {
+      "message": "Allow collapse with content"
+   },
+   "allowCollapseWhenNotEmptyHint": {
+      "message": "Collapse input area even when it contains text or attachments"
+   },
+   "backupConfigSaved": {
+      "message": "✓ Backup settings saved"
+   },
+   "backupConfigureInOptions": {
+      "message": "Backup configuration requires the Options page. Click the button below to open it (click the three dots next to the extension icon → Options)."
+   },
+   "backupDataAccessHint": {
+      "message": "Due to browser security restrictions, this Options page cannot directly access prompts and folder data from Gemini pages. Please use the Prompt Manager and Folder Export features on the Gemini page for manual backups."
+   },
+   "backupDataAccessNotice": {
+      "message": "Data Access Limitation"
+   },
+   "backupEnabled": {
+      "message": "Enable auto backup"
+   },
+   "backupError": {
+      "message": "✗ Backup failed: {error}"
+   },
+   "backupFolderSelected": {
+      "message": "Backup folder: {folder}"
+   },
+   "backupIncludeFolders": {
+      "message": "Include folders"
+   },
+   "backupIncludePrompts": {
+      "message": "Include prompts"
+   },
+   "backupIntervalDaily": {
+      "message": "Daily"
+   },
+   "backupIntervalLabel": {
+      "message": "Backup interval"
+   },
+   "backupIntervalManual": {
+      "message": "Manual only"
+   },
+   "backupIntervalWeekly": {
+      "message": "Weekly (7 days)"
+   },
+   "backupLastBackup": {
+      "message": "Last backup: {time}"
+   },
+   "backupNever": {
+      "message": "Never"
+   },
+   "backupNotSupported": {
+      "message": "⚠️ Auto backup requires a modern browser with File System Access API support"
+   },
+   "backupNow": {
+      "message": "Backup Now"
+   },
+   "backupOptions": {
+      "message": "Auto Backup"
+   },
+   "backupPermissionDenied": {
+      "message": "⚠️ Cannot access this directory. Please choose a different location (e.g., Documents, Downloads, or a folder in Desktop)"
+   },
+   "backupSelectFolder": {
+      "message": "Select Backup Folder"
+   },
+   "backupSelectFolderFirst": {
+      "message": "Please select a backup folder first"
+   },
+   "backupSuccess": {
+      "message": "✓ Backup created: {prompts} prompts, {folders} folders, {conversations} conversations"
+   },
+   "backupUserCancelled": {
+      "message": "Backup cancelled"
+   },
+   "batch_delete_button": {
+      "message": "Delete selected"
+   },
+   "batch_delete_confirm": {
+      "message": "Are you sure you want to delete {count} conversation(s)? This action cannot be undone."
+   },
+   "batch_delete_in_progress": {
+      "message": "Deleting... ({current}/{total})"
+   },
+   "batch_delete_limit_reached": {
+      "message": "Maximum {max} conversations can be selected at once"
+   },
+   "batch_delete_match_patterns": {
+      "message": "delete,confirm,yes,ok,remove，删除，确认，确定，是"
+   },
+   "batch_delete_partial": {
+      "message": "Deletion complete: {success} succeeded, {failed} failed"
+   },
+   "batch_delete_success": {
+      "message": "✓ Deleted {count} conversation(s)"
+   },
+   "cancelDefaultModel": {
+      "message": "Cancel default model"
+   },
+   "cancelDefaultThinkingLevel": {
+      "message": "Cancel default thinking level"
+   },
+   "canvasExportCopied": {
+      "message": "Canvas copied as Markdown"
+   },
+   "canvasExportCopyMarkdown": {
+      "message": "Copy as Markdown"
+   },
+   "canvasExportCopyMarkdownTooltip": {
+      "message": "Copy Canvas content as Markdown"
+   },
+   "canvasExportEmpty": {
+      "message": "Canvas content is empty"
+   },
+   "canvasExportFailed": {
+      "message": "Failed to copy Canvas content"
+   },
+   "capturing": {
+      "message": "Capturing dialogue..."
+   },
+   "changelog_badge_mode": {
+      "message": "Use a NEW badge for updates"
+   },
+   "changelog_badge_mode_hint": {
+      "message": "When a new version is released, show NEW on the floating button instead of opening the changelog automatically."
+   },
+   "changelog_close": {
+      "message": "Got it"
+   },
+   "changelog_docs_hint": {
+      "message": "Details in docs"
+   },
+   "changelog_docs_link": {
+      "message": "Docs"
+   },
+   "changelog_follow_cta": {
+      "message": "Get the latest updates — follow me on social media for new releases and quick fixes."
+   },
+   "changelog_rate_chrome": {
+      "message": "Love Voyager? A quick rating on the Chrome Web Store makes a huge difference!"
+   },
+   "changelog_rate_chrome_cta": {
+      "message": "Rate Now"
+   },
+   "changelog_rate_edge": {
+      "message": "Love Voyager? A quick rating on the Edge Add-ons store makes a huge difference!"
+   },
+   "changelog_rate_edge_cta": {
+      "message": "Rate Now"
+   },
+   "changelog_recommendation": {
+      "message": "If Voyager has been helpful, share it with friends or on social media — feel free to tag the author!"
+   },
+   "changelog_social_xiaohongshu": {
+      "message": "Xiaohongshu"
+   },
+   "changelog_title": {
+      "message": "What's New"
+   },
+   "chatFontSize": {
+      "message": "Chat font size"
+   },
+   "chatFontSizeLarge": {
+      "message": "Large"
+   },
+   "chatFontSizeSmall": {
+      "message": "Small"
+   },
+   "chatLineHeight": {
+      "message": "Chat spacing"
+   },
+   "chatLineHeightLoose": {
+      "message": "Loose"
+   },
+   "chatLineHeightTight": {
+      "message": "Tight"
+   },
+   "chatParagraphSpacing": {
+      "message": "Chat paragraph spacing"
+   },
+   "chatWidth": {
+      "message": "Chat width"
+   },
+   "chatWidthNarrow": {
+      "message": "Narrow"
+   },
+   "chatWidthWide": {
+      "message": "Wide"
+   },
+   "checkServer": {
+      "message": "Please start AI Sync server in VS Code"
+   },
+   "cloudSync": {
+      "message": "Cloud Sync"
+   },
+   "cloudSyncDescription": {
+      "message": "Sync folders and prompts to Google Drive"
+   },
+   "cloudSyncDescriptionICloud": {
+      "message": "Sync Voyager data using your private iCloud storage"
+   },
+   "coachmarkClose": {
+      "message": "Close"
+   },
+   "coachmarkDismiss": {
+      "message": "Done"
+   },
+   "coachmarkNext": {
+      "message": "Next"
+   },
+   "contextSync": {
+      "message": "Context Sync"
+   },
+   "contextSyncDescription": {
+      "message": "Sync chat context to your local IDE"
+   },
+   "conversationSortCoachmarkBody": {
+      "message": "Manual order keeps your drag-and-drop arrangement. Recently opened brings chats you visit back to the top. Switch anytime in Folder settings."
+   },
+   "conversationSortCoachmarkTitle": {
+      "message": "New: conversation sorting"
+   },
+   "conversation_more": {
+      "message": "More options"
+   },
+   "conversation_move_to_folder": {
+      "message": "Move to folder"
+   },
+   "conversation_move_to_folder_title": {
+      "message": "Move to folder"
+   },
+   "conversation_star": {
+      "message": "Star conversation"
+   },
+   "conversation_unstar": {
+      "message": "Unstar conversation"
+   },
+   "conversation_untitled": {
+      "message": "Untitled"
+   },
+   "ctrlEnterSend": {
+      "message": "{modifier}+Enter to send"
+   },
+   "ctrlEnterSendHint": {
+      "message": "Press {modifier}+Enter to send messages, Enter to add a new line"
+   },
+   "currentPlatform": {
+      "message": "Current platform"
+   },
+   "currentVersionLabel": {
+      "message": "Current"
+   },
+   "customWebsites": {
+      "message": "Custom websites"
+   },
+   "customWebsitesHint": {
+      "message": "Add websites where you want to use the Prompt Manager. Only the Prompt Manager will be activated on these sites."
+   },
+   "customWebsitesNote": {
+      "message": "Tip: You'll be asked to allow access when adding a site. After granting permission, reload that site so the Prompt Manager can start."
+   },
+   "customWebsitesPlaceholder": {
+      "message": "Enter website URL (e.g., chatgpt.com)"
+   },
+   "daysAgo": {
+      "message": "days ago"
+   },
+   "deepResearchDownload": {
+      "message": "Download thinking content"
+   },
+   "deepResearchDownloadTooltip": {
+      "message": "Download thinking content as Markdown"
+   },
+   "deepResearchSaveReport": {
+      "message": "Save Report"
+   },
+   "deepResearchSaveReportTooltip": {
+      "message": "Export this research report"
+   },
+   "deepResearch_exportedAt": {
+      "message": "Exported At"
+   },
+   "deepResearch_researchedWebsites": {
+      "message": "Researched Websites"
+   },
+   "deepResearch_thinkingPhase": {
+      "message": "Thinking Phase"
+   },
+   "deepResearch_totalPhases": {
+      "message": "Total Phases"
+   },
+   "defaultModelAutoApplyFailed": {
+      "message": "Default model couldn't auto-apply after 3 tries. Gemini may have changed its menu — you can pause this feature for now."
+   },
+   "defaultModelAutoApplyFailedAction": {
+      "message": "Pause in settings"
+   },
+   "defaultModelAutoApplyFailedFallback": {
+      "message": "Click the Voyager icon in your toolbar to open the popup, then pause this feature."
+   },
+   "defaultModelCleared": {
+      "message": "Default model cleared"
+   },
+   "defaultModelSet": {
+      "message": "Default model set: $1"
+   },
+   "defaultThinkingLevelCleared": {
+      "message": "Default thinking level cleared"
+   },
+   "defaultThinkingLevelSet": {
+      "message": "Default thinking level set: $1"
+   },
+   "diagnosticsClose": {
+      "message": "Close"
+   },
+   "diagnosticsCopied": {
+      "message": "Copied"
+   },
+   "diagnosticsCopyFailed": {
+      "message": "Clipboard unavailable. Select the preview manually or download JSON."
+   },
+   "diagnosticsCopyMarkdown": {
+      "message": "Copy Markdown"
+   },
+   "diagnosticsCopying": {
+      "message": "Copying…"
+   },
+   "diagnosticsDownloadJson": {
+      "message": "Download JSON"
+   },
+   "diagnosticsHint": {
+      "message": "Preview sanitized environment and plugin settings for issue reports."
+   },
+   "diagnosticsPreview": {
+      "message": "Preview"
+   },
+   "diagnosticsPreviewTitle": {
+      "message": "Diagnostics preview"
+   },
+   "diagnosticsPrivacyNote": {
+      "message": "Review before sharing. Prompts, conversations, accounts, credentials, and private URLs are excluded."
+   },
+   "diagnosticsTitle": {
+      "message": "Issue diagnostics"
+   },
+   "downloadError": {
+      "message": "Failed"
+   },
+   "downloadInProgress": {
+      "message": "Downloading..."
+   },
+   "downloadLargeWarning": {
+      "message": "Large file warning"
+   },
+   "downloadMergeSuccess": {
+      "message": "✓ Downloaded and merged"
+   },
+   "downloadProcessing": {
+      "message": "Processing watermark"
+   },
+   "downloadSuccess": {
+      "message": "Downloading..."
+   },
+   "downloadingOriginal": {
+      "message": "Downloading original image"
+   },
+   "downloadingOriginalLarge": {
+      "message": "Downloading original image (large file)"
+   },
+   "draftAutoSave": {
+      "message": "Draft auto-save"
+   },
+   "draftAutoSaveHint": {
+      "message": "Automatically save and restore unsent input when you refresh or reopen a conversation"
+   },
+   "draggableTimeline": {
+      "message": "Draggable Timeline"
+   },
+   "echartsCloseFullscreen": {
+      "message": "Close (ESC)"
+   },
+   "echartsCodeButton": {
+      "message": "\u003C/> Code"
+   },
+   "echartsDiagramButton": {
+      "message": "📊 Diagram"
+   },
+   "echartsFullscreenButton": {
+      "message": "Fullscreen"
+   },
+   "echartsFullscreenHint": {
+      "message": "Press ESC to close"
+   },
+   "editInputWidth": {
+      "message": "Edit input width"
+   },
+   "editInputWidthNarrow": {
+      "message": "Narrow"
+   },
+   "editInputWidthWide": {
+      "message": "Wide"
+   },
+   "enableAccountIsolation": {
+      "message": "Enable Hard Isolation"
+   },
+   "enableAccountIsolationHint": {
+      "message": "Strictly isolate folder and cloud sync data by Google account to prevent cross-account mixing."
+   },
+   "enableDefaultModelAutoApply": {
+      "message": "Auto-apply default model on new chats"
+   },
+   "enableDefaultModelAutoApplyHint": {
+      "message": "Automatically switch to your starred default model and thinking level when you start a new conversation. Turn off if a Gemini redesign causes the auto-selection to misfire."
+   },
+   "enableEchartsRendering": {
+      "message": "Enable ECharts rendering"
+   },
+   "enableEchartsRenderingHint": {
+      "message": "Automatically render ECharts option code blocks as interactive charts"
+   },
+   "enableFolderFeature": {
+      "message": "Enable folder feature"
+   },
+   "enableFolderFloatingMode": {
+      "message": "Use floating folder panel"
+   },
+   "enableFolderFloatingModeHint": {
+      "message": "Show folders in a draggable floating window instead of the sidebar."
+   },
+   "enableForkFeature": {
+      "message": "Enable conversation fork"
+   },
+   "enableForkFeatureHint": {
+      "message": "Show Fork button and branch indicators in Gemini conversations"
+   },
+   "enableFormulaCopy": {
+      "message": "Enable formula copying"
+   },
+   "enableFormulaCopyHint": {
+      "message": "Copy a formula in the selected format when you click it."
+   },
+   "enableHighlights": {
+      "message": "Enable highlights"
+   },
+   "enableHighlightsHint": {
+      "message": "Highlight selected response text, choose a color, and remember the last color you used."
+   },
+   "enableInputCollapse": {
+      "message": "Enable input collapse"
+   },
+   "enableInputCollapseHint": {
+      "message": "Collapse the input area when empty to gain more reading space"
+   },
+   "enableMarkerLevel": {
+      "message": "Enable Node Levels"
+   },
+   "enableMarkerLevelHint": {
+      "message": "Right-click timeline nodes to set their level and collapse children"
+   },
+   "enableMermaidRendering": {
+      "message": "Enable Mermaid diagram rendering"
+   },
+   "enableMermaidRenderingHint": {
+      "message": "Automatically render Mermaid diagrams in code blocks"
+   },
+   "enableOnAIStudio": {
+      "message": "Enable on AI Studio"
+   },
+   "enableOnAIStudioHint": {
+      "message": "Turn off to disable Voyager features on AI Studio (Prompt Manager stays active)"
+   },
+   "enablePromptManagerOnSite": {
+      "message": "Enable Prompt Manager on {site}"
+   },
+   "enablePromptManagerOnSiteHint": {
+      "message": "Use your saved prompts on this site. You'll be asked to grant access."
+   },
+   "enableQuoteReply": {
+      "message": "Enable quote reply"
+   },
+   "enableQuoteReplyHint": {
+      "message": "Show a floating button to quote selected text when text is selected in conversations"
+   },
+   "enableShortcuts": {
+      "message": "Enable keyboard shortcuts"
+   },
+   "enableTabTitleUpdate": {
+      "message": "Sync tab title with conversation"
+   },
+   "enableTabTitleUpdateHint": {
+      "message": "Gemini officially added this in June 2026, so Voyager now keeps this option disabled."
+   },
+   "enableWaveDromRendering": {
+      "message": "Enable WaveDrom timing diagram rendering"
+   },
+   "enableWaveDromRenderingHint": {
+      "message": "Automatically render WaveJSON code blocks as interactive timing diagrams"
+   },
+   "experimentalLabel": {
+      "message": "Experimental"
+   },
+   "exportChatJson": {
+      "message": "Export conversation history"
+   },
+   "export_collecting_desc": {
+      "message": "Please wait…"
+   },
+   "export_collecting_title": {
+      "message": "Collecting conversation"
+   },
+   "export_dialog_safari_cmdp_hint": {
+      "message": "Safari tip: Click 'Export' below, wait a moment, then press ⌘P and choose 'Save to PDF'."
+   },
+   "export_dialog_safari_markdown_hint": {
+      "message": "Note: Due to Safari limitations, images in chat history cannot be extracted. For complete export, use PDF export."
+   },
+   "export_dialog_select": {
+      "message": "Choose export format:"
+   },
+   "export_dialog_title": {
+      "message": "Export Conversation"
+   },
+   "export_dialog_warning": {
+      "message": "⚠️ After clicking export, the system will auto-jump to the beginning to load all content. Please do not operate; export will continue automatically after the jump."
+   },
+   "export_error_generic": {
+      "message": "Export failed: {error}"
+   },
+   "export_error_refresh_retry": {
+      "message": "Image export failed due to network issues. Please refresh the page and try again."
+   },
+   "export_fontsize_label": {
+      "message": "Font Size"
+   },
+   "export_fontsize_preview": {
+      "message": "The quick brown fox jumps over the lazy dog."
+   },
+   "export_format_image_description": {
+      "message": "Single PNG image, great for mobile sharing."
+   },
+   "export_format_json_description": {
+      "message": "Machine-readable format for developers"
+   },
+   "export_format_markdown_description": {
+      "message": "Clean, portable text format (recommended)"
+   },
+   "export_format_pdf_description": {
+      "message": "Print-friendly format via Save as PDF"
+   },
+   "export_image_progress": {
+      "message": "Generating image..."
+   },
+   "export_image_width_label": {
+      "message": "Image Width"
+   },
+   "export_image_width_medium": {
+      "message": "Medium"
+   },
+   "export_image_width_narrow": {
+      "message": "Narrow"
+   },
+   "export_image_width_wide": {
+      "message": "Wide"
+   },
+   "export_markdown_prompt_heading": {
+      "message": "Use prompts as turn headings"
+   },
+   "export_markdown_prompt_heading_hint": {
+      "message": "Adds each user prompt to its turn heading and omits the duplicate User section."
+   },
+   "export_md_include_source_confirm": {
+      "message": "The exported content contains web search images. Include image source links in the Markdown?"
+   },
+   "export_select_mode_count": {
+      "message": "Selected {count}"
+   },
+   "export_select_mode_empty": {
+      "message": "Please select at least one message to export."
+   },
+   "export_select_mode_only_ai": {
+      "message": "Select AI Only"
+   },
+   "export_select_mode_only_user": {
+      "message": "Select User Only"
+   },
+   "export_select_mode_select_all": {
+      "message": "Select all"
+   },
+   "export_select_mode_select_below": {
+      "message": "Select messages below"
+   },
+   "export_select_mode_toggle": {
+      "message": "Select message"
+   },
+   "export_speaker_ai_label": {
+      "message": "AI label"
+   },
+   "export_speaker_assistant_default": {
+      "message": "Assistant"
+   },
+   "export_speaker_names": {
+      "message": "Speaker names"
+   },
+   "export_speaker_user_default": {
+      "message": "User"
+   },
+   "export_speaker_user_label": {
+      "message": "User label"
+   },
+   "export_toast_safari_pdf_ready": {
+      "message": "You can now press Command + P to export PDF."
+   },
+   "extDescription": {
+      "message": "A better workspace for Gemini™, Claude™, and ChatGPT™ — prompts, reading tools, organization, export, and more."
+   },
+   "extName": {
+      "message": "Voyager"
+   },
+   "extensionVersion": {
+      "message": "Version"
+   },
+   "fableVerifiedBadgeAlt": {
+      "message": "Fable 5 Verified"
+   },
+   "firstNode": {
+      "message": "First turn"
+   },
+   "floatingFabLabel": {
+      "message": "Open floating folders"
+   },
+   "floatingModeNudgeBody": {
+      "message": "Voyager couldn't find the Gemini sidebar, likely because the page layout changed. You can still browse your folders in a floating window."
+   },
+   "floatingModeNudgeDismiss": {
+      "message": "Not now"
+   },
+   "floatingModeNudgeEnable": {
+      "message": "Open floating window"
+   },
+   "floatingModeNudgeTitle": {
+      "message": "Sidebar unavailable — open folders in a floating window?"
+   },
+   "floatingPanelCancel": {
+      "message": "Cancel"
+   },
+   "floatingPanelClose": {
+      "message": "Close"
+   },
+   "floatingPanelCloudSync": {
+      "message": "Sync from cloud"
+   },
+   "floatingPanelCloudUpload": {
+      "message": "Upload to cloud"
+   },
+   "floatingPanelCollapseFolder": {
+      "message": "Collapse"
+   },
+   "floatingPanelColor": {
+      "message": "Color"
+   },
+   "floatingPanelCreateFolder": {
+      "message": "Create folder"
+   },
+   "floatingPanelCreateSubfolder": {
+      "message": "Create subfolder"
+   },
+   "floatingPanelDeleteConfirm": {
+      "message": "Delete this folder and all its contents?"
+   },
+   "floatingPanelDeleteFolder": {
+      "message": "Delete"
+   },
+   "floatingPanelEmpty": {
+      "message": "No folders yet."
+   },
+   "floatingPanelExpandFolder": {
+      "message": "Expand"
+   },
+   "floatingPanelFolderNamePlaceholder": {
+      "message": "Folder name"
+   },
+   "floatingPanelGestureHint": {
+      "message": "Double-click to rename • Right-click for pin, color, delete."
+   },
+   "floatingPanelMoveHint": {
+      "message": "To add a conversation: open its ⋮ menu → \"Move to folder\"."
+   },
+   "floatingPanelPinFolder": {
+      "message": "Pin"
+   },
+   "floatingPanelRemoveConversation": {
+      "message": "Remove from folder"
+   },
+   "floatingPanelRenameFolder": {
+      "message": "Rename"
+   },
+   "floatingPanelSave": {
+      "message": "Save"
+   },
+   "floatingPanelStarConversation": {
+      "message": "Star"
+   },
+   "floatingPanelTitle": {
+      "message": "Folders"
+   },
+   "floatingPanelUnpinFolder": {
+      "message": "Unpin"
+   },
+   "floatingPanelUnstarConversation": {
+      "message": "Unstar"
+   },
+   "floatingPanelUntitled": {
+      "message": "Untitled"
+   },
+   "flow": {
+      "message": "Flow"
+   },
+   "folderActivityCoachmarkBody": {
+      "message": "Focus on conversations in motion: Priority, today, and recent days—without moving anything out of its folders."
+   },
+   "folderActivityCoachmarkTitle": {
+      "message": "New: Activity view"
+   },
+   "folderActivityCoachmarkToggle": {
+      "message": "Use Activity view"
+   },
+   "folderAsProject_collapse": {
+      "message": "Collapse"
+   },
+   "folderAsProject_description": {
+      "message": "Show a folder picker on new chats and auto-assign the conversation to the selected folder on first send"
+   },
+   "folderAsProject_editInstructions": {
+      "message": "Edit Instructions"
+   },
+   "folderAsProject_enable": {
+      "message": "Enable Folder as Project"
+   },
+   "folderAsProject_expand": {
+      "message": "Expand"
+   },
+   "folderAsProject_noFolder": {
+      "message": "No folder"
+   },
+   "folderAsProject_selectFolder": {
+      "message": "Select folder…"
+   },
+   "folderAsProject_setInstructions": {
+      "message": "Set Instructions"
+   },
+   "folderManager_dataLossWarning": {
+      "message": "⚠️ Warning: Failed to load folder data. Your folders may have been corrupted. Please check the browser console for details and try restoring from backup if available."
+   },
+   "folderOptions": {
+      "message": "Folder Options"
+   },
+   "folderSearchCoachmarkBody": {
+      "message": "Search folder and chat titles right from the Folders section."
+   },
+   "folderSearchCoachmarkTitle": {
+      "message": "New: folder search"
+   },
+   "folderSearchCoachmarkToggle": {
+      "message": "Show folder search"
+   },
+   "folderSpacing": {
+      "message": "Folder spacing"
+   },
+   "folderSpacingCompact": {
+      "message": "Compact"
+   },
+   "folderSpacingSpacious": {
+      "message": "Spacious"
+   },
+   "folderTreeIndent": {
+      "message": "Subfolder indent"
+   },
+   "folderTreeIndentCompact": {
+      "message": "Narrow"
+   },
+   "folderTreeIndentSpacious": {
+      "message": "Wide"
+   },
+   "folder_activity_empty": {
+      "message": "No conversations in folders yet"
+   },
+   "folder_activity_priority": {
+      "message": "Priority"
+   },
+   "folder_activity_today": {
+      "message": "Today"
+   },
+   "folder_activity_top_level": {
+      "message": "Top level"
+   },
+   "folder_activity_turn_off": {
+      "message": "Turn off Activity view"
+   },
+   "folder_activity_turn_on": {
+      "message": "Turn on Activity view"
+   },
+   "folder_activity_yesterday": {
+      "message": "Yesterday"
+   },
+   "folder_anchor_move_above_notebooks": {
+      "message": "Move folders above Notebooks"
+   },
+   "folder_anchor_move_above_recents": {
+      "message": "Move folders above Recents"
+   },
+   "folder_batch_remove_confirm": {
+      "message": "Delete {count} selected conversation(s) from this folder?"
+   },
+   "folder_change_color": {
+      "message": "Change Color"
+   },
+   "folder_cloud": {
+      "message": "Cloud sync"
+   },
+   "folder_cloud_sync": {
+      "message": "Sync from Cloud"
+   },
+   "folder_cloud_upload": {
+      "message": "Upload to Cloud"
+   },
+   "folder_color_blue": {
+      "message": "Blue"
+   },
+   "folder_color_custom": {
+      "message": "Custom"
+   },
+   "folder_color_default": {
+      "message": "Default"
+   },
+   "folder_color_green": {
+      "message": "Green"
+   },
+   "folder_color_orange": {
+      "message": "Orange"
+   },
+   "folder_color_pink": {
+      "message": "Pink"
+   },
+   "folder_color_purple": {
+      "message": "Purple"
+   },
+   "folder_color_red": {
+      "message": "Red"
+   },
+   "folder_color_yellow": {
+      "message": "Yellow"
+   },
+   "folder_create": {
+      "message": "Create folder"
+   },
+   "folder_create_subfolder": {
+      "message": "Create subfolder"
+   },
+   "folder_delete": {
+      "message": "Delete"
+   },
+   "folder_delete_confirm": {
+      "message": "Delete this folder and all its contents?"
+   },
+   "folder_empty": {
+      "message": "No folders yet"
+   },
+   "folder_export": {
+      "message": "Export folders"
+   },
+   "folder_export_success": {
+      "message": "✓ Folders exported successfully"
+   },
+   "folder_filter_current_user": {
+      "message": "Show current account only"
+   },
+   "folder_import": {
+      "message": "Import folders"
+   },
+   "folder_import_confirm_overwrite": {
+      "message": "This will replace all existing folders. A backup will be created. Continue?"
+   },
+   "folder_import_error": {
+      "message": "✗ Import failed: {error}"
+   },
+   "folder_import_export": {
+      "message": "Import/Export folders"
+   },
+   "folder_import_invalid_format": {
+      "message": "Invalid file format. Please select a valid folder configuration file."
+   },
+   "folder_import_merge": {
+      "message": "Merge with existing folders"
+   },
+   "folder_import_overwrite": {
+      "message": "Overwrite existing folders"
+   },
+   "folder_import_paste_json": {
+      "message": "Or paste JSON directly"
+   },
+   "folder_import_paste_placeholder": {
+      "message": "Paste your JSON here..."
+   },
+   "folder_import_select_file": {
+      "message": "Select a JSON file to import"
+   },
+   "folder_import_strategy": {
+      "message": "Import strategy:"
+   },
+   "folder_import_success": {
+      "message": "✓ Imported {folders} folders, {conversations} conversations"
+   },
+   "folder_import_success_skipped": {
+      "message": "✓ Imported {folders} folders, {conversations} conversations ({skipped} duplicates skipped)"
+   },
+   "folder_import_title": {
+      "message": "Import Folder Configuration"
+   },
+   "folder_item_font_size": {
+      "message": "Text size"
+   },
+   "folder_item_font_size_decrease": {
+      "message": "Smaller"
+   },
+   "folder_item_font_size_increase": {
+      "message": "Larger"
+   },
+   "folder_manage_in_library": {
+      "message": "Manage in Library"
+   },
+   "folder_multi_select_count": {
+      "message": "{count} selected"
+   },
+   "folder_multi_select_exit": {
+      "message": "Exit multi-select mode"
+   },
+   "folder_name_prompt": {
+      "message": "Enter folder name:"
+   },
+   "folder_new_chat_in_folder": {
+      "message": "New chat in this folder"
+   },
+   "folder_pin": {
+      "message": "Pin folder"
+   },
+   "folder_remove_conversation": {
+      "message": "Remove from folder"
+   },
+   "folder_remove_conversation_action": {
+      "message": "Remove"
+   },
+   "folder_remove_conversation_confirm": {
+      "message": "Remove \"{title}\" from this folder?"
+   },
+   "folder_rename": {
+      "message": "Rename"
+   },
+   "folder_rename_prompt": {
+      "message": "Enter new name:"
+   },
+   "folder_save_error": {
+      "message": "Could not save folder changes. Please try again."
+   },
+   "folder_search_empty": {
+      "message": "No matching folders or chats"
+   },
+   "folder_search_mode_folder": {
+      "message": "Folder only"
+   },
+   "folder_search_placeholder": {
+      "message": "Search folders and chats"
+   },
+   "folder_settings": {
+      "message": "Folder settings"
+   },
+   "folder_sort": {
+      "message": "Sort conversations"
+   },
+   "folder_sort_manual": {
+      "message": "Manual order"
+   },
+   "folder_sort_recent": {
+      "message": "Recently opened"
+   },
+   "folder_sort_recent_drag_hint": {
+      "message": "Switch to Manual order to rearrange conversations in this folder."
+   },
+   "folder_title": {
+      "message": "Folders"
+   },
+   "folder_uncategorized": {
+      "message": "Uncategorized"
+   },
+   "folder_unpin": {
+      "message": "Unpin folder"
+   },
+   "foldersHide": {
+      "message": "Hide Folders"
+   },
+   "foldersShow": {
+      "message": "Show Folders"
+   },
+   "forkBranch": {
+      "message": "Branch"
+   },
+   "forkCancel": {
+      "message": "Cancel"
+   },
+   "forkConfirm": {
+      "message": "Fork conversation from this point?"
+   },
+   "forkConfirmBtn": {
+      "message": "Fork"
+   },
+   "forkConversation": {
+      "message": "Fork"
+   },
+   "forkCurrent": {
+      "message": "Current"
+   },
+   "forkDeleteData": {
+      "message": "Delete this branch"
+   },
+   "forkDeleteDataConfirm": {
+      "message": "Delete this branch link? This only removes Voyager fork metadata and will not delete any conversation."
+   },
+   "forkManualUploadHint": {
+      "message": "Drag {filename} into Gemini and send within 2 minutes to create the fork."
+   },
+   "forkManualUploadPrompt": {
+      "message": "I uploaded {filename}; it is context from the previous conversation. Please use the attachment as background and answer my new request below.\n\nNew request:\n"
+   },
+   "forkMarkdownBtn": {
+      "message": "Download MD"
+   },
+   "forkOriginal": {
+      "message": "Original"
+   },
+   "forkPasteHint": {
+      "message": "Press Enter to send and create the fork"
+   },
+   "forkPreparing": {
+      "message": "Preparing fork..."
+   },
+   "formulaCopyFormat": {
+      "message": "Formula copy format"
+   },
+   "formulaCopyFormatHint": {
+      "message": "Choose the format when copying formulas by clicking"
+   },
+   "formulaCopyFormatLatex": {
+      "message": "LaTeX"
+   },
+   "formulaCopyFormatNoDollar": {
+      "message": "LaTeX (No Dollar Sign)"
+   },
+   "formulaCopyFormatNotion": {
+      "message": "Notion ($$ format)"
+   },
+   "formulaCopyFormatUnicodeMath": {
+      "message": "MathML (Word)"
+   },
+   "formula_copied": {
+      "message": "✓ Formula copied"
+   },
+   "formula_copy_failed": {
+      "message": "✗ Failed to copy"
+   },
+   "geminiOnlyNotice": {
+      "message": "Runs on Gemini (including Enterprise) & AI Studio by default. Add other sites below to enable the Prompt Manager there."
+   },
+   "gemsHide": {
+      "message": "Hide Gems"
+   },
+   "gemsShow": {
+      "message": "Show Gems"
+   },
+   "gemsSidebarCount": {
+      "message": "Recent Gems in sidebar"
+   },
+   "gemsSidebarCountMany": {
+      "message": "Many"
+   },
+   "gemsSidebarCountOff": {
+      "message": "Off"
+   },
+   "generalOptions": {
+      "message": "General Options"
+   },
+   "googleImageCorrupted": {
+      "message": "Google returned a corrupted original image (not caused by Voyager); the download may be blurred or incomplete."
+   },
+   "hideArchivedConversations": {
+      "message": "Hide archived conversations"
+   },
+   "hideArchivedNudgeBody": {
+      "message": "Voyager can hide conversations that are filed into folders from the main list, so you see only active chats. Nothing is deleted — filed conversations stay accessible inside their folders."
+   },
+   "hideArchivedNudgeDismiss": {
+      "message": "Not now"
+   },
+   "hideArchivedNudgeEnable": {
+      "message": "Enable"
+   },
+   "hideArchivedNudgeFootnote": {
+      "message": "You can change this anytime in the extension popup → Folder options."
+   },
+   "hideArchivedNudgeTitle": {
+      "message": "Tidy up your sidebar"
+   },
+   "hideInputHalo": {
+      "message": "Hide input box halo"
+   },
+   "hideInputHaloHint": {
+      "message": "Hide the blue radial-gradient halo behind Gemini's chat input area"
+   },
+   "hideOuterContainer": {
+      "message": "Hide outer container"
+   },
+   "hidePromptManager": {
+      "message": "Hide Prompt Manager"
+   },
+   "hidePromptManagerHint": {
+      "message": "Hide the Prompt Manager floating ball on the page"
+   },
+   "highlightAction": {
+      "message": "Highlight"
+   },
+   "highlightAriaLabel": {
+      "message": "Saved highlight. Open annotation."
+   },
+   "highlightCloudSync": {
+      "message": "Sync highlights"
+   },
+   "highlightCloudSyncHint": {
+      "message": "Keep highlights in a separate account-scoped Drive file. Highlights are included by default when Drive sync is enabled and always merge safely."
+   },
+   "highlightColor": {
+      "message": "Highlight color"
+   },
+   "highlightCustomColor": {
+      "message": "Choose a custom highlight color"
+   },
+   "highlightDeleteFailed": {
+      "message": "Could not delete highlight"
+   },
+   "highlightImportSuccess": {
+      "message": "Imported {count} highlight(s)"
+   },
+   "highlightNotePlaceholder": {
+      "message": "Add a note (optional)"
+   },
+   "highlightSaveFailed": {
+      "message": "Could not save highlight"
+   },
+   "highlightSaved": {
+      "message": "Highlight saved"
+   },
+   "highlightTimelineAriaLabel": {
+      "message": "Open saved highlight"
+   },
+   "highlightTooLong": {
+      "message": "This selection is too long. Select a smaller passage."
+   },
+   "hoursAgo": {
+      "message": "hours ago"
+   },
+   "ideOffline": {
+      "message": "IDE Offline"
+   },
+   "ideOnline": {
+      "message": "IDE Online"
+   },
+   "inputCollapseOptions": {
+      "message": "Input Options"
+   },
+   "inputCollapsePlaceholder": {
+      "message": "Message Gemini"
+   },
+   "inputCollapseShortcutHint": {
+      "message": "{modifier}+I to expand"
+   },
+   "inputVimMode": {
+      "message": "Input Vim mode"
+   },
+   "inputVimModeHint": {
+      "message": "Use i/Escape for Insert/Normal mode, v for selection, and Vim motions inside the question input"
+   },
+   "invalidUrl": {
+      "message": "Invalid URL format"
+   },
+   "jump": {
+      "message": "Jump"
+   },
+   "justNow": {
+      "message": "Just now"
+   },
+   "keyboardShortcuts": {
+      "message": "Keyboard Shortcuts"
+   },
+   "language": {
+      "message": "Language"
+   },
+   "lastNode": {
+      "message": "Last turn"
+   },
+   "lastSynced": {
+      "message": "Last synced: {time}"
+   },
+   "lastUploaded": {
+      "message": "Uploaded: {time}"
+   },
+   "latestVersionLabel": {
+      "message": "Latest"
+   },
+   "loading": {
+      "message": "Loading..."
+   },
+   "minutesAgo": {
+      "message": "minutes ago"
+   },
+   "modifierAlt": {
+      "message": "Alt"
+   },
+   "modifierCtrl": {
+      "message": "Ctrl"
+   },
+   "modifierMeta": {
+      "message": "Cmd/Win"
+   },
+   "modifierNone": {
+      "message": "None"
+   },
+   "modifierShift": {
+      "message": "Shift"
+   },
+   "moveSectionDown": {
+      "message": "Move down"
+   },
+   "moveSectionUp": {
+      "message": "Move up"
+   },
+   "nanobananaBadgeRecommended": {
+      "message": "Recommended"
+   },
+   "nanobananaBadgeUnstable": {
+      "message": "Unstable"
+   },
+   "nanobananaDownloadHint": {
+      "message": "When you click the download button, the saved file has the watermark removed."
+   },
+   "nanobananaDownloadLabel": {
+      "message": "Remove watermark on download"
+   },
+   "nanobananaDownloadTooltip": {
+      "message": "Download unwatermarked image (Image Refinement)"
+   },
+   "nanobananaOptions": {
+      "message": "Image Refinement Options"
+   },
+   "nanobananaPreviewHint": {
+      "message": "Also process images shown on screen. Slower; the image may briefly flash while processing."
+   },
+   "nanobananaPreviewLabel": {
+      "message": "Remove watermark in preview"
+   },
+   "neverSynced": {
+      "message": "Never synced"
+   },
+   "neverUploaded": {
+      "message": "Never uploaded"
+   },
+   "newVersionAvailable": {
+      "message": "New version available"
+   },
+   "nextNode": {
+      "message": "Next node"
+   },
+   "noStarredMessages": {
+      "message": "No starred messages yet"
+   },
+   "notebooksHide": {
+      "message": "Hide Notebooks"
+   },
+   "notebooksShow": {
+      "message": "Show Notebooks"
+   },
+   "officialDocs": {
+      "message": "Official Docs"
+   },
+   "openFloatingFolderOnStartup": {
+      "message": "Open floating panel on startup"
+   },
+   "openFloatingFolderOnStartupHint": {
+      "message": "When off, Voyager starts with only the floating button; click it to open folders."
+   },
+   "openOptionsPage": {
+      "message": "Open Options Page"
+   },
+   "optionsComingSoon": {
+      "message": "More options coming soon..."
+   },
+   "optionsPageSubtitle": {
+      "message": "Extension Options"
+   },
+   "permissionDenied": {
+      "message": "Permission denied. Please allow access to this website."
+   },
+   "permissionRequestFailed": {
+      "message": "Permission request failed. Please try again or grant access in the extension settings."
+   },
+   "persistentExportToolbar": {
+      "message": "Show floating export button"
+   },
+   "persistentExportToolbarHint": {
+      "message": "Adds a top-right export button when Gemini's header no longer hosts one. Turn off to hide it."
+   },
+   "pinTimelinePreview": {
+      "message": "Pin preview panel"
+   },
+   "pinTimelinePreviewHint": {
+      "message": "Keep the preview panel open beside the timeline."
+   },
+   "platformAIStudio": {
+      "message": "AI Studio"
+   },
+   "platformGemini": {
+      "message": "Gemini"
+   },
+   "pluginChangelogLabel": {
+      "message": "What's new:"
+   },
+   "pluginGrantRequiredAccess": {
+      "message": "Grant required site access"
+   },
+   "pluginNeedsNewerVoyager": {
+      "message": "Needs Voyager plugin engine {engine}"
+   },
+   "pluginNeedsSiteAdapterUpdate": {
+      "message": "Needs an updated {site} adapter"
+   },
+   "pluginNeedsVoyagerUpdate": {
+      "message": "Needs a newer Voyager to run"
+   },
+   "pluginNoEffectOnPage": {
+      "message": "Found nothing to act on in this page"
+   },
+   "pluginPermissionDenied": {
+      "message": "Site permission denied — the plugin can't run without it."
+   },
+   "pluginSourceBuiltin": {
+      "message": "Built in"
+   },
+   "pluginSourceBundled": {
+      "message": "Bundled"
+   },
+   "pluginSourceOnline": {
+      "message": "Online catalog"
+   },
+   "pluginUnsupportedPlatform": {
+      "message": "Unsupported on this browser — it can't grant the site access this plugin needs."
+   },
+   "pluginUpdateAfterReload": {
+      "message": "Update {version} applies after you reload the page"
+   },
+   "pluginUpdateNeedsNewerVoyager": {
+      "message": "Update {version} needs a newer Voyager."
+   },
+   "pluginUpdatedBadge": {
+      "message": "Updated"
+   },
+   "pluginViewSource": {
+      "message": "Source"
+   },
+   "pluginsCheckInterval": {
+      "message": "Check every"
+   },
+   "pluginsDescription": {
+      "message": "Enable plugins that enhance other AI sites. Turning one on asks for permission to access that site. Enabled plugins check voyager.nagi.fun for updates."
+   },
+   "pluginsEmpty": {
+      "message": "No plugins available yet."
+   },
+   "pluginsIntervalDaily": {
+      "message": "24 hours"
+   },
+   "pluginsIntervalHourly": {
+      "message": "1 hour"
+   },
+   "pluginsIntervalManual": {
+      "message": "Manual only"
+   },
+   "pluginsIntervalSixHours": {
+      "message": "6 hours"
+   },
+   "pluginsLastChecked": {
+      "message": "Last checked: {time}"
+   },
+   "pluginsLoading": {
+      "message": "Loading plugins…"
+   },
+   "pluginsNeverChecked": {
+      "message": "Not checked yet"
+   },
+   "pluginsNoOnlineCatalog": {
+      "message": "No online catalog for this site yet."
+   },
+   "pluginsOnlineUpdates": {
+      "message": "Plugin online updates"
+   },
+   "pluginsOnlineUpdatesHint": {
+      "message": "Checks voyager.nagi.fun for plugin updates for this site — only the site name is sent, no cookies or page content. When off, only the refresh button above connects."
+   },
+   "pluginsRefresh": {
+      "message": "Check for plugin updates now"
+   },
+   "pluginsTitle": {
+      "message": "Plugins"
+   },
+   "pm_add": {
+      "message": "Add"
+   },
+   "pm_all_tags": {
+      "message": "All"
+   },
+   "pm_backup": {
+      "message": "Local Backup"
+   },
+   "pm_backup_cancelled": {
+      "message": "Backup cancelled"
+   },
+   "pm_backup_error": {
+      "message": "✗ Backup failed"
+   },
+   "pm_backup_hint_options": {
+      "message": "The feature is integrated into the Prompt Manager on the Gemini page."
+   },
+   "pm_backup_note": {
+      "message": "Backups include all prompts and folders, saved in a timestamped folder (format: backup-YYYYMMDD-HHMMSS)"
+   },
+   "pm_backup_step1": {
+      "message": "Open the Gemini page (gemini.google.com)"
+   },
+   "pm_backup_step2": {
+      "message": "Click the extension icon in the bottom-right to open Prompt Manager"
+   },
+   "pm_backup_step3": {
+      "message": "Click the \"💾 Local Backup\" button and select a backup folder"
+   },
+   "pm_backup_tooltip": {
+      "message": "Backup prompts and folders to a timestamped folder"
+   },
+   "pm_cancel": {
+      "message": "Cancel"
+   },
+   "pm_collapse": {
+      "message": "Collapse"
+   },
+   "pm_convert_braces": {
+      "message": "Turn {name} into {{name}}"
+   },
+   "pm_copied": {
+      "message": "Copied"
+   },
+   "pm_copy": {
+      "message": "Copy"
+   },
+   "pm_delete": {
+      "message": "Delete"
+   },
+   "pm_delete_confirm": {
+      "message": "Delete this prompt?"
+   },
+   "pm_deleted": {
+      "message": "Deleted"
+   },
+   "pm_duplicate": {
+      "message": "Duplicate prompt"
+   },
+   "pm_edit": {
+      "message": "Edit"
+   },
+   "pm_empty": {
+      "message": "No prompts yet"
+   },
+   "pm_expand": {
+      "message": "Expand"
+   },
+   "pm_export": {
+      "message": "Export"
+   },
+   "pm_export_format": {
+      "message": "Export format"
+   },
+   "pm_fill_copy": {
+      "message": "Copy"
+   },
+   "pm_fill_insert": {
+      "message": "Insert"
+   },
+   "pm_fill_keep_raw": {
+      "message": "Keep as is"
+   },
+   "pm_fill_title": {
+      "message": "Fill in the variables"
+   },
+   "pm_import": {
+      "message": "Import"
+   },
+   "pm_import_empty": {
+      "message": "Import file contains no prompts"
+   },
+   "pm_import_invalid": {
+      "message": "Invalid file format"
+   },
+   "pm_import_success": {
+      "message": "Imported {count} prompts"
+   },
+   "pm_inserted": {
+      "message": "Inserted"
+   },
+   "pm_lock": {
+      "message": "Lock position"
+   },
+   "pm_name_conflict_badge": {
+      "message": "Duplicate name — rename to use /"
+   },
+   "pm_name_duplicate": {
+      "message": "Prompt name already exists"
+   },
+   "pm_name_placeholder": {
+      "message": "Name"
+   },
+   "pm_name_required": {
+      "message": "Prompt name is required"
+   },
+   "pm_open_prompt_manager": {
+      "message": "Open Prompt Manager"
+   },
+   "pm_pin": {
+      "message": "Pin to top"
+   },
+   "pm_prompt_manager": {
+      "message": "Prompt Manager"
+   },
+   "pm_prompt_placeholder": {
+      "message": "Prompt text"
+   },
+   "pm_reorder": {
+      "message": "Drag to reorder (↑/↓ keys)"
+   },
+   "pm_save": {
+      "message": "Save"
+   },
+   "pm_saved": {
+      "message": "Saved"
+   },
+   "pm_search_placeholder": {
+      "message": "Search prompts or tags"
+   },
+   "pm_sent_chip_hint": {
+      "message": "Click to show what was sent"
+   },
+   "pm_settings": {
+      "message": "Settings"
+   },
+   "pm_settings_fallback": {
+      "message": "Please click the extension icon in the browser toolbar to open settings"
+   },
+   "pm_settings_tooltip": {
+      "message": "Open extension settings"
+   },
+   "pm_starred_library": {
+      "message": "Saved Library"
+   },
+   "pm_starred_load_error": {
+      "message": "Failed to load starred messages"
+   },
+   "pm_starred_no_results": {
+      "message": "No starred messages match your search"
+   },
+   "pm_starred_open": {
+      "message": "Open starred message"
+   },
+   "pm_starred_search_placeholder": {
+      "message": "Search saved items"
+   },
+   "pm_starred_untitled": {
+      "message": "Untitled conversation"
+   },
+   "pm_tags_placeholder": {
+      "message": "Tags (comma separated)"
+   },
+   "pm_theme_dark": {
+      "message": "Switch to dark mode"
+   },
+   "pm_theme_light": {
+      "message": "Switch to light mode"
+   },
+   "pm_title": {
+      "message": "Voyager"
+   },
+   "pm_unlock": {
+      "message": "Unlock position"
+   },
+   "pm_unpin": {
+      "message": "Unpin"
+   },
+   "pm_view_comfortable": {
+      "message": "Switch to comfortable view"
+   },
+   "pm_view_compact": {
+      "message": "Switch to compact list"
+   },
+   "popupPinHint": {
+      "message": "Pin Voyager to the toolbar to skip a click next time."
+   },
+   "popupPinHintDismiss": {
+      "message": "Dismiss"
+   },
+   "popupSettingsSearchClear": {
+      "message": "Clear search"
+   },
+   "popupSettingsSearchNoResults": {
+      "message": "No settings match your search"
+   },
+   "popupSettingsSearchPlaceholder": {
+      "message": "Search settings"
+   },
+   "preventAutoScroll": {
+      "message": "Prevent auto-scroll to bottom"
+   },
+   "preventAutoScrollHint": {
+      "message": "Keeps your place while reading earlier turns. Gemini can still jump to the latest message right after you open or switch chats."
+   },
+   "previousNode": {
+      "message": "Previous node"
+   },
+   "promptCloudError": {
+      "message": "Cloud sync failed. Make sure you're signed in to Google Drive."
+   },
+   "promptCloudPull": {
+      "message": "Pull (merge)"
+   },
+   "promptCloudPullEmpty": {
+      "message": "No prompts in the cloud yet"
+   },
+   "promptCloudPullSuccess": {
+      "message": "Merged {count} prompt(s) from the cloud"
+   },
+   "promptCloudPush": {
+      "message": "Push (merge)"
+   },
+   "promptCloudPushSuccess": {
+      "message": "Uploaded {count} merged prompt(s) to the cloud"
+   },
+   "promptDataMigration": {
+      "message": "Prompt data"
+   },
+   "promptDataMigrationHint": {
+      "message": "Export or import saved prompts as a local JSON file."
+   },
+   "promptExportError": {
+      "message": "Export failed"
+   },
+   "promptExportSuccess": {
+      "message": "Exported {count} prompts"
+   },
+   "promptHistoryCancel": {
+      "message": "Cancel"
+   },
+   "promptHistoryClear": {
+      "message": "Clear"
+   },
+   "promptHistoryClearConfirm": {
+      "message": "Clear prompt history for this Gemini account?"
+   },
+   "promptHistoryCopied": {
+      "message": "Copied"
+   },
+   "promptHistoryCopy": {
+      "message": "Copy"
+   },
+   "promptHistoryCopyFailed": {
+      "message": "Copy failed"
+   },
+   "promptHistoryDelete": {
+      "message": "Delete"
+   },
+   "promptHistoryEdited": {
+      "message": "Edited"
+   },
+   "promptHistoryEmpty": {
+      "message": "No prompt history yet"
+   },
+   "promptHistoryEnabledHint": {
+      "message": "Save sent and updated prompts on this device, separately for each Gemini account."
+   },
+   "promptHistoryInsert": {
+      "message": "Insert"
+   },
+   "promptHistoryInsertFailed": {
+      "message": "Insert failed"
+   },
+   "promptHistoryInserted": {
+      "message": "Inserted"
+   },
+   "promptHistorySent": {
+      "message": "Sent"
+   },
+   "promptHistoryStorageFailed": {
+      "message": "Prompt history could not be saved. Check extension storage."
+   },
+   "promptHistoryTitle": {
+      "message": "Prompt History"
+   },
+   "promptImportError": {
+      "message": "Import failed"
+   },
+   "promptInsertOnClick": {
+      "message": "Insert prompt on click"
+   },
+   "promptInsertOnClickHint": {
+      "message": "When enabled, clicking a prompt inserts it into Gemini's input. Off keeps the default copy behavior."
+   },
+   "promptManagerOptions": {
+      "message": "Prompt Manager"
+   },
+   "promptNameConflictsDetected": {
+      "message": "Kept all prompts. {count} have duplicate names and cannot use / until renamed"
+   },
+   "promptReorderCoachmarkBody": {
+      "message": "Drag a row by its handle to reorder the list, or use the star to pin a prompt above the rest."
+   },
+   "promptReorderCoachmarkTitle": {
+      "message": "New: put your prompts in order"
+   },
+   "quoteReply": {
+      "message": "Quote Reply"
+   },
+   "remoteAnnouncementDefaultTitle": {
+      "message": "Voyager announcement"
+   },
+   "remoteAnnouncementDismiss": {
+      "message": "Dismiss"
+   },
+   "remoteAnnouncementNotification": {
+      "message": "Remote announcements"
+   },
+   "remoteAnnouncementNotificationHint": {
+      "message": "Voyager locally checks a public GitHub JSON file and only shows text/link notices. It cannot inject or run remote code, or control your computer."
+   },
+   "remoteAnnouncementOpen": {
+      "message": "Open"
+   },
+   "remoteAnnouncementSystemPermissionCta": {
+      "message": "Enable system alerts"
+   },
+   "removeFromStarred": {
+      "message": "Remove from starred"
+   },
+   "removeWebsite": {
+      "message": "Remove"
+   },
+   "resetPosition": {
+      "message": "Reset Position"
+   },
+   "resetShortcuts": {
+      "message": "Reset to defaults"
+   },
+   "resetTimelinePosition": {
+      "message": "Reset Timeline Position"
+   },
+   "responseCompleteForegroundToast": {
+      "message": "New response completed"
+   },
+   "responseCompleteNotification": {
+      "message": "Response completion notifications"
+   },
+   "responseCompleteNotificationHint": {
+      "message": "Send a system notification when Gemini finishes a response."
+   },
+   "responseCompleteNotificationHintSafari": {
+      "message": "On Safari, the Gemini Voyager macOS app sends this system notification."
+   },
+   "responseCompleteNotificationMessage": {
+      "message": "Gemini response complete"
+   },
+   "safariEnterFix": {
+      "message": "Fix Enter key on Safari"
+   },
+   "safariEnterFixHint": {
+      "message": "Send messages with a single Enter press (fixes Safari's double-Enter issue)"
+   },
+   "safariUpdateNotSynced": {
+      "message": "Update source not synced yet, please try again in a few hours"
+   },
+   "savedLibraryAll": {
+      "message": "All"
+   },
+   "savedLibraryEmpty": {
+      "message": "No saved items yet"
+   },
+   "savedLibraryHighlights": {
+      "message": "Highlights"
+   },
+   "savedLibraryNoHighlights": {
+      "message": "No highlights yet"
+   },
+   "savedLibrarySearchPlaceholder": {
+      "message": "Search stars and highlights"
+   },
+   "savedLibraryStars": {
+      "message": "Stars"
+   },
+   "scrollMode": {
+      "message": "Scroll mode"
+   },
+   "setAsDefaultModel": {
+      "message": "Set as default model"
+   },
+   "setAsDefaultThinkingLevel": {
+      "message": "Set as default thinking level"
+   },
+   "shortcutKey": {
+      "message": "Key"
+   },
+   "shortcutModifiers": {
+      "message": "Modifiers"
+   },
+   "shortcutsDescription": {
+      "message": "Navigate timeline nodes using keyboard shortcuts"
+   },
+   "shortcutsResetSuccess": {
+      "message": "Shortcuts reset to defaults"
+   },
+   "showFolderSearch": {
+      "message": "Show folder search"
+   },
+   "showHighlightTimelineMarkers": {
+      "message": "Show highlights on timeline"
+   },
+   "showHighlightTimelineMarkersHint": {
+      "message": "Show a colored position marker for each saved highlight. Turning this off keeps the highlights themselves."
+   },
+   "showMessageTimestamps": {
+      "message": "Show Message Timestamps"
+   },
+   "showMessageTimestampsHint": {
+      "message": "Show when each message was sent"
+   },
+   "sidebarAutoHide": {
+      "message": "Auto-hide sidebar"
+   },
+   "sidebarAutoHideHint": {
+      "message": "Automatically collapse sidebar when mouse leaves, expand when mouse enters"
+   },
+   "sidebarCollapseNudgeBody": {
+      "message": "A slim bar stays in the sidebar. Click it anytime to expand this section again."
+   },
+   "sidebarCollapseNudgeDismiss": {
+      "message": "Got it"
+   },
+   "sidebarCollapseNudgeTitle": {
+      "message": "Collapsed sections are still here"
+   },
+   "sidebarFullHide": {
+      "message": "Fully hide sidebar"
+   },
+   "sidebarFullHideHint": {
+      "message": "Completely hide the collapsed sidebar"
+   },
+   "sidebarWidth": {
+      "message": "Sidebar width"
+   },
+   "sidebarWidthNarrow": {
+      "message": "Narrow"
+   },
+   "sidebarWidthWide": {
+      "message": "Wide"
+   },
+   "signInWithGoogle": {
+      "message": "Sign in with Google"
+   },
+   "signOut": {
+      "message": "Sign out"
+   },
+   "slashPromptCoachmarkBody": {
+      "message": "Type / in the Gemini composer to quickly insert a saved Prompt."
+   },
+   "slashPromptCoachmarkTitle": {
+      "message": "New: slash prompt insertion"
+   },
+   "slashPromptCoachmarkToggle": {
+      "message": "Enable slash prompt insertion"
+   },
+   "slashPromptEnabled": {
+      "message": "Enable slash prompt quick insertion"
+   },
+   "slashPromptEnabledHint": {
+      "message": "Type / in the Gemini composer to quickly insert a saved Prompt."
+   },
+   "sponsorMe": {
+      "message": "Sponsor me"
+   },
+   "starProject": {
+      "message": "Support me ⭐"
+   },
+   "starredHistory": {
+      "message": "Saved Library"
+   },
+   "storageQuotaAttention": {
+      "message": "Near limit"
+   },
+   "storageQuotaBreakdown": {
+      "message": "Storage breakdown"
+   },
+   "storageQuotaCache": {
+      "message": "Rebuildable cache"
+   },
+   "storageQuotaClearConfirm": {
+      "message": "Clear {category}? Only data in this category will be removed."
+   },
+   "storageQuotaCritical": {
+      "message": "Almost full"
+   },
+   "storageQuotaDraftClearConfirm": {
+      "message": "Delete all unsent drafts? This cannot be undone."
+   },
+   "storageQuotaEffectiveLimit": {
+      "message": "Current effective limit: {size}. Voyager uses the lower of this and your selected soft limit."
+   },
+   "storageQuotaHealthy": {
+      "message": "Healthy"
+   },
+   "storageQuotaHighlightClearConfirm": {
+      "message": "Delete all saved highlights and annotations? This cannot be undone."
+   },
+   "storageQuotaHighlights": {
+      "message": "Highlights"
+   },
+   "storageQuotaLocal": {
+      "message": "Extension local"
+   },
+   "storageQuotaManage": {
+      "message": "Manage storage"
+   },
+   "storageQuotaOther": {
+      "message": "Other"
+   },
+   "storageQuotaSafariLimit": {
+      "message": "Safari 15 can only raise local storage from about 5 MB to about 10 MB. It can still fill up."
+   },
+   "storageQuotaSoftLimit": {
+      "message": "Voyager soft limit"
+   },
+   "storageQuotaSync": {
+      "message": "Synced settings"
+   },
+   "storageQuotaTitle": {
+      "message": "Storage"
+   },
+   "storageQuotaUnknown": {
+      "message": "Usage unavailable"
+   },
+   "storageQuotaUnknownLimit": {
+      "message": "Your Safari version could not be identified. Storage expansion may remain limited on older versions."
+   },
+   "storageQuotaUnlock": {
+      "message": "Expand local storage"
+   },
+   "storageQuotaWarningToast": {
+      "message": "Voyager storage is {percent}% full. Open the extension popup to review or clean up stored data."
+   },
+   "syncAuthFailed": {
+      "message": "Authentication failed"
+   },
+   "syncConnectGoogleDrive": {
+      "message": "Connect Google Drive"
+   },
+   "syncDeleteICloudBackup": {
+      "message": "Delete iCloud backup"
+   },
+   "syncDeleteICloudConfirm": {
+      "message": "Delete every Voyager backup from iCloud? Local data will stay on this Mac. This cannot be undone."
+   },
+   "syncDeleteICloudFailed": {
+      "message": "✗ Could not delete iCloud backup: {error}"
+   },
+   "syncDeleteICloudSuccess": {
+      "message": "✓ Deleted {count} iCloud backup files; local data is unchanged"
+   },
+   "syncDeletingICloudBackup": {
+      "message": "Deleting iCloud backup…"
+   },
+   "syncDownloadFailed": {
+      "message": "Download failed"
+   },
+   "syncError": {
+      "message": "✗ Sync failed: {error}"
+   },
+   "syncInProgress": {
+      "message": "Syncing..."
+   },
+   "syncMerge": {
+      "message": "Download & Merge"
+   },
+   "syncMode": {
+      "message": "Sync Mode"
+   },
+   "syncModeDisabled": {
+      "message": "Disabled"
+   },
+   "syncModeManual": {
+      "message": "Manual"
+   },
+   "syncNoData": {
+      "message": "No sync data found in Drive"
+   },
+   "syncNow": {
+      "message": "Sync Now"
+   },
+   "syncOverwrite": {
+      "message": "Overwrite"
+   },
+   "syncOverwriteConfirm": {
+      "message": "Overwrite local data with the cloud copy? Local changes that have not been uploaded will be lost."
+   },
+   "syncOverwriteMissingFolders": {
+      "message": "Drive does not have a folders backup to overwrite from. Your local folders were left unchanged."
+   },
+   "syncProvider": {
+      "message": "Storage service"
+   },
+   "syncProviderGoogleDrive": {
+      "message": "Google Drive"
+   },
+   "syncProviderICloud": {
+      "message": "iCloud"
+   },
+   "syncServerPort": {
+      "message": "Server Port"
+   },
+   "syncSuccess": {
+      "message": "✓ Synced successfully"
+   },
+   "syncSuccessFoldersMissing": {
+      "message": "✓ Other data synced; no folder backup was found"
+   },
+   "syncSuccessHighlightsSkipped": {
+      "message": "✓ Synced; highlights skipped — open Gemini and try again"
+   },
+   "syncToIDE": {
+      "message": "Sync to IDE"
+   },
+   "syncUpload": {
+      "message": "Upload"
+   },
+   "syncUploadFailed": {
+      "message": "Upload failed"
+   },
+   "syncedSuccess": {
+      "message": "Synced successfully!"
+   },
+   "syncing": {
+      "message": "Syncing..."
+   },
+   "themeColor": {
+      "message": "Accent color"
+   },
+   "themeColorDesc": {
+      "message": "Customize Voyager's accent color for this site."
+   },
+   "themeColorReset": {
+      "message": "Reset to default"
+   },
+   "timelineCoachmarkBody": {
+      "message": "Keep the right edge quiet. Hover the compact index to open every message in one panel."
+   },
+   "timelineCoachmarkTitle": {
+      "message": "New: compact timeline"
+   },
+   "timelineCoachmarkToggle": {
+      "message": "Use compact timeline"
+   },
+   "timelineCollapse": {
+      "message": "Collapse"
+   },
+   "timelineCompactOpenPreview": {
+      "message": "Open timeline preview"
+   },
+   "timelineExpand": {
+      "message": "Expand"
+   },
+   "timelineLevel1": {
+      "message": "Level 1"
+   },
+   "timelineLevel2": {
+      "message": "Level 2"
+   },
+   "timelineLevel3": {
+      "message": "Level 3"
+   },
+   "timelineLevelTitle": {
+      "message": "Node Level"
+   },
+   "timelineOptions": {
+      "message": "Timeline Options"
+   },
+   "timelinePreviewNoMessages": {
+      "message": "No messages"
+   },
+   "timelinePreviewNoResults": {
+      "message": "No results"
+   },
+   "timelinePreviewSearch": {
+      "message": "Search..."
+   },
+   "timelineRulerCoachmarkBody": {
+      "message": "A compact signal follows your reading position. Hover any tick to instantly preview the question and response."
+   },
+   "timelineRulerCoachmarkTitle": {
+      "message": "New: ruler timeline"
+   },
+   "timelineRulerCoachmarkToggle": {
+      "message": "Use ruler timeline"
+   },
+   "timelineStyle": {
+      "message": "Timeline style"
+   },
+   "timelineStyleCompact": {
+      "message": "Compact"
+   },
+   "timelineStyleDots": {
+      "message": "Nodes"
+   },
+   "timelineStyleRuler": {
+      "message": "Ruler"
+   },
+   "updateNow": {
+      "message": "Update"
+   },
+   "uploadInProgress": {
+      "message": "Uploading..."
+   },
+   "uploadSuccess": {
+      "message": "✓ Uploaded successfully"
+   },
+   "usageCoachmarkBody": {
+      "message": "Keep your remaining Gemini 5-hour and weekly limits in view, right by the chat box."
+   },
+   "usageCoachmarkTitle": {
+      "message": "New: usage limits"
+   },
+   "usageCoachmarkToggle": {
+      "message": "Show the usage pill"
+   },
+   "usageStatusDaily": {
+      "message": "5h"
+   },
+   "usageStatusDaysAgo": {
+      "message": "Updated {n}d ago"
+   },
+   "usageStatusEmptyHint": {
+      "message": "Click to load usage"
+   },
+   "usageStatusHoursAgo": {
+      "message": "Updated {n}h ago"
+   },
+   "usageStatusJustUpdated": {
+      "message": "Just updated"
+   },
+   "usageStatusMinutesAgo": {
+      "message": "Updated {n}m ago"
+   },
+   "usageStatusOpenHint": {
+      "message": "Open usage limits"
+   },
+   "usageStatusRefresh": {
+      "message": "Refresh"
+   },
+   "usageStatusResets": {
+      "message": "Resets"
+   },
+   "usageStatusTitle": {
+      "message": "Gemini usage limits"
+   },
+   "usageStatusToggle": {
+      "message": "Usage status bar"
+   },
+   "usageStatusToggleHint": {
+      "message": "Show 5h and weekly usage limits near the chat box"
+   },
+   "usageStatusWeekly": {
+      "message": "Weekly"
+   },
+   "viewStarredHistory": {
+      "message": "View Saved Library"
+   },
+   "visualEffect": {
+      "message": "Visual effects"
+   },
+   "visualEffectHint": {
+      "message": "Add seasonal atmosphere to the page"
+   },
+   "visualEffectOff": {
+      "message": "Off"
+   },
+   "visualEffectRain": {
+      "message": "Rain"
+   },
+   "visualEffectSakura": {
+      "message": "Sakura"
+   },
+   "visualEffectSnow": {
+      "message": "Snow"
+   },
+   "watermarkNotice_body": {
+      "message": "Gemini now has an official visible-watermark setting. If your account has Media watermark, set it to Off, use Gemini's built-in option, and turn off Voyager watermark removal. Gemini's option is more reliable, and every other Voyager feature stays on."
+   },
+   "watermarkNotice_caveat": {
+      "message": "Can't find Media watermark? It is still rolling out, so you can keep using Voyager watermark removal. SynthID and C2PA metadata remain either way."
+   },
+   "watermarkNotice_detected": {
+      "message": "Your recent images have no visible watermark"
+   },
+   "watermarkNotice_disableCta": {
+      "message": "It's Off, turn off Voyager removal"
+   },
+   "watermarkNotice_done": {
+      "message": "Voyager watermark removal is off. Every other feature stays on."
+   },
+   "watermarkNotice_error": {
+      "message": "Couldn't update the setting. Try again."
+   },
+   "watermarkNotice_imageAlt": {
+      "message": "Gemini settings with Media watermark set to Off"
+   },
+   "watermarkNotice_keepCta": {
+      "message": "No setting yet, keep using Voyager"
+   },
+   "watermarkNotice_path": {
+      "message": "Settings → Media watermark → Off"
+   },
+   "watermarkNotice_title": {
+      "message": "Gemini can now hide visible watermarks"
+   },
+   "wavedromCloseFullscreen": {
+      "message": "Close (ESC)"
+   },
+   "wavedromCodeButton": {
+      "message": "\u003C/> Code"
+   },
+   "wavedromDiagramButton": {
+      "message": "〜 Diagram"
+   },
+   "wavedromFullscreenHint": {
+      "message": "Scroll to zoom • Drag to pan • ESC to close"
+   },
+   "wavedromResetView": {
+      "message": "Reset"
+   },
+   "wavedromZoomIn": {
+      "message": "Zoom In"
+   },
+   "wavedromZoomOut": {
+      "message": "Zoom Out"
+   },
+   "websiteAdded": {
+      "message": "Website added"
+   },
+   "websiteRemoved": {
+      "message": "Website removed"
+   },
+   "welcomeArrowLabel": {
+      "message": "Up here"
+   },
+   "welcomeOpenGemini": {
+      "message": "Open Gemini"
+   },
+   "welcomeOtherSites": {
+      "message": "Claude, ChatGPT and DeepSeek are turned on from the Voyager popup."
+   },
+   "welcomePinDone": {
+      "message": "Pinned. Voyager is on your toolbar."
+   },
+   "welcomePinStepsChrome": {
+      "message": "Click the puzzle icon at the top right, then the pin next to Voyager."
+   },
+   "welcomePinStepsEdge": {
+      "message": "Click the Extensions button at the top right, then the eye icon next to Voyager."
+   },
+   "welcomePinStepsFirefox": {
+      "message": "Click the Extensions button at the top right, open the gear menu next to Voyager and choose “Pin to Toolbar”."
+   },
+   "welcomePinWaiting": {
+      "message": "Waiting for the pin…"
+   },
+   "welcomeStepDone": {
+      "message": "Done"
+   },
+   "welcomeStepOpenBody": {
+      "message": "Voyager lives inside the chat page. Open Gemini and a short tour will show you around."
+   },
+   "welcomeStepOpenTitle": {
+      "message": "Open Gemini"
+   },
+   "welcomeStepPinBody": {
+      "message": "Voyager's settings live behind its toolbar icon. Pinning it saves a click every time."
+   },
+   "welcomeStepPinTitle": {
+      "message": "Pin Voyager to your toolbar"
+   },
+   "welcomeSubtitle": {
+      "message": "Two quick steps and you're set."
+   },
+   "welcomeTitle": {
+      "message": "Welcome to Voyager"
+   },
+   "yesterday": {
+      "message": "Yesterday"
+   }
+}

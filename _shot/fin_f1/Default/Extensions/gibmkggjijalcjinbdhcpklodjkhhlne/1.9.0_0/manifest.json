@@ -1,0 +1,75 @@
+{
+   "action": {
+      "default_icon": {
+         "32": "icon-32.png"
+      },
+      "default_popup": "src/pages/popup/index.html"
+   },
+   "background": {
+      "service_worker": "service-worker-loader.js",
+      "type": "module"
+   },
+   "browser_specific_settings": {
+      "gecko": {
+         "id": "gemini-voyager@nagi-ovo",
+         "strict_min_version": "115.0"
+      }
+   },
+   "content_scripts": [ {
+      "css": [ "contentStyle.css", "assets/index-DI1FVOdv.css" ],
+      "js": [ "assets/index.tsx-loader-Y-Wzf1yg.js" ],
+      "matches": [ "https://gemini.google.com/*", "https://business.gemini.google/*", "https://aistudio.google.com/*", "https://aistudio.google.cn/*" ]
+   }, {
+      "js": [ "assets/usageObserverLoader.ts-loader-SLdNNvKC.js" ],
+      "matches": [ "https://gemini.google.com/*", "https://business.gemini.google/*" ],
+      "run_at": "document_start"
+   }, {
+      "js": [ "assets/usage-observer.js-CPHhw6PJ.js" ],
+      "matches": [ "https://gemini.google.com/*", "https://business.gemini.google/*" ],
+      "run_at": "document_start",
+      "world": "MAIN"
+   }, {
+      "js": [ "assets/conversation-history-observer.js-BD-yEj8j.js" ],
+      "matches": [ "https://gemini.google.com/*", "https://business.gemini.google/*" ],
+      "run_at": "document_start",
+      "world": "MAIN"
+   } ],
+   "content_security_policy": {
+      "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'"
+   },
+   "default_locale": "en",
+   "description": "__MSG_extDescription__",
+   "host_permissions": [ "https://gemini.google.com/*", "https://business.gemini.google/*", "https://aistudio.google.com/*", "https://aistudio.google.cn/*", "https://*.googleapis.com/*", "https://accounts.google.com/*", "https://*.googleusercontent.com/*", "https://lh3.google.com/*", "https://*.ggpht.com/*" ],
+   "icons": {
+      "128": "icon-128.png"
+   },
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm208f6PMCgqH9dpqtbVjucDP07ID1mUysp8gHKcTlvvpCqws4Qpk31Dt5Gh9chS09Fxb2CVujDb/0338Bi5ycjtlc4bLDw5TGn0uyDeH2uHwvGZ9NPAoA7EplT8LSCC+nmBiJB4Qwh+0GALrnCvWHL5xFaqULth0BemJQJFTgeQC5EgGKDV7beK5XS+WrDxCQQBevIBmpsD4szASCeXhnqD6CqX15W7rmvw83xCfm006OWvDtJO7nf1PUxXgYidv/XH2VdLIDYAqJCbawXVPzrc4fMmop10ZAG5d6T+J5PJYU8BZXp8nBlp5Ng3agZxCPmzRaOcYFQDXjg3qeyEbNQIDAQAB",
+   "manifest_version": 3,
+   "name": "__MSG_extName__",
+   "oauth2": {
+      "client_id": "462948120910-vvunu0k3b4vi37u23mqnh77mbgdjcg78.apps.googleusercontent.com",
+      "scopes": [ "https://www.googleapis.com/auth/drive.file" ]
+   },
+   "optional_host_permissions": [ "https://chatgpt.com/*", "\u003Call_urls>" ],
+   "optional_permissions": [ "notifications" ],
+   "options_ui": {
+      "open_in_tab": true,
+      "page": "src/pages/options/index.html"
+   },
+   "permissions": [ "storage", "identity", "scripting", "alarms", "activeTab", "declarativeContent", "unlimitedStorage" ],
+   "update_url": "https://edge.microsoft.com/extensionwebstorebase/v1/crx",
+   "version": "1.9.0",
+   "web_accessible_resources": [ {
+      "matches": [ "\u003Call_urls>" ],
+      "resources": [ "contentStyle.css", "changelog-activity-view.png", "watermark-native-steps.png", "icon-128.png", "icon-32.png", "katex-config.js", "fetchInterceptor.js", "claude-usage-observer.js", "response-complete-observer.js", "usage-observer.js", "conversation-history-observer.js", "prevent-auto-scroll.js", "assets/*.js", "assets/*.png" ],
+      "use_dynamic_url": false
+   }, {
+      "matches": [ "https://aistudio.google.cn/*", "https://aistudio.google.com/*", "https://business.gemini.google/*", "https://gemini.google.com/*" ],
+      "resources": [ "assets/bg_96-C2FFcR6-.png", "assets/KaTeX_AMS-Regular-BQhdFMY1.woff2", "assets/KaTeX_AMS-Regular-DMm9YOAa.woff", "assets/KaTeX_AMS-Regular-DRggAlZN.ttf", "assets/KaTeX_Caligraphic-Bold-Dq_IR9rO.woff2", "assets/KaTeX_Caligraphic-Bold-BEiXGLvX.woff", "assets/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf", "assets/KaTeX_Caligraphic-Regular-Di6jR-x-.woff2", "assets/KaTeX_Caligraphic-Regular-CTRA-rTL.woff", "assets/KaTeX_Caligraphic-Regular-wX97UBjC.ttf", "assets/KaTeX_Fraktur-Bold-CL6g_b3V.woff2", "assets/KaTeX_Fraktur-Bold-BsDP51OF.woff", "assets/KaTeX_Fraktur-Bold-BdnERNNW.ttf", "assets/KaTeX_Fraktur-Regular-CTYiF6lA.woff2", "assets/KaTeX_Fraktur-Regular-Dxdc4cR9.woff", "assets/KaTeX_Fraktur-Regular-CB_wures.ttf", "assets/KaTeX_Main-Bold-Cx986IdX.woff2", "assets/KaTeX_Main-Bold-Jm3AIy58.woff", "assets/KaTeX_Main-Bold-waoOVXN0.ttf", "assets/KaTeX_Main-BoldItalic-DxDJ3AOS.woff2", "assets/KaTeX_Main-BoldItalic-SpSLRI95.woff", "assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf", "assets/KaTeX_Main-Italic-NWA7e6Wa.woff2", "assets/KaTeX_Main-Italic-BMLOBm91.woff", "assets/KaTeX_Main-Italic-3WenGoN9.ttf", "assets/KaTeX_Main-Regular-B22Nviop.woff2", "assets/KaTeX_Main-Regular-Dr94JaBh.woff", "assets/KaTeX_Main-Regular-ypZvNtVU.ttf", "assets/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2", "assets/KaTeX_Math-BoldItalic-iY-2wyZ7.woff", "assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf", "assets/KaTeX_Math-Italic-t53AETM-.woff2", "assets/KaTeX_Math-Italic-DA0__PXp.woff", "assets/KaTeX_Math-Italic-flOr_0UB.ttf", "assets/KaTeX_SansSerif-Bold-D1sUS0GD.woff2", "assets/KaTeX_SansSerif-Bold-DbIhKOiC.woff", "assets/KaTeX_SansSerif-Bold-CFMepnvq.ttf", "assets/KaTeX_SansSerif-Italic-C3H0VqGB.woff2", "assets/KaTeX_SansSerif-Italic-DN2j7dab.woff", "assets/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf", "assets/KaTeX_SansSerif-Regular-DDBCnlJ7.woff2", "assets/KaTeX_SansSerif-Regular-CS6fqUqJ.woff", "assets/KaTeX_SansSerif-Regular-BNo7hRIc.ttf", "assets/KaTeX_Script-Regular-D3wIWfF6.woff2", "assets/KaTeX_Script-Regular-D5yQViql.woff", "assets/KaTeX_Script-Regular-C5JkGWo-.ttf", "assets/KaTeX_Size1-Regular-mCD8mA8B.woff2", "assets/KaTeX_Size1-Regular-C195tn64.woff", "assets/KaTeX_Size1-Regular-Dbsnue_I.ttf", "assets/KaTeX_Size2-Regular-Dy4dx90m.woff2", "assets/KaTeX_Size2-Regular-oD1tc_U0.woff", "assets/KaTeX_Size2-Regular-B7gKUWhC.ttf", "assets/KaTeX_Size3-Regular-CTq5MqoE.woff", "assets/KaTeX_Size3-Regular-DgpXs0kz.ttf", "assets/KaTeX_Size4-Regular-Dl5lxZxV.woff2", "assets/KaTeX_Size4-Regular-BF-4gkZK.woff", "assets/KaTeX_Size4-Regular-DWFBv043.ttf", "assets/KaTeX_Typewriter-Regular-CO6r4hn1.woff2", "assets/KaTeX_Typewriter-Regular-C0xS9mPB.woff", "assets/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf", "assets/pluginState-B2nUWrDD.js", "assets/StorageQuotaService-DwW_c1ar.js", "assets/platformLogos-66Ha6WfS.js", "assets/KeyboardShortcutService-U882RF6G.js", "assets/rtl-Cj_YM9zS.js", "assets/HighlightAnnotationService-CWvH_wld.js", "assets/1.2.9-2LvATarw.js", "assets/1.3.0-CtZQgv7w.js", "assets/1.3.1-GfGCk-Lb.js", "assets/1.3.2-CdKNNER_.js", "assets/1.3.3-BA6UQkhI.js", "assets/1.3.4-D5x8smyf.js", "assets/1.3.5-S0wloRv_.js", "assets/1.3.6-CtqIVqzu.js", "assets/1.3.7-BHSjVLtz.js", "assets/1.3.8-g_jw9NS8.js", "assets/1.3.9-B7Klwgt5.js", "assets/1.4.0-BZO5sv2g.js", "assets/1.4.2-0xYpGFTD.js", "assets/1.4.3-BBQ1nZRP.js", "assets/1.4.4-D9G6b3vc.js", "assets/1.4.5-cdOa8xuv.js", "assets/1.4.6-cvOy_mzI.js", "assets/1.4.7-tmQ9ZY3m.js", "assets/1.4.8-lxPIueH4.js", "assets/1.4.9-DS0tDt_Q.js", "assets/1.5.0-D55JEMa0.js", "assets/1.5.1-D9axrbjN.js", "assets/1.5.2-BIRDA9h7.js", "assets/1.5.3-CNasCf8s.js", "assets/1.5.4-C_54FG0j.js", "assets/1.5.5-C54psiBG.js", "assets/1.5.6-7KSSjGcq.js", "assets/1.5.7-DJ1EbTKQ.js", "assets/1.6.0-BYi5R9Tb.js", "assets/1.7.0-pbB4PpbQ.js", "assets/1.7.1-DsCL8e26.js", "assets/1.8.0-Cdwnu7ht.js", "assets/1.8.1-DzR7zCWu.js", "assets/1.8.2-DfOeBTfF.js", "assets/1.8.3-BZoq4_Fh.js", "assets/1.9.0-Co9skCqV.js", "assets/marked.esm-BTaZauVa.js", "assets/purify.es-B6FQ9oRL.js", "assets/index-BGkM7bji.js", "assets/jszip.min-Bq3V-Chc.js", "assets/mermaid.core-CIIsp8GA.js", "assets/render-any-C58SX2Wt.js", "assets/stringify-BScEpI_C.js", "assets/dark-BphNpAPp.js", "assets/default-Cs1R6olE.js", "assets/index-CfVoXhG5.js", "assets/runtime-CsnPKm48.js", "assets/index-idu_n15k.js", "assets/katex-CRJv3HSo.js", "assets/index.tsx-jnzQ3kdH.js", "assets/dagre-6UL2VRFP-Bi_u8h6x.js", "assets/cose-bilkent-S5V4N54A-CuMeVhIX.js", "assets/c4Diagram-YG6GDRKO-DwXRL-y0.js", "assets/flowDiagram-NV44I4VS-FpwaXalm.js", "assets/erDiagram-Q2GNP2WA-D9dUyXSz.js", "assets/gitGraphDiagram-NY62KEGX-BvhyA34I.js", "assets/ganttDiagram-JELNMOA3-BHq0w2GR.js", "assets/infoDiagram-WHAUD3N6-DpLuXpTS.js", "assets/pieDiagram-ADFJNKIX-B1-4gdl2.js", "assets/quadrantDiagram-AYHSOK5B-BMDaLq5j.js", "assets/xychartDiagram-PRI3JC2R-zmnc_l90.js", "assets/requirementDiagram-UZGBJVZJ-B_FUmVEN.js", "assets/sequenceDiagram-WL72ISMW-C2lxrc36.js", "assets/classDiagram-2ON5EDUG-CrzXteww.js", "assets/classDiagram-v2-WZHVMYZB-CrzXteww.js", "assets/stateDiagram-FKZM4ZOC-NrlZ6mTh.js", "assets/stateDiagram-v2-4FDKWEC3-DkXVSGAK.js", "assets/journeyDiagram-XKPGCS4Q-B2UZJByx.js", "assets/timeline-definition-IT6M3QCI-aGfGWaXK.js", "assets/mindmap-definition-VGOIOE7T-C0M4LjKf.js", "assets/kanban-definition-3W4ZIXB7-Bt_5Oqyx.js", "assets/sankeyDiagram-TZEHDZUN-BTWj3nhZ.js", "assets/diagram-S2PKOQOG-CA5E4rHX.js", "assets/diagram-QEK2KX5R-BaFqq6-Q.js", "assets/blockDiagram-VD42YOAC-B5aupJd1.js", "assets/architectureDiagram-VXUJARFQ-C_On5jVX.js", "assets/diagram-PSM6KHXK-CO6GINr2.js", "assets/graph-BCX9evgw.js", "assets/layout-DlfLhbzF.js", "assets/clone-DnRXK_qo.js", "assets/min-0XeyVugy.js", "assets/_baseUniq-BZhxDK_P.js", "assets/cytoscape.esm-7vu5kjqh.js", "assets/chunk-TZMSLE5B-dIowXamn.js", "assets/chunk-FMBD7UC4-9U8LJOMN.js", "assets/chunk-55IACEB6-BJFDWJW0.js", "assets/chunk-QN33PNHL-Blcq7avz.js", "assets/channel-Csq50tvM.js", "assets/chunk-4BX2VUAB-BuDb-sxp.js", "assets/chunk-QZHKN3VN-COaSo288.js", "assets/treemap-KMMF4GRG-O6kps0FN.js", "assets/linear-DNBooOyj.js", "assets/init-Gi6I4Gst.js", "assets/defaultLocale-DNM2C9RQ.js", "assets/arc-DQb7qQDq.js", "assets/ordinal-Cboi1Yqb.js", "assets/chunk-B4BG7PRW-BRdgtyNv.js", "assets/chunk-DI55MBZ5-CVarllx_.js" ],
+      "use_dynamic_url": false
+   }, {
+      "matches": [ "https://business.gemini.google/*", "https://gemini.google.com/*" ],
+      "resources": [ "assets/usageObserverLoader.ts-C9j5jErd.js", "assets/usage-observer.js-CPHhw6PJ.js", "assets/conversation-history-observer.js-BD-yEj8j.js" ],
+      "use_dynamic_url": false
+   } ]
+}

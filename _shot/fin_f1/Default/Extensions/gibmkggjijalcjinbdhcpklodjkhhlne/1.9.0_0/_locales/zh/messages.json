@@ -1,0 +1,2378 @@
+{
+   "addWebsite": {
+      "message": "添加网站"
+   },
+   "aiOrgCopied": {
+      "message": "已复制！"
+   },
+   "aiOrgCopyButton": {
+      "message": "AI 整理"
+   },
+   "aiOrgCopyHint": {
+      "message": "复制所有对话和文件夹结构作为提示词。粘贴到 Gemini 中即可获得可导入的文件夹方案。"
+   },
+   "aiOrgCurrentFolders": {
+      "message": "当前文件夹结构"
+   },
+   "aiOrgEmpty": {
+      "message": "空"
+   },
+   "aiOrgError": {
+      "message": "失败 — 请先打开 Gemini"
+   },
+   "aiOrgInstructions": {
+      "message": "指示"
+   },
+   "aiOrgInstructionsBody": {
+      "message": "根据以上对话和文件夹结构，请将它们重新整理为合理的文件夹层级。输出一个使用以下格式的 JSON 文件，可以直接导入到 Voyager 扩展中（使用「合并」导入策略）。保留已有的合理文件夹，根据需要创建新文件夹，将未归类的对话移入合适的文件夹。每个文件夹需要一个唯一 ID（使用短随机字符串），每个对话必须保留其原始的 conversationId 和 url。"
+   },
+   "aiOrgNoConversations": {
+      "message": "未找到对话 — 请展开并滚动聊天列表后重试"
+   },
+   "aiOrgUnfiledConversations": {
+      "message": "未归类的对话"
+   },
+   "aistudioEnterSend": {
+      "message": "AI Studio Enter 发送"
+   },
+   "aistudioEnterSendHint": {
+      "message": "在 AI Studio 中按 Enter 发送消息，{modifier}+Enter 换行"
+   },
+   "aistudio_hide_archived_nudge_body": {
+      "message": "Voyager 可以把已经归入文件夹的对话从 Library 表格里隐藏，只留未归类的对话。"
+   },
+   "aistudio_hide_archived_nudge_dismiss": {
+      "message": "暂不开启"
+   },
+   "aistudio_hide_archived_nudge_enable": {
+      "message": "立即开启"
+   },
+   "aistudio_hide_archived_nudge_footnote": {
+      "message": "仅对 AI Studio 生效 —— Gemini 的偏好独立保存。"
+   },
+   "aistudio_hide_archived_nudge_title": {
+      "message": "整理你的 AI Studio Library"
+   },
+   "allowCollapseWhenNotEmpty": {
+      "message": "允许折叠有内容的输入框"
+   },
+   "allowCollapseWhenNotEmptyHint": {
+      "message": "即使输入框包含文字或附件也允许折叠"
+   },
+   "backupConfigSaved": {
+      "message": "✓ 备份设置已保存"
+   },
+   "backupConfigureInOptions": {
+      "message": "备份功能需要在选项页面中配置。点击下方按钮打开选项页面（点击扩展图标旁的三个点 → 选项）。"
+   },
+   "backupDataAccessHint": {
+      "message": "由于浏览器安全限制，选项页面无法直接读取 Gemini 页面的提示词和文件夹数据。建议使用 Gemini 页面上的提示词管理器和文件夹导出功能进行手动备份。"
+   },
+   "backupDataAccessNotice": {
+      "message": "数据访问限制"
+   },
+   "backupEnabled": {
+      "message": "启用自动备份"
+   },
+   "backupError": {
+      "message": "✗ 备份失败：{error}"
+   },
+   "backupFolderSelected": {
+      "message": "备份文件夹：{folder}"
+   },
+   "backupIncludeFolders": {
+      "message": "包含文件夹"
+   },
+   "backupIncludePrompts": {
+      "message": "包含提示词"
+   },
+   "backupIntervalDaily": {
+      "message": "每天"
+   },
+   "backupIntervalLabel": {
+      "message": "备份间隔"
+   },
+   "backupIntervalManual": {
+      "message": "仅手动"
+   },
+   "backupIntervalWeekly": {
+      "message": "每周（7 天）"
+   },
+   "backupLastBackup": {
+      "message": "上次备份：{time}"
+   },
+   "backupNever": {
+      "message": "从未"
+   },
+   "backupNotSupported": {
+      "message": "⚠️ 自动备份需要支持文件系统访问 API 的现代浏览器"
+   },
+   "backupNow": {
+      "message": "立即备份"
+   },
+   "backupOptions": {
+      "message": "自动备份"
+   },
+   "backupPermissionDenied": {
+      "message": "⚠️ 无法访问此目录。请选择其他位置（例如：文档、下载，或桌面中的自定义文件夹）"
+   },
+   "backupSelectFolder": {
+      "message": "选择备份文件夹"
+   },
+   "backupSelectFolderFirst": {
+      "message": "请先选择备份文件夹"
+   },
+   "backupSuccess": {
+      "message": "✓ 备份创建成功：{prompts} 个提示词、{folders} 个文件夹、{conversations} 个对话"
+   },
+   "backupUserCancelled": {
+      "message": "备份已取消"
+   },
+   "batch_delete_button": {
+      "message": "删除所选"
+   },
+   "batch_delete_confirm": {
+      "message": "确定要删除 {count} 个会话吗？此操作无法撤销。"
+   },
+   "batch_delete_in_progress": {
+      "message": "正在删除... ({current}/{total})"
+   },
+   "batch_delete_limit_reached": {
+      "message": "一次最多可选择 {max} 个会话"
+   },
+   "batch_delete_match_patterns": {
+      "message": "删除，确认，确定，是，delete,confirm,yes,ok,remove"
+   },
+   "batch_delete_partial": {
+      "message": "删除完成：{success} 个成功，{failed} 个失败"
+   },
+   "batch_delete_success": {
+      "message": "✓ 已删除 {count} 个会话"
+   },
+   "cancelDefaultModel": {
+      "message": "取消默认模型"
+   },
+   "cancelDefaultThinkingLevel": {
+      "message": "取消默认思考强度"
+   },
+   "canvasExportCopied": {
+      "message": "已将 Canvas 复制为 Markdown"
+   },
+   "canvasExportCopyMarkdown": {
+      "message": "复制为 Markdown"
+   },
+   "canvasExportCopyMarkdownTooltip": {
+      "message": "将 Canvas 内容复制为 Markdown"
+   },
+   "canvasExportEmpty": {
+      "message": "Canvas 内容为空"
+   },
+   "canvasExportFailed": {
+      "message": "复制 Canvas 内容失败"
+   },
+   "capturing": {
+      "message": "正在获取对话..."
+   },
+   "changelog_badge_mode": {
+      "message": "使用 NEW 标记提醒更新"
+   },
+   "changelog_badge_mode_hint": {
+      "message": "新版本发布时，只在悬浮球上显示 NEW 标记，不自动打开更新日志。"
+   },
+   "changelog_close": {
+      "message": "知道了"
+   },
+   "changelog_docs_hint": {
+      "message": "详细功能见文档"
+   },
+   "changelog_docs_link": {
+      "message": "文档"
+   },
+   "changelog_follow_cta": {
+      "message": "获取最新更新，欢迎关注我的社交媒体，新功能与即时修复都在这里第一时间发布。"
+   },
+   "changelog_rate_chrome": {
+      "message": "觉得 Voyager 好用吗？在 Chrome 应用商店给个好评，能帮助更多人发现它！"
+   },
+   "changelog_rate_chrome_cta": {
+      "message": "立即评分"
+   },
+   "changelog_rate_edge": {
+      "message": "觉得 Voyager 好用吗？在 Edge 加载项商店给个好评，能帮助更多人发现它！"
+   },
+   "changelog_rate_edge_cta": {
+      "message": "立即评分"
+   },
+   "changelog_recommendation": {
+      "message": "如果 Voyager 帮到了你，欢迎推荐给朋友或发到社媒，记得 @ 作者哦！"
+   },
+   "changelog_social_xiaohongshu": {
+      "message": "小红书"
+   },
+   "changelog_title": {
+      "message": "更新内容"
+   },
+   "chatFontSize": {
+      "message": "对话字体大小"
+   },
+   "chatFontSizeLarge": {
+      "message": "大"
+   },
+   "chatFontSizeSmall": {
+      "message": "小"
+   },
+   "chatLineHeight": {
+      "message": "对话间距"
+   },
+   "chatLineHeightLoose": {
+      "message": "宽松"
+   },
+   "chatLineHeightTight": {
+      "message": "紧凑"
+   },
+   "chatParagraphSpacing": {
+      "message": "对话段落间距"
+   },
+   "chatWidth": {
+      "message": "对话区域宽度"
+   },
+   "chatWidthNarrow": {
+      "message": "窄"
+   },
+   "chatWidthWide": {
+      "message": "宽"
+   },
+   "checkServer": {
+      "message": "请在 VS Code 中启动 AI Sync 服务器"
+   },
+   "cloudSync": {
+      "message": "云同步"
+   },
+   "cloudSyncDescription": {
+      "message": "将文件夹和提示词同步到 Google Drive"
+   },
+   "cloudSyncDescriptionICloud": {
+      "message": "通过你的私人 iCloud 空间同步 Voyager 数据"
+   },
+   "coachmarkClose": {
+      "message": "关闭"
+   },
+   "coachmarkDismiss": {
+      "message": "完成"
+   },
+   "coachmarkNext": {
+      "message": "下一步"
+   },
+   "contextSync": {
+      "message": "上下文同步"
+   },
+   "contextSyncDescription": {
+      "message": "将对话上下文同步到本地 IDE"
+   },
+   "conversationSortCoachmarkBody": {
+      "message": "“手动排序”会保留你拖拽调整后的顺序；“最近打开”会把刚访问的会话排到前面。可随时在文件夹设置中切换。"
+   },
+   "conversationSortCoachmarkTitle": {
+      "message": "新增：会话排序"
+   },
+   "conversation_more": {
+      "message": "更多选项"
+   },
+   "conversation_move_to_folder": {
+      "message": "移动到文件夹"
+   },
+   "conversation_move_to_folder_title": {
+      "message": "移动到文件夹"
+   },
+   "conversation_star": {
+      "message": "星标对话"
+   },
+   "conversation_unstar": {
+      "message": "取消星标"
+   },
+   "conversation_untitled": {
+      "message": "未命名"
+   },
+   "ctrlEnterSend": {
+      "message": "{modifier}+Enter 发送"
+   },
+   "ctrlEnterSendHint": {
+      "message": "按 {modifier}+Enter 发送消息，Enter 键仅换行"
+   },
+   "currentPlatform": {
+      "message": "当前平台"
+   },
+   "currentVersionLabel": {
+      "message": "当前"
+   },
+   "customWebsites": {
+      "message": "自定义网站"
+   },
+   "customWebsitesHint": {
+      "message": "添加您想要使用提示词管理器的网站。这些网站上只会激活提示词管理器功能。"
+   },
+   "customWebsitesNote": {
+      "message": "提示：添加网站时会弹出授权，请先允许，再刷新该站点即可启用提示词管理器。"
+   },
+   "customWebsitesPlaceholder": {
+      "message": "输入网站 URL（例如：chatgpt.com）"
+   },
+   "daysAgo": {
+      "message": "天前"
+   },
+   "deepResearchDownload": {
+      "message": "下载 Thinking 内容"
+   },
+   "deepResearchDownloadTooltip": {
+      "message": "将 Thinking 内容导出为 Markdown 文件"
+   },
+   "deepResearchSaveReport": {
+      "message": "保存报告"
+   },
+   "deepResearchSaveReportTooltip": {
+      "message": "导出此研究报告"
+   },
+   "deepResearch_exportedAt": {
+      "message": "导出时间"
+   },
+   "deepResearch_researchedWebsites": {
+      "message": "研究网站"
+   },
+   "deepResearch_thinkingPhase": {
+      "message": "思考阶段"
+   },
+   "deepResearch_totalPhases": {
+      "message": "总思考阶段"
+   },
+   "defaultModelAutoApplyFailed": {
+      "message": "默认模型连续 3 次自动应用失败，Gemini 菜单可能改版了，可以暂时关闭此功能。"
+   },
+   "defaultModelAutoApplyFailedAction": {
+      "message": "去设置里暂停"
+   },
+   "defaultModelAutoApplyFailedFallback": {
+      "message": "请点击工具栏上的 Voyager 图标打开设置面板，然后关闭此功能。"
+   },
+   "defaultModelCleared": {
+      "message": "已取消默认模型"
+   },
+   "defaultModelSet": {
+      "message": "已设置默认模型：$1"
+   },
+   "defaultThinkingLevelCleared": {
+      "message": "已取消默认思考强度"
+   },
+   "defaultThinkingLevelSet": {
+      "message": "已设置默认思考强度：$1"
+   },
+   "diagnosticsClose": {
+      "message": "关闭"
+   },
+   "diagnosticsCopied": {
+      "message": "已复制"
+   },
+   "diagnosticsCopyFailed": {
+      "message": "无法访问剪贴板，请手动选择预览内容或下载 JSON。"
+   },
+   "diagnosticsCopyMarkdown": {
+      "message": "复制 Markdown"
+   },
+   "diagnosticsCopying": {
+      "message": "正在复制…"
+   },
+   "diagnosticsDownloadJson": {
+      "message": "下载 JSON"
+   },
+   "diagnosticsHint": {
+      "message": "预览用于 Issue 反馈的脱敏环境与插件设置。"
+   },
+   "diagnosticsPreview": {
+      "message": "预览"
+   },
+   "diagnosticsPreviewTitle": {
+      "message": "诊断信息预览"
+   },
+   "diagnosticsPrivacyNote": {
+      "message": "分享前请先检查。不包含提示词、对话、账号、凭证和私有网址。"
+   },
+   "diagnosticsTitle": {
+      "message": "问题诊断"
+   },
+   "downloadError": {
+      "message": "失败"
+   },
+   "downloadInProgress": {
+      "message": "下载中..."
+   },
+   "downloadLargeWarning": {
+      "message": "大文件警告"
+   },
+   "downloadMergeSuccess": {
+      "message": "✓ 下载合并成功"
+   },
+   "downloadProcessing": {
+      "message": "正在处理水印中"
+   },
+   "downloadSuccess": {
+      "message": "正在下载"
+   },
+   "downloadingOriginal": {
+      "message": "正在下载原始图片"
+   },
+   "downloadingOriginalLarge": {
+      "message": "正在下载原始图片（大文件）"
+   },
+   "draftAutoSave": {
+      "message": "草稿自动保存"
+   },
+   "draftAutoSaveHint": {
+      "message": "刷新页面或重新打开对话时，自动保存和恢复未发送的输入内容"
+   },
+   "draggableTimeline": {
+      "message": "可拖拽时间线"
+   },
+   "echartsCloseFullscreen": {
+      "message": "关闭（ESC）"
+   },
+   "echartsCodeButton": {
+      "message": "\u003C/> 代码"
+   },
+   "echartsDiagramButton": {
+      "message": "📊 图表"
+   },
+   "echartsFullscreenButton": {
+      "message": "全屏"
+   },
+   "echartsFullscreenHint": {
+      "message": "按 ESC 关闭"
+   },
+   "editInputWidth": {
+      "message": "编辑输入框宽度"
+   },
+   "editInputWidthNarrow": {
+      "message": "窄"
+   },
+   "editInputWidthWide": {
+      "message": "宽"
+   },
+   "enableAccountIsolation": {
+      "message": "启用硬隔离（Hard Isolation）"
+   },
+   "enableAccountIsolationHint": {
+      "message": "按 Google 账号严格隔离文件夹与云同步数据，避免任何跨账号混用。"
+   },
+   "enableDefaultModelAutoApply": {
+      "message": "新对话时自动应用默认模型"
+   },
+   "enableDefaultModelAutoApplyHint": {
+      "message": "开始新对话时自动切换到你已加星标的默认模型和思考强度。如果 Gemini 改版导致自动选择失灵，关闭此项即可。"
+   },
+   "enableEchartsRendering": {
+      "message": "启用 ECharts 图表渲染"
+   },
+   "enableEchartsRenderingHint": {
+      "message": "自动将 ECharts 配置代码块渲染为交互式图表"
+   },
+   "enableFolderFeature": {
+      "message": "启用文件夹功能"
+   },
+   "enableFolderFloatingMode": {
+      "message": "使用悬浮文件夹面板"
+   },
+   "enableFolderFloatingModeHint": {
+      "message": "以可拖动的悬浮窗形式展示文件夹，不再注入到侧边栏。"
+   },
+   "enableForkFeature": {
+      "message": "启用对话分叉"
+   },
+   "enableForkFeatureHint": {
+      "message": "在 Gemini 对话中显示 Fork 按钮和分支序号"
+   },
+   "enableFormulaCopy": {
+      "message": "启用公式复制"
+   },
+   "enableFormulaCopyHint": {
+      "message": "点击公式时按所选格式复制。"
+   },
+   "enableHighlights": {
+      "message": "启用高亮"
+   },
+   "enableHighlightsHint": {
+      "message": "高亮选中的回答文本、选择颜色，并记住你上次使用的颜色。"
+   },
+   "enableInputCollapse": {
+      "message": "启用输入框折叠"
+   },
+   "enableInputCollapseHint": {
+      "message": "输入框为空时自动折叠，获得更多阅读空间"
+   },
+   "enableMarkerLevel": {
+      "message": "启用节点层级"
+   },
+   "enableMarkerLevelHint": {
+      "message": "右键点击时间线节点可设置其层级和折叠子节点"
+   },
+   "enableMermaidRendering": {
+      "message": "启用 Mermaid 图表渲染"
+   },
+   "enableMermaidRenderingHint": {
+      "message": "自动将代码块中的 Mermaid 代码渲染为图表"
+   },
+   "enableOnAIStudio": {
+      "message": "在 AI Studio 上启用"
+   },
+   "enableOnAIStudioHint": {
+      "message": "关闭后将禁用 AI Studio 上的 Voyager 功能（Prompt Manager 不受影响）"
+   },
+   "enablePromptManagerOnSite": {
+      "message": "在 {site} 上开启提示词管理器"
+   },
+   "enablePromptManagerOnSiteHint": {
+      "message": "在此站点使用你保存的提示词。开启时需要授权访问该站点。"
+   },
+   "enableQuoteReply": {
+      "message": "启用引用回复"
+   },
+   "enableQuoteReplyHint": {
+      "message": "在对话中选中文字时显示悬浮按钮，用于引用所选内容"
+   },
+   "enableShortcuts": {
+      "message": "启用键盘快捷键"
+   },
+   "enableTabTitleUpdate": {
+      "message": "同步标签页标题与对话"
+   },
+   "enableTabTitleUpdateHint": {
+      "message": "Gemini 官方已在 2026 年 6 月实现此功能，因此 Voyager 已停用该开关。"
+   },
+   "enableWaveDromRendering": {
+      "message": "启用 WaveDrom 时序图渲染"
+   },
+   "enableWaveDromRenderingHint": {
+      "message": "自动将代码块中的 WaveJSON 渲染为可交互的时序波形图"
+   },
+   "experimentalLabel": {
+      "message": "实验性"
+   },
+   "exportChatJson": {
+      "message": "导出对话记录"
+   },
+   "export_collecting_desc": {
+      "message": "请稍候…"
+   },
+   "export_collecting_title": {
+      "message": "收集对话中"
+   },
+   "export_dialog_safari_cmdp_hint": {
+      "message": "Safari 提示：请先点击下方“导出”按钮，稍等片刻，再按 ⌘P 选择“保存为 PDF”。"
+   },
+   "export_dialog_safari_markdown_hint": {
+      "message": "提醒：由于 Safari 限制，无法提取聊天记录中的图片，如需完整导出，建议使用 PDF 导出"
+   },
+   "export_dialog_select": {
+      "message": "选择导出格式："
+   },
+   "export_dialog_title": {
+      "message": "导出对话"
+   },
+   "export_dialog_warning": {
+      "message": "⚠️ 点击导出后，系统将自动跳转至首条消息以加载完整内容。在此期间请勿操作，跳转完成后将自动继续导出。"
+   },
+   "export_error_generic": {
+      "message": "导出失败：{error}"
+   },
+   "export_error_refresh_retry": {
+      "message": "因网络原因，图片导出失败，请刷新页面后重试。"
+   },
+   "export_fontsize_label": {
+      "message": "字体大小"
+   },
+   "export_fontsize_preview": {
+      "message": "天地玄黄，宇宙洪荒。日月盈昃，辰宿列张。"
+   },
+   "export_format_image_description": {
+      "message": "单张 PNG 图片，便于移动端分享。"
+   },
+   "export_format_json_description": {
+      "message": "开发者使用的机器可读格式"
+   },
+   "export_format_markdown_description": {
+      "message": "清晰便携的文本格式（推荐）"
+   },
+   "export_format_pdf_description": {
+      "message": "适合打印的格式（通过保存为 PDF）"
+   },
+   "export_image_progress": {
+      "message": "正在生成图片..."
+   },
+   "export_image_width_label": {
+      "message": "导出图片宽度"
+   },
+   "export_image_width_medium": {
+      "message": "中（平板）"
+   },
+   "export_image_width_narrow": {
+      "message": "窄（手机）"
+   },
+   "export_image_width_wide": {
+      "message": "宽（电脑）"
+   },
+   "export_markdown_prompt_heading": {
+      "message": "将提示词用作轮次标题"
+   },
+   "export_markdown_prompt_heading_hint": {
+      "message": "把每个用户提示词放进轮次标题，并省略重复的“用户”段落。"
+   },
+   "export_md_include_source_confirm": {
+      "message": "導出內容包含網路搜尋圖片。是否在 Markdown 中包含圖片來源連結？"
+   },
+   "export_select_mode_count": {
+      "message": "已选择 {count} 条"
+   },
+   "export_select_mode_empty": {
+      "message": "请至少选择一条消息进行导出"
+   },
+   "export_select_mode_only_ai": {
+      "message": "仅选模型"
+   },
+   "export_select_mode_only_user": {
+      "message": "仅选用户"
+   },
+   "export_select_mode_select_all": {
+      "message": "全选"
+   },
+   "export_select_mode_select_below": {
+      "message": "选择下方消息"
+   },
+   "export_select_mode_toggle": {
+      "message": "选择消息"
+   },
+   "export_speaker_ai_label": {
+      "message": "AI 的称呼"
+   },
+   "export_speaker_assistant_default": {
+      "message": "助手"
+   },
+   "export_speaker_names": {
+      "message": "角色称呼"
+   },
+   "export_speaker_user_default": {
+      "message": "用户"
+   },
+   "export_speaker_user_label": {
+      "message": "你的称呼"
+   },
+   "export_toast_safari_pdf_ready": {
+      "message": "现在可以按 Command + P 导出 PDF。"
+   },
+   "extDescription": {
+      "message": "为 Gemini™、Claude™ 和 ChatGPT™ 打造更好用的工作空间：提示词、阅读工具、内容整理、导出等功能。"
+   },
+   "extName": {
+      "message": "Voyager"
+   },
+   "extensionVersion": {
+      "message": "版本"
+   },
+   "fableVerifiedBadgeAlt": {
+      "message": "Fable 5 Verified"
+   },
+   "firstNode": {
+      "message": "第一轮"
+   },
+   "floatingFabLabel": {
+      "message": "打开悬浮文件夹"
+   },
+   "floatingModeNudgeBody": {
+      "message": "Voyager 未找到 Gemini 侧边栏，可能是页面布局发生了变化。你仍可以在悬浮窗中浏览文件夹。"
+   },
+   "floatingModeNudgeDismiss": {
+      "message": "暂不"
+   },
+   "floatingModeNudgeEnable": {
+      "message": "打开悬浮窗"
+   },
+   "floatingModeNudgeTitle": {
+      "message": "侧边栏不可用 — 在悬浮窗中打开文件夹？"
+   },
+   "floatingPanelCancel": {
+      "message": "取消"
+   },
+   "floatingPanelClose": {
+      "message": "关闭"
+   },
+   "floatingPanelCloudSync": {
+      "message": "从云端同步"
+   },
+   "floatingPanelCloudUpload": {
+      "message": "上传到云端"
+   },
+   "floatingPanelCollapseFolder": {
+      "message": "折叠"
+   },
+   "floatingPanelColor": {
+      "message": "颜色"
+   },
+   "floatingPanelCreateFolder": {
+      "message": "新建文件夹"
+   },
+   "floatingPanelCreateSubfolder": {
+      "message": "新建子文件夹"
+   },
+   "floatingPanelDeleteConfirm": {
+      "message": "删除此文件夹及其所有内容？"
+   },
+   "floatingPanelDeleteFolder": {
+      "message": "删除"
+   },
+   "floatingPanelEmpty": {
+      "message": "还没有文件夹。"
+   },
+   "floatingPanelExpandFolder": {
+      "message": "展开"
+   },
+   "floatingPanelFolderNamePlaceholder": {
+      "message": "文件夹名称"
+   },
+   "floatingPanelGestureHint": {
+      "message": "双击重命名 · 右键可置顶/改色/删除。"
+   },
+   "floatingPanelMoveHint": {
+      "message": "要添加对话：打开对话的 ⋮ 菜单 →“移动到文件夹”。"
+   },
+   "floatingPanelPinFolder": {
+      "message": "置顶"
+   },
+   "floatingPanelRemoveConversation": {
+      "message": "从文件夹中移除"
+   },
+   "floatingPanelRenameFolder": {
+      "message": "重命名"
+   },
+   "floatingPanelSave": {
+      "message": "保存"
+   },
+   "floatingPanelStarConversation": {
+      "message": "加星标"
+   },
+   "floatingPanelTitle": {
+      "message": "文件夹"
+   },
+   "floatingPanelUnpinFolder": {
+      "message": "取消置顶"
+   },
+   "floatingPanelUnstarConversation": {
+      "message": "取消星标"
+   },
+   "floatingPanelUntitled": {
+      "message": "未命名"
+   },
+   "flow": {
+      "message": "流动"
+   },
+   "folderActivityCoachmarkBody": {
+      "message": "按优先、今天和最近几天聚合正在推进的对话，不改变它们原本所在的文件夹。"
+   },
+   "folderActivityCoachmarkTitle": {
+      "message": "新增：Activity 注意力视图"
+   },
+   "folderActivityCoachmarkToggle": {
+      "message": "使用 Activity 视图"
+   },
+   "folderAsProject_collapse": {
+      "message": "折叠"
+   },
+   "folderAsProject_description": {
+      "message": "在新对话页面显示文件夹选择器，首次发送时自动将对话分配到所选文件夹"
+   },
+   "folderAsProject_editInstructions": {
+      "message": "编辑指令"
+   },
+   "folderAsProject_enable": {
+      "message": "启用文件夹作为项目"
+   },
+   "folderAsProject_expand": {
+      "message": "展开"
+   },
+   "folderAsProject_noFolder": {
+      "message": "不选择文件夹"
+   },
+   "folderAsProject_selectFolder": {
+      "message": "选择文件夹…"
+   },
+   "folderAsProject_setInstructions": {
+      "message": "设置指令"
+   },
+   "folderManager_dataLossWarning": {
+      "message": "⚠️ 警告：无法加载文件夹数据。您的文件夹可能已损坏。请检查浏览器控制台以获取详细信息，并在可用时尝试从备份恢复。"
+   },
+   "folderOptions": {
+      "message": "文件夹选项"
+   },
+   "folderSearchCoachmarkBody": {
+      "message": "直接在文件夹区域搜索文件夹和对话标题。"
+   },
+   "folderSearchCoachmarkTitle": {
+      "message": "新增：文件夹搜索"
+   },
+   "folderSearchCoachmarkToggle": {
+      "message": "显示文件夹搜索"
+   },
+   "folderSpacing": {
+      "message": "文件夹间距"
+   },
+   "folderSpacingCompact": {
+      "message": "紧凑"
+   },
+   "folderSpacingSpacious": {
+      "message": "宽松"
+   },
+   "folderTreeIndent": {
+      "message": "子文件夹缩进"
+   },
+   "folderTreeIndentCompact": {
+      "message": "更窄"
+   },
+   "folderTreeIndentSpacious": {
+      "message": "更宽"
+   },
+   "folder_activity_empty": {
+      "message": "文件夹中还没有对话"
+   },
+   "folder_activity_priority": {
+      "message": "优先"
+   },
+   "folder_activity_today": {
+      "message": "今天"
+   },
+   "folder_activity_top_level": {
+      "message": "顶层"
+   },
+   "folder_activity_turn_off": {
+      "message": "关闭动态视图"
+   },
+   "folder_activity_turn_on": {
+      "message": "开启动态视图"
+   },
+   "folder_activity_yesterday": {
+      "message": "昨天"
+   },
+   "folder_anchor_move_above_notebooks": {
+      "message": "将文件夹移到 Notebooks 上方"
+   },
+   "folder_anchor_move_above_recents": {
+      "message": "将文件夹移到 Recents 上方"
+   },
+   "folder_batch_remove_confirm": {
+      "message": "确定从此文件夹中移除 {count} 个已选对话吗？"
+   },
+   "folder_change_color": {
+      "message": "更改颜色"
+   },
+   "folder_cloud": {
+      "message": "云同步"
+   },
+   "folder_cloud_sync": {
+      "message": "从云端同步"
+   },
+   "folder_cloud_upload": {
+      "message": "上传到云端"
+   },
+   "folder_color_blue": {
+      "message": "蓝色（参考）"
+   },
+   "folder_color_custom": {
+      "message": "自定义"
+   },
+   "folder_color_default": {
+      "message": "默认"
+   },
+   "folder_color_green": {
+      "message": "绿色（已完成）"
+   },
+   "folder_color_orange": {
+      "message": "橙色（高优先级）"
+   },
+   "folder_color_pink": {
+      "message": "粉色（个人）"
+   },
+   "folder_color_purple": {
+      "message": "紫色（创意）"
+   },
+   "folder_color_red": {
+      "message": "红色（紧急）"
+   },
+   "folder_color_yellow": {
+      "message": "黄色（需注意）"
+   },
+   "folder_create": {
+      "message": "创建文件夹"
+   },
+   "folder_create_subfolder": {
+      "message": "创建子文件夹"
+   },
+   "folder_delete": {
+      "message": "删除"
+   },
+   "folder_delete_confirm": {
+      "message": "确定删除此文件夹及其所有内容吗？"
+   },
+   "folder_empty": {
+      "message": "暂无文件夹"
+   },
+   "folder_export": {
+      "message": "导出文件夹"
+   },
+   "folder_export_success": {
+      "message": "✓ 文件夹导出成功"
+   },
+   "folder_filter_current_user": {
+      "message": "仅显示当前账号"
+   },
+   "folder_import": {
+      "message": "导入文件夹"
+   },
+   "folder_import_confirm_overwrite": {
+      "message": "这将替换所有现有文件夹。系统将创建备份。是否继续？"
+   },
+   "folder_import_error": {
+      "message": "✗ 导入失败：{error}"
+   },
+   "folder_import_export": {
+      "message": "导入/导出文件夹"
+   },
+   "folder_import_invalid_format": {
+      "message": "文件格式无效。请选择有效的文件夹配置文件。"
+   },
+   "folder_import_merge": {
+      "message": "与现有文件夹合并"
+   },
+   "folder_import_overwrite": {
+      "message": "覆盖现有文件夹"
+   },
+   "folder_import_paste_json": {
+      "message": "或直接粘贴 JSON"
+   },
+   "folder_import_paste_placeholder": {
+      "message": "在此粘贴 JSON..."
+   },
+   "folder_import_select_file": {
+      "message": "选择要导入的 JSON 文件"
+   },
+   "folder_import_strategy": {
+      "message": "导入策略："
+   },
+   "folder_import_success": {
+      "message": "✓ 已导入 {folders} 个文件夹，{conversations} 个对话"
+   },
+   "folder_import_success_skipped": {
+      "message": "✓ 已导入 {folders} 个文件夹，{conversations} 个对话（跳过 {skipped} 个重复项）"
+   },
+   "folder_import_title": {
+      "message": "导入文件夹配置"
+   },
+   "folder_item_font_size": {
+      "message": "字号"
+   },
+   "folder_item_font_size_decrease": {
+      "message": "减小"
+   },
+   "folder_item_font_size_increase": {
+      "message": "增大"
+   },
+   "folder_manage_in_library": {
+      "message": "到 Library 管理"
+   },
+   "folder_multi_select_count": {
+      "message": "已选 {count} 个"
+   },
+   "folder_multi_select_exit": {
+      "message": "退出多选模式"
+   },
+   "folder_name_prompt": {
+      "message": "输入文件夹名称："
+   },
+   "folder_new_chat_in_folder": {
+      "message": "在此文件夹新建对话"
+   },
+   "folder_pin": {
+      "message": "置顶文件夹"
+   },
+   "folder_remove_conversation": {
+      "message": "从文件夹中移除"
+   },
+   "folder_remove_conversation_action": {
+      "message": "移除"
+   },
+   "folder_remove_conversation_confirm": {
+      "message": "从此文件夹中移除「{title}」？"
+   },
+   "folder_rename": {
+      "message": "重命名"
+   },
+   "folder_rename_prompt": {
+      "message": "输入新名称："
+   },
+   "folder_save_error": {
+      "message": "无法保存文件夹更改，请重试。"
+   },
+   "folder_search_empty": {
+      "message": "没有匹配的文件夹或对话"
+   },
+   "folder_search_mode_folder": {
+      "message": "仅文件夹"
+   },
+   "folder_search_placeholder": {
+      "message": "搜索文件夹和对话"
+   },
+   "folder_settings": {
+      "message": "文件夹设置"
+   },
+   "folder_sort": {
+      "message": "会话排序"
+   },
+   "folder_sort_manual": {
+      "message": "手动排序"
+   },
+   "folder_sort_recent": {
+      "message": "最近打开"
+   },
+   "folder_sort_recent_drag_hint": {
+      "message": "请切换到“手动排序”后再调整文件夹内的会话顺序。"
+   },
+   "folder_title": {
+      "message": "文件夹"
+   },
+   "folder_uncategorized": {
+      "message": "未分类"
+   },
+   "folder_unpin": {
+      "message": "取消置顶"
+   },
+   "foldersHide": {
+      "message": "隐藏文件夹"
+   },
+   "foldersShow": {
+      "message": "显示文件夹"
+   },
+   "forkBranch": {
+      "message": "分支"
+   },
+   "forkCancel": {
+      "message": "取消"
+   },
+   "forkConfirm": {
+      "message": "从此处分叉对话？"
+   },
+   "forkConfirmBtn": {
+      "message": "分叉"
+   },
+   "forkConversation": {
+      "message": "分叉"
+   },
+   "forkCurrent": {
+      "message": "当前"
+   },
+   "forkDeleteData": {
+      "message": "删除此分支"
+   },
+   "forkDeleteDataConfirm": {
+      "message": "删除这个分支关联？仅删除 Voyager 的分支元数据，不会删除任何对话。"
+   },
+   "forkManualUploadHint": {
+      "message": "在 2 分钟内将 {filename} 拖入 Gemini 并发送，即可创建分叉。"
+   },
+   "forkManualUploadPrompt": {
+      "message": "我已上传 {filename}，这是上一段对话的上下文。请把附件作为背景资料，回答我下面的新问题。\n\n新问题：\n"
+   },
+   "forkMarkdownBtn": {
+      "message": "下载 MD"
+   },
+   "forkOriginal": {
+      "message": "原始"
+   },
+   "forkPasteHint": {
+      "message": "按回车发送以创建分叉"
+   },
+   "forkPreparing": {
+      "message": "准备分叉中..."
+   },
+   "formulaCopyFormat": {
+      "message": "公式复制格式"
+   },
+   "formulaCopyFormatHint": {
+      "message": "选择点击公式时复制的格式"
+   },
+   "formulaCopyFormatLatex": {
+      "message": "LaTeX"
+   },
+   "formulaCopyFormatNoDollar": {
+      "message": "LaTeX (纯文本，无 $ 符号)"
+   },
+   "formulaCopyFormatNotion": {
+      "message": "Notion (双$格式)"
+   },
+   "formulaCopyFormatUnicodeMath": {
+      "message": "MathML (Word)"
+   },
+   "formula_copied": {
+      "message": "✓ 公式已复制"
+   },
+   "formula_copy_failed": {
+      "message": "✗ 复制失败"
+   },
+   "geminiOnlyNotice": {
+      "message": "默认仅在 Gemini（含企业版）和 AI Studio 生效。想在其他网站用提示词管理器，请在下方添加并授权。"
+   },
+   "gemsHide": {
+      "message": "隐藏 Gems"
+   },
+   "gemsShow": {
+      "message": "显示 Gems"
+   },
+   "gemsSidebarCount": {
+      "message": "侧栏中显示的最近 Gems"
+   },
+   "gemsSidebarCountMany": {
+      "message": "更多"
+   },
+   "gemsSidebarCountOff": {
+      "message": "关闭"
+   },
+   "generalOptions": {
+      "message": "通用选项"
+   },
+   "googleImageCorrupted": {
+      "message": "Google 返回的原图已损坏（并非 Voyager 导致）；下载结果可能模糊或内容缺失"
+   },
+   "hideArchivedConversations": {
+      "message": "隐藏已归档对话"
+   },
+   "hideArchivedNudgeBody": {
+      "message": "Voyager 支持自动隐藏已归档到文件夹的对话，让侧边栏只保留进行中的内容。对话不会被删除，随时可在文件夹中查看。"
+   },
+   "hideArchivedNudgeDismiss": {
+      "message": "暂不开启"
+   },
+   "hideArchivedNudgeEnable": {
+      "message": "立即开启"
+   },
+   "hideArchivedNudgeFootnote": {
+      "message": "可在扩展弹窗 → 文件夹选项中关闭此功能。"
+   },
+   "hideArchivedNudgeTitle": {
+      "message": "整理你的侧边栏"
+   },
+   "hideInputHalo": {
+      "message": "隐藏输入框光晕"
+   },
+   "hideInputHaloHint": {
+      "message": "隐藏 Gemini 输入框背后的蓝色径向渐变光晕"
+   },
+   "hideOuterContainer": {
+      "message": "隐藏外部容器"
+   },
+   "hidePromptManager": {
+      "message": "隐藏提示词管理器"
+   },
+   "hidePromptManagerHint": {
+      "message": "隐藏页面上的提示词管理器悬浮球"
+   },
+   "highlightAction": {
+      "message": "高亮"
+   },
+   "highlightAriaLabel": {
+      "message": "已保存的高亮。打开批注。"
+   },
+   "highlightCloudSync": {
+      "message": "同步高亮"
+   },
+   "highlightCloudSyncHint": {
+      "message": "将高亮保存在按账号隔离的独立 Drive 文件中。开启 Drive 同步后默认包含高亮，并始终安全合并。"
+   },
+   "highlightColor": {
+      "message": "高亮颜色"
+   },
+   "highlightCustomColor": {
+      "message": "自定义高亮颜色"
+   },
+   "highlightDeleteFailed": {
+      "message": "无法删除高亮"
+   },
+   "highlightImportSuccess": {
+      "message": "已导入 {count} 条高亮"
+   },
+   "highlightNotePlaceholder": {
+      "message": "添加备注（可选）"
+   },
+   "highlightSaveFailed": {
+      "message": "无法保存高亮"
+   },
+   "highlightSaved": {
+      "message": "高亮已保存"
+   },
+   "highlightTimelineAriaLabel": {
+      "message": "打开已保存的高亮"
+   },
+   "highlightTooLong": {
+      "message": "选中内容过长，请缩小范围。"
+   },
+   "hoursAgo": {
+      "message": "小时前"
+   },
+   "ideOffline": {
+      "message": "IDE 离线"
+   },
+   "ideOnline": {
+      "message": "IDE 在线"
+   },
+   "inputCollapseOptions": {
+      "message": "输入选项"
+   },
+   "inputCollapsePlaceholder": {
+      "message": "给 Gemini 发消息"
+   },
+   "inputCollapseShortcutHint": {
+      "message": "{modifier}+I 展开"
+   },
+   "inputVimMode": {
+      "message": "输入 Vim Mode"
+   },
+   "inputVimModeHint": {
+      "message": "在提问框内用 i/Escape 切换插入/普通模式，用 v 选择，并支持 Vim 移动"
+   },
+   "invalidUrl": {
+      "message": "URL 格式无效"
+   },
+   "jump": {
+      "message": "跳跃"
+   },
+   "justNow": {
+      "message": "刚刚"
+   },
+   "keyboardShortcuts": {
+      "message": "键盘快捷键"
+   },
+   "language": {
+      "message": "语言"
+   },
+   "lastNode": {
+      "message": "最后一轮"
+   },
+   "lastSynced": {
+      "message": "上次同步：{time}"
+   },
+   "lastUploaded": {
+      "message": "上次上传：{time}"
+   },
+   "latestVersionLabel": {
+      "message": "最新"
+   },
+   "loading": {
+      "message": "加载中..."
+   },
+   "minutesAgo": {
+      "message": "分钟前"
+   },
+   "modifierAlt": {
+      "message": "Alt"
+   },
+   "modifierCtrl": {
+      "message": "Ctrl"
+   },
+   "modifierMeta": {
+      "message": "Cmd/Win"
+   },
+   "modifierNone": {
+      "message": "无"
+   },
+   "modifierShift": {
+      "message": "Shift"
+   },
+   "moveSectionDown": {
+      "message": "下移"
+   },
+   "moveSectionUp": {
+      "message": "上移"
+   },
+   "nanobananaBadgeRecommended": {
+      "message": "推荐"
+   },
+   "nanobananaBadgeUnstable": {
+      "message": "不稳定"
+   },
+   "nanobananaDownloadHint": {
+      "message": "点击下载按钮时，保存的文件已自动去除水印。"
+   },
+   "nanobananaDownloadLabel": {
+      "message": "下载时去除水印"
+   },
+   "nanobananaDownloadTooltip": {
+      "message": "下载无水印图片 (Image Refinement)"
+   },
+   "nanobananaOptions": {
+      "message": "Image Refinement 选项"
+   },
+   "nanobananaPreviewHint": {
+      "message": "同时处理页面上预览的图片。速度更慢，处理过程中图片可能会短暂闪一下。"
+   },
+   "nanobananaPreviewLabel": {
+      "message": "预览时去除水印"
+   },
+   "neverSynced": {
+      "message": "从未同步"
+   },
+   "neverUploaded": {
+      "message": "从未上传"
+   },
+   "newVersionAvailable": {
+      "message": "发现新版本"
+   },
+   "nextNode": {
+      "message": "下一个节点"
+   },
+   "noStarredMessages": {
+      "message": "暂无星标消息"
+   },
+   "notebooksHide": {
+      "message": "隐藏笔记本"
+   },
+   "notebooksShow": {
+      "message": "显示笔记本"
+   },
+   "officialDocs": {
+      "message": "官方文档"
+   },
+   "openFloatingFolderOnStartup": {
+      "message": "进入时自动打开悬浮面板"
+   },
+   "openFloatingFolderOnStartupHint": {
+      "message": "关闭后，进入 Gemini 时只显示悬浮按钮，需要时点击按钮打开文件夹。"
+   },
+   "openOptionsPage": {
+      "message": "打开选项页面"
+   },
+   "optionsComingSoon": {
+      "message": "更多选项即将上线..."
+   },
+   "optionsPageSubtitle": {
+      "message": "扩展选项"
+   },
+   "permissionDenied": {
+      "message": "权限被拒绝。请允许访问此网站。"
+   },
+   "permissionRequestFailed": {
+      "message": "请求权限失败，请重试或在扩展设置中手动授权。"
+   },
+   "persistentExportToolbar": {
+      "message": "显示悬浮导出按钮"
+   },
+   "persistentExportToolbarHint": {
+      "message": "当 Gemini 顶栏不再提供导出入口时，在右上角添加一个导出按钮。关闭即可隐藏。"
+   },
+   "pinTimelinePreview": {
+      "message": "固定预览面板"
+   },
+   "pinTimelinePreviewHint": {
+      "message": "让时间线旁边的预览面板保持常驻展开。"
+   },
+   "platformAIStudio": {
+      "message": "AI Studio"
+   },
+   "platformGemini": {
+      "message": "Gemini"
+   },
+   "pluginChangelogLabel": {
+      "message": "更新内容："
+   },
+   "pluginGrantRequiredAccess": {
+      "message": "授予所需站点访问权限"
+   },
+   "pluginNeedsNewerVoyager": {
+      "message": "需要 Voyager 插件引擎 {engine}"
+   },
+   "pluginNeedsSiteAdapterUpdate": {
+      "message": "需要更新后的 {site} 适配器"
+   },
+   "pluginNeedsVoyagerUpdate": {
+      "message": "需要更新版本的 Voyager 才能运行"
+   },
+   "pluginNoEffectOnPage": {
+      "message": "在此页面上没有找到可处理的内容"
+   },
+   "pluginPermissionDenied": {
+      "message": "网站权限被拒绝，插件无法运行。"
+   },
+   "pluginSourceBuiltin": {
+      "message": "内置"
+   },
+   "pluginSourceBundled": {
+      "message": "预装"
+   },
+   "pluginSourceOnline": {
+      "message": "在线目录"
+   },
+   "pluginUnsupportedPlatform": {
+      "message": "此浏览器不支持——无法授予该插件所需的网站权限。"
+   },
+   "pluginUpdateAfterReload": {
+      "message": "更新 {version} 将在重新加载页面后生效"
+   },
+   "pluginUpdateNeedsNewerVoyager": {
+      "message": "{version} 更新需要更高版本的 Voyager。"
+   },
+   "pluginUpdatedBadge": {
+      "message": "已更新"
+   },
+   "pluginViewSource": {
+      "message": "源码"
+   },
+   "pluginsCheckInterval": {
+      "message": "检查频率"
+   },
+   "pluginsDescription": {
+      "message": "启用增强其他 AI 网站的插件。开启时会请求该网站的访问权限。已启用的插件会向 voyager.nagi.fun 检查更新。"
+   },
+   "pluginsEmpty": {
+      "message": "暂无可用插件。"
+   },
+   "pluginsIntervalDaily": {
+      "message": "24 小时"
+   },
+   "pluginsIntervalHourly": {
+      "message": "1 小时"
+   },
+   "pluginsIntervalManual": {
+      "message": "仅手动"
+   },
+   "pluginsIntervalSixHours": {
+      "message": "6 小时"
+   },
+   "pluginsLastChecked": {
+      "message": "上次检查：{time}"
+   },
+   "pluginsLoading": {
+      "message": "正在加载插件…"
+   },
+   "pluginsNeverChecked": {
+      "message": "尚未检查"
+   },
+   "pluginsNoOnlineCatalog": {
+      "message": "此网站暂无在线目录。"
+   },
+   "pluginsOnlineUpdates": {
+      "message": "插件在线更新"
+   },
+   "pluginsOnlineUpdatesHint": {
+      "message": "会向 voyager.nagi.fun 查询此网站的插件更新——只发送网站名称，不发送 Cookie 或页面内容。关闭后，只有上方的刷新按钮会联网。"
+   },
+   "pluginsRefresh": {
+      "message": "立即检查插件更新"
+   },
+   "pluginsTitle": {
+      "message": "插件"
+   },
+   "pm_add": {
+      "message": "新增"
+   },
+   "pm_all_tags": {
+      "message": "全部"
+   },
+   "pm_backup": {
+      "message": "本地备份"
+   },
+   "pm_backup_cancelled": {
+      "message": "备份已取消"
+   },
+   "pm_backup_error": {
+      "message": "✗ 备份失败"
+   },
+   "pm_backup_hint_options": {
+      "message": "功能已集成在 Gemini 页面的提示词管理器中。"
+   },
+   "pm_backup_note": {
+      "message": "备份将包含所有提示词和文件夹，并保存在带时间戳的文件夹中（格式：backup-YYYYMMDD-HHMMSS）"
+   },
+   "pm_backup_step1": {
+      "message": "打开 Gemini 页面（gemini.google.com）"
+   },
+   "pm_backup_step2": {
+      "message": "点击右下角的扩展图标打开提示词管理器"
+   },
+   "pm_backup_step3": {
+      "message": "点击 \"💾 本地备份\" 按钮，选择备份文件夹"
+   },
+   "pm_backup_tooltip": {
+      "message": "将提示词和文件夹备份到带时间戳的文件夹"
+   },
+   "pm_cancel": {
+      "message": "取消"
+   },
+   "pm_collapse": {
+      "message": "收起"
+   },
+   "pm_convert_braces": {
+      "message": "把 {name} 转成 {{name}}"
+   },
+   "pm_copied": {
+      "message": "已复制"
+   },
+   "pm_copy": {
+      "message": "复制"
+   },
+   "pm_delete": {
+      "message": "删除"
+   },
+   "pm_delete_confirm": {
+      "message": "确定删除该 prompt 吗？"
+   },
+   "pm_deleted": {
+      "message": "已删除"
+   },
+   "pm_duplicate": {
+      "message": "重复的 prompt"
+   },
+   "pm_edit": {
+      "message": "编辑"
+   },
+   "pm_empty": {
+      "message": "暂无 prompt"
+   },
+   "pm_expand": {
+      "message": "展开"
+   },
+   "pm_export": {
+      "message": "导出"
+   },
+   "pm_export_format": {
+      "message": "导出格式"
+   },
+   "pm_fill_copy": {
+      "message": "复制"
+   },
+   "pm_fill_insert": {
+      "message": "插入"
+   },
+   "pm_fill_keep_raw": {
+      "message": "保持原样"
+   },
+   "pm_fill_title": {
+      "message": "填写变量"
+   },
+   "pm_import": {
+      "message": "导入"
+   },
+   "pm_import_empty": {
+      "message": "导入文件中没有 prompt"
+   },
+   "pm_import_invalid": {
+      "message": "文件格式不正确"
+   },
+   "pm_import_success": {
+      "message": "已导入 {count} 条"
+   },
+   "pm_inserted": {
+      "message": "已插入"
+   },
+   "pm_lock": {
+      "message": "锁定位置"
+   },
+   "pm_name_conflict_badge": {
+      "message": "名称重复——改名后可使用 /"
+   },
+   "pm_name_duplicate": {
+      "message": "Prompt 名称已存在"
+   },
+   "pm_name_placeholder": {
+      "message": "备注名"
+   },
+   "pm_name_required": {
+      "message": "必须填写 Prompt 名称"
+   },
+   "pm_open_prompt_manager": {
+      "message": "打开提示词管理器"
+   },
+   "pm_pin": {
+      "message": "置顶"
+   },
+   "pm_prompt_manager": {
+      "message": "提示词管理器"
+   },
+   "pm_prompt_placeholder": {
+      "message": "Prompt 文本"
+   },
+   "pm_reorder": {
+      "message": "拖动调整顺序（↑/↓ 键）"
+   },
+   "pm_save": {
+      "message": "保存"
+   },
+   "pm_saved": {
+      "message": "已保存"
+   },
+   "pm_search_placeholder": {
+      "message": "搜索 prompt 或标签"
+   },
+   "pm_sent_chip_hint": {
+      "message": "点击查看实际发送的内容"
+   },
+   "pm_settings": {
+      "message": "设置"
+   },
+   "pm_settings_fallback": {
+      "message": "请点击浏览器工具栏中的扩展图标打开设置"
+   },
+   "pm_settings_tooltip": {
+      "message": "调整扩展设置"
+   },
+   "pm_starred_library": {
+      "message": "收藏库"
+   },
+   "pm_starred_load_error": {
+      "message": "星标内容加载失败"
+   },
+   "pm_starred_no_results": {
+      "message": "没有匹配的星标内容"
+   },
+   "pm_starred_open": {
+      "message": "打开星标内容"
+   },
+   "pm_starred_search_placeholder": {
+      "message": "搜索收藏内容"
+   },
+   "pm_starred_untitled": {
+      "message": "未命名会话"
+   },
+   "pm_tags_placeholder": {
+      "message": "标签（逗号分隔）"
+   },
+   "pm_theme_dark": {
+      "message": "切换到深色模式"
+   },
+   "pm_theme_light": {
+      "message": "切换到浅色模式"
+   },
+   "pm_title": {
+      "message": "Voyager"
+   },
+   "pm_unlock": {
+      "message": "取消锁定"
+   },
+   "pm_unpin": {
+      "message": "取消置顶"
+   },
+   "pm_view_comfortable": {
+      "message": "切换为舒适视图"
+   },
+   "pm_view_compact": {
+      "message": "切换为紧凑列表"
+   },
+   "popupPinHint": {
+      "message": "把 Voyager 固定到工具栏，下次少点一步。"
+   },
+   "popupPinHintDismiss": {
+      "message": "关闭"
+   },
+   "popupSettingsSearchClear": {
+      "message": "清除搜索"
+   },
+   "popupSettingsSearchNoResults": {
+      "message": "没有匹配的设置"
+   },
+   "popupSettingsSearchPlaceholder": {
+      "message": "搜索设置"
+   },
+   "preventAutoScroll": {
+      "message": "防自动跳转"
+   },
+   "preventAutoScrollHint": {
+      "message": "阅读较早内容时保持当前位置；打开或切换对话后仍允许短暂跳到最新消息"
+   },
+   "previousNode": {
+      "message": "上一个节点"
+   },
+   "promptCloudError": {
+      "message": "云端同步失败，请确认已登录 Google Drive。"
+   },
+   "promptCloudPull": {
+      "message": "拉取（合并）"
+   },
+   "promptCloudPullEmpty": {
+      "message": "云端还没有提示词"
+   },
+   "promptCloudPullSuccess": {
+      "message": "已从云端合并 {count} 条提示词"
+   },
+   "promptCloudPush": {
+      "message": "上传（合并）"
+   },
+   "promptCloudPushSuccess": {
+      "message": "已上传合并后的 {count} 条提示词到云端"
+   },
+   "promptDataMigration": {
+      "message": "提示词数据"
+   },
+   "promptDataMigrationHint": {
+      "message": "将已保存的提示词导出或导入为本地 JSON 文件。"
+   },
+   "promptExportError": {
+      "message": "导出失败"
+   },
+   "promptExportSuccess": {
+      "message": "已导出 {count} 条提示词"
+   },
+   "promptHistoryCancel": {
+      "message": "取消"
+   },
+   "promptHistoryClear": {
+      "message": "清空"
+   },
+   "promptHistoryClearConfirm": {
+      "message": "清空当前 Gemini 账号的提示词历史？"
+   },
+   "promptHistoryCopied": {
+      "message": "已复制"
+   },
+   "promptHistoryCopy": {
+      "message": "复制"
+   },
+   "promptHistoryCopyFailed": {
+      "message": "复制失败"
+   },
+   "promptHistoryDelete": {
+      "message": "删除"
+   },
+   "promptHistoryEdited": {
+      "message": "已修改"
+   },
+   "promptHistoryEmpty": {
+      "message": "暂无提示词历史"
+   },
+   "promptHistoryEnabledHint": {
+      "message": "在此设备上按 Gemini 账号分别保存已发送和已更新的提示词。"
+   },
+   "promptHistoryInsert": {
+      "message": "插入"
+   },
+   "promptHistoryInsertFailed": {
+      "message": "插入失败"
+   },
+   "promptHistoryInserted": {
+      "message": "已插入"
+   },
+   "promptHistorySent": {
+      "message": "已发送"
+   },
+   "promptHistoryStorageFailed": {
+      "message": "提示词历史保存失败，请检查扩展存储空间。"
+   },
+   "promptHistoryTitle": {
+      "message": "提示词历史"
+   },
+   "promptImportError": {
+      "message": "导入失败"
+   },
+   "promptInsertOnClick": {
+      "message": "点击时直接插入提示词"
+   },
+   "promptInsertOnClickHint": {
+      "message": "开启后，点击提示词会直接插入 Gemini 输入框。关闭时保持默认复制行为。"
+   },
+   "promptManagerOptions": {
+      "message": "提示词管理器"
+   },
+   "promptNameConflictsDetected": {
+      "message": "已保留全部 Prompt；其中 {count} 个名称重复，改名后才能使用 / 快速插入"
+   },
+   "promptReorderCoachmarkBody": {
+      "message": "拖动行上的手柄可以调整顺序；点右侧的星标可以把常用的提示词固定在最上面。"
+   },
+   "promptReorderCoachmarkTitle": {
+      "message": "新功能：给提示词排个序"
+   },
+   "quoteReply": {
+      "message": "引用回复"
+   },
+   "remoteAnnouncementDefaultTitle": {
+      "message": "Voyager 公告"
+   },
+   "remoteAnnouncementDismiss": {
+      "message": "关闭"
+   },
+   "remoteAnnouncementNotification": {
+      "message": "远程公告通知"
+   },
+   "remoteAnnouncementNotificationHint": {
+      "message": "Voyager 会在本地定时读取公开 GitHub JSON 公告，只显示文字/链接提醒。它不能远程注入或执行代码，也不能控制你的电脑。"
+   },
+   "remoteAnnouncementOpen": {
+      "message": "打开"
+   },
+   "remoteAnnouncementSystemPermissionCta": {
+      "message": "启用系统提醒"
+   },
+   "removeFromStarred": {
+      "message": "取消星标"
+   },
+   "removeWebsite": {
+      "message": "移除"
+   },
+   "resetPosition": {
+      "message": "重置位置"
+   },
+   "resetShortcuts": {
+      "message": "恢复默认"
+   },
+   "resetTimelinePosition": {
+      "message": "重置时间线位置"
+   },
+   "responseCompleteForegroundToast": {
+      "message": "新回复已完成"
+   },
+   "responseCompleteNotification": {
+      "message": "Gemini 思考完成通知"
+   },
+   "responseCompleteNotificationHint": {
+      "message": "当 Gemini 完整输出回答后，发送系统通知。"
+   },
+   "responseCompleteNotificationHintSafari": {
+      "message": "在 Safari 上，此系统通知由 Gemini Voyager macOS App 发送。"
+   },
+   "responseCompleteNotificationMessage": {
+      "message": "Gemini 思考完成"
+   },
+   "safariEnterFix": {
+      "message": "修复 Safari 回车键"
+   },
+   "safariEnterFixHint": {
+      "message": "按一次 Enter 即可发送消息（修复 Safari 需要按两次 Enter 的问题）"
+   },
+   "safariUpdateNotSynced": {
+      "message": "更新源尚未同步，请几小时后再试"
+   },
+   "savedLibraryAll": {
+      "message": "全部"
+   },
+   "savedLibraryEmpty": {
+      "message": "暂无收藏内容"
+   },
+   "savedLibraryHighlights": {
+      "message": "高亮"
+   },
+   "savedLibraryNoHighlights": {
+      "message": "暂无高亮"
+   },
+   "savedLibrarySearchPlaceholder": {
+      "message": "搜索星标和高亮"
+   },
+   "savedLibraryStars": {
+      "message": "星标"
+   },
+   "scrollMode": {
+      "message": "滚动模式"
+   },
+   "setAsDefaultModel": {
+      "message": "设为新对话的默认模型"
+   },
+   "setAsDefaultThinkingLevel": {
+      "message": "设为默认思考强度"
+   },
+   "shortcutKey": {
+      "message": "按键"
+   },
+   "shortcutModifiers": {
+      "message": "修饰键"
+   },
+   "shortcutsDescription": {
+      "message": "使用键盘快捷键导航时间线节点"
+   },
+   "shortcutsResetSuccess": {
+      "message": "快捷键已恢复默认设置"
+   },
+   "showFolderSearch": {
+      "message": "显示文件夹搜索"
+   },
+   "showHighlightTimelineMarkers": {
+      "message": "在时间线显示高亮位置"
+   },
+   "showHighlightTimelineMarkersHint": {
+      "message": "为每条已保存的高亮显示彩色位置标记。关闭后高亮正文仍会保留。"
+   },
+   "showMessageTimestamps": {
+      "message": "显示消息时间"
+   },
+   "showMessageTimestampsHint": {
+      "message": "显示每条消息的发送时间"
+   },
+   "sidebarAutoHide": {
+      "message": "侧边栏自动收起"
+   },
+   "sidebarAutoHideHint": {
+      "message": "鼠标离开时自动收起侧边栏，鼠标进入时展开"
+   },
+   "sidebarCollapseNudgeBody": {
+      "message": "侧边栏会保留一条细栏，随时点击它即可重新展开这个区域。"
+   },
+   "sidebarCollapseNudgeDismiss": {
+      "message": "知道了"
+   },
+   "sidebarCollapseNudgeTitle": {
+      "message": "折叠后还能找回来"
+   },
+   "sidebarFullHide": {
+      "message": "完全隐藏侧边栏"
+   },
+   "sidebarFullHideHint": {
+      "message": "收起时完全隐藏侧边栏"
+   },
+   "sidebarWidth": {
+      "message": "侧边栏宽度"
+   },
+   "sidebarWidthNarrow": {
+      "message": "窄"
+   },
+   "sidebarWidthWide": {
+      "message": "宽"
+   },
+   "signInWithGoogle": {
+      "message": "使用 Google 登录"
+   },
+   "signOut": {
+      "message": "退出登录"
+   },
+   "slashPromptCoachmarkBody": {
+      "message": "在 Gemini 输入框中输入 /，即可快速插入已保存的提示词。"
+   },
+   "slashPromptCoachmarkTitle": {
+      "message": "新功能：斜杠提示词插入"
+   },
+   "slashPromptCoachmarkToggle": {
+      "message": "启用斜杠提示词插入"
+   },
+   "slashPromptEnabled": {
+      "message": "启用斜杠快速插入提示词"
+   },
+   "slashPromptEnabledHint": {
+      "message": "在 Gemini 输入框中输入 /，即可快速插入已保存的提示词。"
+   },
+   "sponsorMe": {
+      "message": "为我赞助"
+   },
+   "starProject": {
+      "message": "为项目点亮 ⭐️"
+   },
+   "starredHistory": {
+      "message": "收藏库"
+   },
+   "storageQuotaAttention": {
+      "message": "接近上限"
+   },
+   "storageQuotaBreakdown": {
+      "message": "存储明细"
+   },
+   "storageQuotaCache": {
+      "message": "可重建缓存"
+   },
+   "storageQuotaClearConfirm": {
+      "message": "清理“{category}”？只会删除这一类别的数据。"
+   },
+   "storageQuotaCritical": {
+      "message": "即将存满"
+   },
+   "storageQuotaDraftClearConfirm": {
+      "message": "删除所有未发送的草稿？此操作无法撤销。"
+   },
+   "storageQuotaEffectiveLimit": {
+      "message": "当前实际上限：{size}。Voyager 会以它和所选软上限中的较低值为准。"
+   },
+   "storageQuotaHealthy": {
+      "message": "空间充足"
+   },
+   "storageQuotaHighlightClearConfirm": {
+      "message": "删除所有已保存的高亮和批注？此操作无法撤销。"
+   },
+   "storageQuotaHighlights": {
+      "message": "高亮内容"
+   },
+   "storageQuotaLocal": {
+      "message": "扩展本地数据"
+   },
+   "storageQuotaManage": {
+      "message": "管理存储"
+   },
+   "storageQuotaOther": {
+      "message": "其他"
+   },
+   "storageQuotaSafariLimit": {
+      "message": "Safari 15 只能把本地存储从约 5 MB 提升到约 10 MB，仍然可能存满。"
+   },
+   "storageQuotaSoftLimit": {
+      "message": "Voyager 软上限"
+   },
+   "storageQuotaSync": {
+      "message": "同步设置"
+   },
+   "storageQuotaTitle": {
+      "message": "存储空间"
+   },
+   "storageQuotaUnknown": {
+      "message": "无法读取用量"
+   },
+   "storageQuotaUnknownLimit": {
+      "message": "无法识别 Safari 版本；旧版本扩容后仍可能受限。"
+   },
+   "storageQuotaUnlock": {
+      "message": "扩展本地空间"
+   },
+   "storageQuotaWarningToast": {
+      "message": "Voyager 存储空间已使用 {percent}%。请打开扩展弹窗查看或清理数据。"
+   },
+   "syncAuthFailed": {
+      "message": "认证失败"
+   },
+   "syncConnectGoogleDrive": {
+      "message": "连接 Google Drive"
+   },
+   "syncDeleteICloudBackup": {
+      "message": "删除 iCloud 备份"
+   },
+   "syncDeleteICloudConfirm": {
+      "message": "删除 iCloud 中的所有 Voyager 备份？本机数据会保留，此操作无法撤销。"
+   },
+   "syncDeleteICloudFailed": {
+      "message": "✗ 无法删除 iCloud 备份：{error}"
+   },
+   "syncDeleteICloudSuccess": {
+      "message": "✓ 已删除 {count} 个 iCloud 备份文件，本机数据未改变"
+   },
+   "syncDeletingICloudBackup": {
+      "message": "正在删除 iCloud 备份…"
+   },
+   "syncDownloadFailed": {
+      "message": "下载失败"
+   },
+   "syncError": {
+      "message": "✗ 同步失败：{error}"
+   },
+   "syncInProgress": {
+      "message": "同步中..."
+   },
+   "syncMerge": {
+      "message": "从云端下载合并"
+   },
+   "syncMode": {
+      "message": "同步模式"
+   },
+   "syncModeDisabled": {
+      "message": "已禁用"
+   },
+   "syncModeManual": {
+      "message": "手动"
+   },
+   "syncNoData": {
+      "message": "未在云端找到同步数据"
+   },
+   "syncNow": {
+      "message": "立即同步"
+   },
+   "syncOverwrite": {
+      "message": "覆盖下载"
+   },
+   "syncOverwriteConfirm": {
+      "message": "确定要用云端数据覆盖本地数据吗？未上传的本地更改会丢失。"
+   },
+   "syncOverwriteMissingFolders": {
+      "message": "云端没有可用于覆盖的文件夹备份。本地文件夹已保持不变。"
+   },
+   "syncProvider": {
+      "message": "存储服务"
+   },
+   "syncProviderGoogleDrive": {
+      "message": "Google Drive"
+   },
+   "syncProviderICloud": {
+      "message": "iCloud"
+   },
+   "syncServerPort": {
+      "message": "服务端口"
+   },
+   "syncSuccess": {
+      "message": "✓ 同步成功"
+   },
+   "syncSuccessFoldersMissing": {
+      "message": "✓ 其他数据已同步；云端没有文件夹备份"
+   },
+   "syncSuccessHighlightsSkipped": {
+      "message": "✓ 已同步；高亮已跳过，请打开 Gemini 后重试"
+   },
+   "syncToIDE": {
+      "message": "同步到 IDE"
+   },
+   "syncUpload": {
+      "message": "上传到云端"
+   },
+   "syncUploadFailed": {
+      "message": "上传失败"
+   },
+   "syncedSuccess": {
+      "message": "同步成功！"
+   },
+   "syncing": {
+      "message": "同步中..."
+   },
+   "themeColor": {
+      "message": "主题色"
+   },
+   "themeColorDesc": {
+      "message": "为当前网站自定义 Voyager 的主题色。"
+   },
+   "themeColorReset": {
+      "message": "恢复默认"
+   },
+   "timelineCoachmarkBody": {
+      "message": "右侧只保留一列紧凑索引。悬浮即可在一个面板中查看所有消息。"
+   },
+   "timelineCoachmarkTitle": {
+      "message": "新增：紧凑时间线"
+   },
+   "timelineCoachmarkToggle": {
+      "message": "使用紧凑索引"
+   },
+   "timelineCollapse": {
+      "message": "收起"
+   },
+   "timelineCompactOpenPreview": {
+      "message": "打开时间线预览"
+   },
+   "timelineExpand": {
+      "message": "展开"
+   },
+   "timelineLevel1": {
+      "message": "一级"
+   },
+   "timelineLevel2": {
+      "message": "二级"
+   },
+   "timelineLevel3": {
+      "message": "三级"
+   },
+   "timelineLevelTitle": {
+      "message": "节点层级"
+   },
+   "timelineOptions": {
+      "message": "时间线选项"
+   },
+   "timelinePreviewNoMessages": {
+      "message": "暂无消息"
+   },
+   "timelinePreviewNoResults": {
+      "message": "无结果"
+   },
+   "timelinePreviewSearch": {
+      "message": "搜索..."
+   },
+   "timelineRulerCoachmarkBody": {
+      "message": "紧凑的信号簇会跟随阅读位置形成波峰。悬浮任一刻度，即刻预览用户提问与模型回复。"
+   },
+   "timelineRulerCoachmarkTitle": {
+      "message": "新增：刻度时间轴"
+   },
+   "timelineRulerCoachmarkToggle": {
+      "message": "使用刻度时间轴"
+   },
+   "timelineStyle": {
+      "message": "时间线样式"
+   },
+   "timelineStyleCompact": {
+      "message": "紧凑索引"
+   },
+   "timelineStyleDots": {
+      "message": "节点"
+   },
+   "timelineStyleRuler": {
+      "message": "刻度"
+   },
+   "updateNow": {
+      "message": "立即更新"
+   },
+   "uploadInProgress": {
+      "message": "上传中..."
+   },
+   "uploadSuccess": {
+      "message": "✓ 上传成功"
+   },
+   "usageCoachmarkBody": {
+      "message": "在输入框旁随时查看你剩余的 Gemini 5 小时和每周额度。"
+   },
+   "usageCoachmarkTitle": {
+      "message": "新功能：用量额度"
+   },
+   "usageCoachmarkToggle": {
+      "message": "显示用量胶囊"
+   },
+   "usageStatusDaily": {
+      "message": "5h"
+   },
+   "usageStatusDaysAgo": {
+      "message": "{n} 天前更新"
+   },
+   "usageStatusEmptyHint": {
+      "message": "点此获取用量"
+   },
+   "usageStatusHoursAgo": {
+      "message": "{n} 小时前更新"
+   },
+   "usageStatusJustUpdated": {
+      "message": "刚刚更新"
+   },
+   "usageStatusMinutesAgo": {
+      "message": "{n} 分钟前更新"
+   },
+   "usageStatusOpenHint": {
+      "message": "打开用量限额"
+   },
+   "usageStatusRefresh": {
+      "message": "刷新"
+   },
+   "usageStatusResets": {
+      "message": "重置于"
+   },
+   "usageStatusTitle": {
+      "message": "Gemini 用量限额"
+   },
+   "usageStatusToggle": {
+      "message": "用量状态栏"
+   },
+   "usageStatusToggleHint": {
+      "message": "在聊天框附近显示 5h 和每周用量限额"
+   },
+   "usageStatusWeekly": {
+      "message": "每周"
+   },
+   "viewStarredHistory": {
+      "message": "查看收藏库"
+   },
+   "visualEffect": {
+      "message": "视觉特效"
+   },
+   "visualEffectHint": {
+      "message": "为页面增添季节氛围"
+   },
+   "visualEffectOff": {
+      "message": "关闭"
+   },
+   "visualEffectRain": {
+      "message": "雨"
+   },
+   "visualEffectSakura": {
+      "message": "樱花"
+   },
+   "visualEffectSnow": {
+      "message": "飘雪"
+   },
+   "watermarkNotice_body": {
+      "message": "Gemini 已提供官方的可见水印开关。如果你的账号有 Media watermark，建议设为 Off，改用 Gemini 官方功能，并关闭 Voyager 去水印。官方方案更稳定，Voyager 的其他功能不受影响。"
+   },
+   "watermarkNotice_caveat": {
+      "message": "找不到 Media watermark？这个功能仍在逐步开放，你可以继续使用 Voyager 去水印。无论使用哪种方式，SynthID 和 C2PA 元数据都会保留。"
+   },
+   "watermarkNotice_detected": {
+      "message": "最近生成的图片已无可见水印"
+   },
+   "watermarkNotice_disableCta": {
+      "message": "已设为 Off，关闭 Voyager 去水印"
+   },
+   "watermarkNotice_done": {
+      "message": "Voyager 去水印已关闭，其他功能不受影响。"
+   },
+   "watermarkNotice_error": {
+      "message": "未能更新设置，请重试。"
+   },
+   "watermarkNotice_imageAlt": {
+      "message": "Gemini 设置中 Media watermark 选为 Off"
+   },
+   "watermarkNotice_keepCta": {
+      "message": "没有这个选项，继续用 Voyager"
+   },
+   "watermarkNotice_path": {
+      "message": "设置 → Media watermark → Off"
+   },
+   "watermarkNotice_title": {
+      "message": "Gemini 现在可以关闭可见水印"
+   },
+   "wavedromCloseFullscreen": {
+      "message": "关闭 (ESC)"
+   },
+   "wavedromCodeButton": {
+      "message": "\u003C/> 代码"
+   },
+   "wavedromDiagramButton": {
+      "message": "〜 图示"
+   },
+   "wavedromFullscreenHint": {
+      "message": "滚动缩放 • 拖拽平移 • ESC 关闭"
+   },
+   "wavedromResetView": {
+      "message": "重置视图"
+   },
+   "wavedromZoomIn": {
+      "message": "放大"
+   },
+   "wavedromZoomOut": {
+      "message": "缩小"
+   },
+   "websiteAdded": {
+      "message": "网站已添加"
+   },
+   "websiteRemoved": {
+      "message": "网站已移除"
+   },
+   "welcomeArrowLabel": {
+      "message": "在这里"
+   },
+   "welcomeOpenGemini": {
+      "message": "打开 Gemini"
+   },
+   "welcomeOtherSites": {
+      "message": "Claude、ChatGPT 和 DeepSeek 在 Voyager 弹窗里开启。"
+   },
+   "welcomePinDone": {
+      "message": "已固定，Voyager 在工具栏上了。"
+   },
+   "welcomePinStepsChrome": {
+      "message": "点击右上角的拼图图标，再点 Voyager 旁边的图钉。"
+   },
+   "welcomePinStepsEdge": {
+      "message": "点击右上角的“扩展”按钮，再点 Voyager 旁边的眼睛图标。"
+   },
+   "welcomePinStepsFirefox": {
+      "message": "点击右上角的“扩展”按钮，打开 Voyager 旁边的齿轮菜单，选择“固定到工具栏”。"
+   },
+   "welcomePinWaiting": {
+      "message": "等待固定…"
+   },
+   "welcomeStepDone": {
+      "message": "完成"
+   },
+   "welcomeStepOpenBody": {
+      "message": "Voyager 住在对话页里。打开 Gemini，会有一段简短的引导带你熟悉。"
+   },
+   "welcomeStepOpenTitle": {
+      "message": "打开 Gemini"
+   },
+   "welcomeStepPinBody": {
+      "message": "Voyager 的设置都在工具栏图标里，固定之后每次少点一步。"
+   },
+   "welcomeStepPinTitle": {
+      "message": "把 Voyager 固定到工具栏"
+   },
+   "welcomeSubtitle": {
+      "message": "两步就绪。"
+   },
+   "welcomeTitle": {
+      "message": "欢迎使用 Voyager"
+   },
+   "yesterday": {
+      "message": "昨天"
+   }
+}
