@@ -214,7 +214,7 @@ static uint8_t esp_do_connect(void)
     if (esp_cmd("AT+CWMODE=1", "OK", 1500U) != 0U) { strcpy(s_err, "cwm_mode"); return 3U; }
     (void)esp_cmd("ATE0", "OK", 1000U);
     (void)esp_cmd("AT+CIPMUX=0", "OK", 1000U);
-    s_boot_done = 1U;
+    /* ⚠️ `s_boot_done = 1U` **不在这里**（原位置）—— 见函数末尾的说明。*/
   } else {
     /* ---------- 重试：轻量路径，只确认模块在不在 ---------- */
     if (esp_at_test() != 0U) {
@@ -278,6 +278,20 @@ static uint8_t esp_do_connect(void)
   rx_flush();
   s_lost = 0U;
   strcpy(s_err, "none");
+
+  /* 🔴 2026-10-05 修：**"完整初始化已做过"这个标记，要等到整条流程跑通才置**。
+   *
+   *  原来的位置在 `AT+CWMODE` 之后 —— 那是完整路的**中间**，后面还有
+   *  「写静态 IP → AT+CWJAP 关联 → AT+CIFSR → AT+CIPSTART → CIPMODE → CIPSEND」。
+   *  ⇒ 只要**后面任何一步失败**（关联超时 / 电脑没开桥接 / 路由器卡），
+   *    标记**已经置上了** ⇒ 下一个 10 秒的重试走**轻量路**，
+   *    而轻量路**没有硬复位、也没有 `+++`** ⇒ **卡在透传就再也出不来，只能整车断电**。
+   *    用户实测现象就是"有时候热重启能好、有时候卡半天"。
+   *
+   *  现在：**失败就不置位** ⇒ 每 10 秒重来一次**完整路**（含硬复位）⇒ 能自愈。
+   *  副作用：失败时会重复跑 `AT+RESTORE`（每次约 4 s）—— 换来"不用爬过去断电"，值。*/
+  s_boot_done = 1U;
+
   return 0U;
 }
 
@@ -404,9 +418,29 @@ int esp_get_line(char *out, int maxlen)
 
 void esp_exit_passthrough(void)
 {
+  /* 🔴 2026-10-05 修：**严格保证 `+++` 前后的静默窗口**。
+   *
+   *  为什么以前"时灵时不灵"：USART6 上**既有 AT 指令、也有调试日志**。
+   *  而 `+++` 的协议要求"前面 20 ms、后面 20 ms 线上不能有任何别的字节"，
+   *  只要恰好有一行日志插进去（比如 `[WIFI] 连接失败…`），模块就把它当普通数据
+   *  ⇒ 退不出透传 ⇒ 只能整车断电。
+   *
+   *  这里的三步：
+   *    ① `g_uart6_silent = 1` —— printf 改走 USART1（**不是丢弃**，你照样能在串口看到）
+   *    ② `bsp_tx6_drain()`    —— 等 USART6 的发送缓冲**真的排空**
+   *    ③ 30 ms 前静默 → 发 `+++` → 等 1000 ms（后静默，官方要求 ≥20 ms，给足）
+   *  最后无论成功与否都把开关清 0（放在末尾，不提前返回，避免漏清）。
+   *  ⚠️ 期间主循环被 `bsp_delay_ms` 占住（和原来一样）—— 这是有意的：
+   *     那 1 秒里**调度器不跑、也不打日志**，正好是我们要的"干净窗口"。*/
+  g_uart6_silent = 1U;
+  bsp_tx6_drain();
+
   bsp_delay_ms(30);
   esp_tx("+++");
   bsp_delay_ms(1000);
+
+  g_uart6_silent = 0U;      /* 🔴 必须还原，否则日志再也不走 WiFi */
+
   s_state    = ESP_ST_OFFLINE;
   s_retry_at = bsp_millis() + 1000U;
   rx_flush();

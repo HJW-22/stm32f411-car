@@ -265,6 +265,29 @@ check('活性巡检线程已挂上', 'liveness_thread' in _pj and 'target=livene
 check('车端有静默的 `-` 命令（重同步用：必须无副作用、不回执）',
       bool(re.search(r"case '-':", _cmdc)))
 
+print('\n=== 6b. ESP 重连能自愈（2026-10-05 修，"热重启卡半天"）')
+_esp = (Path(__file__).resolve().parent / '..' / 'src' / 'esp8266.c').read_text(encoding='utf-8')
+# 事故：`s_boot_done = 1U` 原来写在 `AT+CWMODE` 之后（完整路的**中间**），
+# 后面还有「写IP → CWJAP → CIFSR → CIPSTART → CIPMODE → CIPSEND」。
+# 只要后面任何一步失败，标记已置 ⇒ 下个 10 秒的重试走**轻量路**（没有硬复位、没有 +++）
+# ⇒ 卡在透传就再也出不来，只能整车断电（用户现象："有时候能好、有时候卡半天"）。
+check('`s_boot_done` 只在"整条流程跑通"之后置位（失败要能重走完整路含硬复位）',
+      bool(re.search(r's_boot_done\s*=\s*1U;\s*\n\s*\n?\s*return\s+0U;', _esp)),
+      's_boot_done 又跑回完整路中间了 ⇒ 半路失败会退化成轻量路，卡透传无法自愈')
+check('  轻量路之前有 8 处失败返回（都必须在置位之前）',
+      len(re.findall(r'return\s+[1-7]U;', _esp)) >= 8, str(len(re.findall(r'return\s+[1-7]U;', _esp))))
+check('发 `+++` 前先置静默标志 + 等缓冲排空（否则日志插进 20ms 窗口 ⇒ 退不出透传）',
+      bool(re.search(r'g_uart6_silent\s*=\s*1U;\s*\n\s*bsp_tx6_drain\(\);', _esp)),
+      'esp_exit_passthrough 里没有"先静默 + 排空"')
+check('  静默标志在函数末尾还原（必须还原，否则日志再也不走 WiFi）',
+      bool(re.search(r'g_uart6_silent\s*=\s*0U;', _esp)))
+check('  `+++` 前后都有延时（前静默 + 后静默各 ≥20 ms）',
+      bool(re.search(r'bsp_delay_ms\(30\);\s*\n\s*esp_tx\("\+\+\+"\);\s*\n\s*bsp_delay_ms\(1000\);', _esp)),
+      '+++ 的时序不对')
+check('日志分流认得静默标志（置位时强制走 USART1）',
+      bool(re.search(r'g_uart6_silent\s*==\s*0U', (Path(__file__).resolve().parent / '..' / 'src' / 'bsp.c').read_text(encoding='utf-8'))),
+      'bsp.c 的 _write 没看静默标志')
+
 print('\n=== 7. 看门狗不能误杀"车自己开"的模式（2026-10-05 实测）')
 # 用户实测："G 1 之后 1.5 秒就被停车 + 上锁"。根因：看门狗靠"有没有收到给动力的命令"判活，
 # 而巡线/避障/定角转弯**本来就没有命令流**（轮速目标是车自己算的）⇒ 必然误杀。

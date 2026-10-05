@@ -26,6 +26,11 @@ uint32_t bsp_millis(void);          /* 1 ms 时基（HAL_GetTick）*/
  *    缓冲满时**丢字符**（绝不阻塞），丢弃数可用 `E` 命令看。*/
 void     bsp_tx1_write(const uint8_t *p, uint16_t len);   /* 塞进 USART1 发送缓冲 */
 void     bsp_tx6_write(const uint8_t *p, uint16_t len);   /* 塞进 USART6 发送缓冲 */
+/* 🔴 2026-10-05 加：USART6 **静默窗口**（给 `+++` 退出透传用，完整说明见 bsp.c）。
+ *   `g_uart6_silent` 置 1 ⇒ printf 改走 USART1（不是丢弃）；
+ *   `bsp_tx6_drain()` 等 USART6 的发送缓冲真的排空（最多等 50 ms）。*/
+extern volatile uint8_t g_uart6_silent;
+void     bsp_tx6_drain(void);
 void     bsp_tx1_isr(void);                               /* USART1 TXE 中断里调 */
 void     bsp_tx6_isr(void);                               /* USART6 TXE 中断里调（在 esp8266.c）*/
 uint32_t bsp_tx_drop(void);                               /* 缓冲满丢掉的字节总数 */

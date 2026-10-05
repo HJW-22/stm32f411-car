@@ -422,12 +422,40 @@ void bsp_bt_set_baud(uint32_t baud)
   __HAL_UART_DISABLE_IT(&huart1, UART_IT_TXE);   /* 队列是空的，先关掉发送中断 */
 }
 
+/* 🔴 2026-10-05 加：**日志改道开关**（USART6 静默窗口）。
+ *
+ *  为什么需要：USART6 是**两条用途共用一根线** ——
+ *    ① 跟 WiFi 模块说 AT 指令（`esp_cmd` / `+++`）
+ *    ② 打调试日志（printf → TCP → 电脑）
+ *  而 `+++`（退出透传）有个**硬要求**：它前面 20 ms、后面 20 ms 必须是**静默**的
+ *  —— 线上不能有任何别的字节，否则模块把它当普通数据，退不出来。
+ *  以前日志随时可能插进那个窗口（比如恰好打一行 `[WIFI] 连接失败…`）
+ *  ⇒ **`+++` 时灵时不灵**，最后只能靠整车断电。
+ *
+ *  现在：置 1 ⇒ `_write()` **改走 USART1**（串口/调试口），USART6 上只剩 AT 指令。
+ *  ⚠️ 不是"丢弃"日志，是**改从另一个口出去** —— 你照样能在串口看到它。
+ *  ⚠️ 用完必须清 0（见 `esp_exit_passthrough()`），否则日志再也不走 WiFi。*/
+volatile uint8_t g_uart6_silent = 0U;
+
+/* 把 USART6 的发送缓冲**排空**（等它真的发完，不是丢掉了）。
+ *  为什么需要：`bsp_tx6_write` 只是把字节塞进环形缓冲、由中断慢慢发。
+ *  发 `+++` 之前如果缓冲里还压着日志，那几十毫秒内线上就不静默 ⇒ `+++` 失效。
+ *  这里给它 50 ms 排空时间（115200 下 50 ms ≈ 570 字节，远超一个缓冲）。*/
+void bsp_tx6_drain(void)
+{
+  uint32_t t0 = HAL_GetTick();
+  while ((bsp_tx6_pending() > 0U) && ((HAL_GetTick() - t0) < 50U)) {
+    /* 忙等：中断在后台把这批字节发出去 */
+  }
+}
+
 /* newlib 的 printf 走这里
  * 🔴 改走**环形缓冲 + 中断发送**（见上面 bsp_txring_t 的说明）：
  *    原来用 HAL_UART_Transmit 阻塞发送，一行 60 字节的日志在 115200 下
  *    要卡主循环 5.2 ms —— 控制周期才 10 ms，等于日志把控制环堵死了。
  *    现在塞进缓冲就返回（几十个周期），串口由中断在后台慢慢发。
  * 日志走哪条串口：WiFi 通了走 USART6（→TCP→电脑），否则走 USART1（蓝牙/调试口）。
+ * 🔴 2026-10-05：`g_uart6_silent` 置位时**强制走 USART1**（给 `+++` 让出静默窗口）。
  */
 int _write(int fd, char *ptr, int len)
 {
@@ -435,7 +463,7 @@ int _write(int fd, char *ptr, int len)
   if (len <= 0) return len;
   if (len > 0xFFFF) len = 0xFFFF;
 
-  if (esp_online() != 0U) {
+  if ((esp_online() != 0U) && (g_uart6_silent == 0U)) {
     bsp_tx6_write((const uint8_t *)ptr, (uint16_t)len);
   } else {
     bsp_tx1_write((const uint8_t *)ptr, (uint16_t)len);
