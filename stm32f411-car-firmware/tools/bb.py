@@ -25,7 +25,7 @@ bb.py —— 黑匣子数据分析（100 Hz，每一个控制周期都在）
     · **逐周期抖动**：稳态段相邻样本变化量的 RMS（这是"抖不抖"的直接指标）
     · **振荡检测**：稳态段实测值的峰峰值 + 是否出现过零交叉
     · 输出饱和占比（打满 1.0 的时间比例）
-    · **里程两列**（odomL_mm / odomR_mm）：段内增量 + 末端累计值（P1 验收用）
+    · **里程两列**（odomL_cm / odomR_cm，单位 **cm**）：段内增量 + 末端累计值（P1 验收用）
     · **tag 分组**：一趟记录里跑了好几组参数时，按 tag 分组对比巡线指标
 
 ⚠️ 格式真相源 = src/blackbox.c 的 printf 格式串，见 tools/黑匣子格式.md。
@@ -47,7 +47,7 @@ except Exception:
 
 # ============================================================ 真实列格式
 # 固件倾倒：src/blackbox.c:161 表头 / src/blackbox.c:173-178 printf 格式串
-#   B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_mm,odomR_mm
+#   B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_cm,odomR_cm
 #
 # ⚠️ 数"列"的两种口径，别混（本仓库混过，写出过差一位的正则）：
 #     · **17 列** = 逗号切出来的字段总数，含行首那个字母 'B'；
@@ -70,8 +70,8 @@ except Exception:
 #   12  trkSteer    int16    ×1000     ÷1000 = 转向量，单位 m/s（±180 = ±0.18 m/s）
 #   13  trkBits     int16    位图      bit0=X1 … bit7=X8；0 = 全丢线
 #   14  tag         int16    组号      tag = 组号×1000 + kp×100（见 track.c:245）
-#   15  odomL_mm    int16    mm        左轮累计（从 O M 清零起），±32767 绕回
-#   16  odomR_mm    int16    mm        右轮累计
+#   15  odomL_cm    int16    cm        左轮累计（从 O M 清零起），±32767 绕回
+#   16  odomR_cm    int16    cm        右轮累计
 #
 # 🔴 顺序敏感正则的坑（本仓库踩过两次）：
 #    旧正则写死 8 列，固件扩到 15 列时后面 7 列直接被丢掉；
@@ -99,7 +99,7 @@ BB_RE = re.compile(
 
 # 尾组字段名，按固件列序（少了就补 0）
 _FIELD_TAIL = ('hdg10', 'yaw10', 'turn', 'trkErr', 'trkSteer', 'trkBits',
-               'tag', 'odomL_mm', 'odomR_mm')
+               'tag', 'odomL_cm', 'odomR_cm')
 # 全部 16 个数字字段（含核心 7 个），用于 namedtuple 与 CSV 表头
 _FIELD_ALL = ('t_ms', 'tgt', 'act', 'out', 'err', 'actR', 'outR') + _FIELD_TAIL
 
@@ -152,9 +152,9 @@ class BBRow(tuple):
     @property
     def tag(self):    return self[13]
     @property
-    def odomL(self):  return self[14]              # mm
+    def odomL(self):  return self[14]              # cm
     @property
-    def odomR(self):  return self[15]              # mm
+    def odomR(self):  return self[15]              # cm
 
     @property
     def group(self):
@@ -457,9 +457,9 @@ def report(runs):
         od = a['odom']
         if a['trk']['has_odom']:
             note = "   ⚠️ 两列全 0（没推车 / 刚发过 O M 清零）" if a['trk']['odom_all_zero'] else ""
-            print(f"    里程 odomL/R（cm）   段内 {od['dl']:+d} / {od['dr']:+d} mm"
-                  f"   末端累计 {od['l1']} / {od['r1']} mm"
-                  f"   （左右差 {od['l1'] - od['r1']:+d} mm）{note}")
+            print(f"    里程 odomL/R   段内 {od['dl']:+d} / {od['dr']:+d} cm"
+                  f"   末端累计 {od['l1']} / {od['r1']} cm"
+                  f"   （左右差 {od['l1'] - od['r1']:+d} cm）{note}")
             print(f"                   ⚠️ int16 上限 ±32767 cm ≈ ±327 m，超过才绕回（2026-10-04 起单位是 cm）")
         else:
             print(f"    里程 odomL/R（cm）   —（这段数据是 8 列老格式，没有 odom 列）")
