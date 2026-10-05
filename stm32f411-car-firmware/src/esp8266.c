@@ -78,6 +78,24 @@ void USART6_IRQHandler(void)
   }
 }
 
+/* ================================================================ AT 对话闸门
+ * 🔴 2026-10-05（非堵塞的**第 0 段**：先铺前提，不改连接流程本身）
+ *
+ *   为什么要有它：把"死等 AT 应答"改成"下次再来看看"（非堵塞）时会冒出两个抢线问题，
+ *   上次改非堵塞就是死在这里（改完再也连不上，退回 34bb579）：
+ *     ① **日志和 AT 指令共用 USART6**：让出 CPU 后，随便一行 printf 都会插进 AT 对话里；
+ *     ② **两个消费者抢同一个接收缓冲**：`esp_get_line()`（读 TCP 命令）会把 AT 应答吃掉，
+ *        于是 AT 对话永远等不到应答。
+ *   ⇒ 对话期间必须：日志改走 USART1（`g_uart6_silent`）+ `esp_get_line()` 一行都不交出去。
+ *   另外实测过模块的**迟到应答漏成了车命令**（串口里出现 `ERR 不认识的命令: +CWJAP:3`），
+ *   所以对话结束后还要再丢弃 `DIALOG_TAIL_MS` 这么久（尾巴字节）。
+ *   ⚠️ 兜底：这个开关要是漏了，日志会永远走串口、网页全哑 ⇒ `DIALOG_MAX_MS` 超时强清。*/
+#define DIALOG_TAIL_MS   200U
+#define DIALOG_MAX_MS    30000U
+static volatile uint8_t s_dialog     = 0U;   /* 1 = AT 对话进行中 */
+static uint32_t         s_dialog_t0  = 0U;   /* 对话开始时刻（兜底用）*/
+static uint32_t         s_dialog_end = 0U;   /* 对话结束时刻（尾巴窗口起点）*/
+
 static void rx_flush(void)
 {
   __disable_irq();
@@ -215,7 +233,7 @@ static void esp_hw_reset(void)
 }
 
 /* ================================================================ 连接流程 */
-static uint8_t esp_do_connect(void)
+static uint8_t esp_do_connect_inner(void)
 {
   char cmd[96];
 
@@ -324,6 +342,28 @@ static uint8_t esp_do_connect(void)
   return 0U;
 }
 
+/* 🔴 第 0 段：把整条连接流程包进"对话闸门"。
+ *   ⚠️ 这条流程**现在仍然是阻塞的**（第 1 段才改成状态机）；
+ *      第 0 段只把前提铺好，对用户可见的行为几乎不变。*/
+static uint8_t esp_do_connect(void)
+{
+  uint8_t r;
+
+  s_dialog       = 1U;
+  s_dialog_t0    = bsp_millis();
+  g_uart6_silent = 1U;      /* ① 日志改走 USART1：对话期间 USART6 上只能是 AT */
+  bsp_tx6_drain();
+
+  r = esp_do_connect_inner();
+
+  g_uart6_silent = 0U;      /* 🔴 必须还原，否则日志再也不走 WiFi（网页全哑）*/
+  s_dialog       = 0U;
+  s_dialog_end   = bsp_millis();
+  rx_flush();               /* ② 丢掉尾巴字节（含迟到应答），别让它变成"命令" */
+
+  return r;
+}
+
 /* ================================================================ 初始化 */
 uint8_t esp_hw_init(uint32_t baud)
 {
@@ -374,6 +414,15 @@ uint8_t esp_take_link_lost(void)
 /* ================================================================ 主循环任务 */
 void esp_task(void)
 {
+  /* 🔴 兜底（第 0 段）：对话闸门要是有条路径忘了还原，日志就永远走串口、网页全哑。
+   *    超过 DIALOG_MAX_MS 还挂着 ⇒ 强制复位并喊一声（正常永远不触发）。*/
+  if ((s_dialog != 0U) &&
+      ((int32_t)(bsp_millis() - s_dialog_t0) > (int32_t)DIALOG_MAX_MS)) {
+    s_dialog       = 0U;
+    g_uart6_silent = 0U;
+    printf("\r\n[WIFI] 对话标记超时，已强制复位（这是个 bug，请报告）\r\n");
+  }
+
   if (s_state == ESP_ST_ONLINE) {
     if (s_lost) {
       s_state    = ESP_ST_OFFLINE;
@@ -411,8 +460,15 @@ int esp_get_line(char *out, int maxlen)
 {
   uint16_t n = s_rx_len;
   int      got = 0;
+  uint8_t  drop;
 
   if ((out == NULL) || (maxlen < 2)) return 0;
+
+  /* 🔴 对话进行中、或刚结束的"尾巴窗口"：把缓冲吃掉，但**一行都不交出去**。
+   *    这一条就是"上次改非堵塞再也连不上"的解药：AT 应答绝不能被当车命令消化掉。*/
+  drop = (s_dialog != 0U) ||
+         ((s_dialog_end != 0U) &&
+          ((int32_t)(bsp_millis() - s_dialog_end) < (int32_t)DIALOG_TAIL_MS));
 
   while (s_rd < n) {
     char c = (char)s_rx[s_rd++];
@@ -426,12 +482,16 @@ int esp_get_line(char *out, int maxlen)
 
     if ((c == '\n') || (c == '\r')) {
       if (s_line_len > 0U) {
-        int i;
-        for (i = 0; (i < (int)s_line_len) && (i < (maxlen - 1)); i++) out[i] = s_line[i];
-        out[i]     = '\0';
-        s_line_len = 0U;
-        got        = 1;
-        break;
+        if (drop) {
+          s_line_len = 0U;          /* 吃掉这一行（AT 应答 / 尾巴字节 → 绝不交给命令解析器）*/
+        } else {
+          int i;
+          for (i = 0; (i < (int)s_line_len) && (i < (maxlen - 1)); i++) out[i] = s_line[i];
+          out[i]     = '\0';
+          s_line_len = 0U;
+          got        = 1;
+          break;
+        }
       }
     } else if (s_line_len < (sizeof(s_line) - 1U)) {
       s_line[s_line_len++] = c;
@@ -461,6 +521,7 @@ void esp_exit_passthrough(void)
    *  最后无论成功与否都把开关清 0（放在末尾，不提前返回，避免漏清）。
    *  ⚠️ 期间主循环被 `bsp_delay_ms` 占住（和原来一样）—— 这是有意的：
    *     那 1 秒里**调度器不跑、也不打日志**，正好是我们要的"干净窗口"。*/
+  uint8_t prev_silent = g_uart6_silent;   /* 对话闸门可能也置着 1 ⇒ 必须保存/还原 */
   g_uart6_silent = 1U;
   bsp_tx6_drain();
 
@@ -468,7 +529,7 @@ void esp_exit_passthrough(void)
   esp_tx("+++");
   bsp_delay_ms(1000);
 
-  g_uart6_silent = 0U;      /* 🔴 必须还原，否则日志再也不走 WiFi */
+  g_uart6_silent = prev_silent;   /* 🔴 还原（不是无条件清 0），否则日志再也不走 WiFi */
 
   s_state    = ESP_ST_OFFLINE;
   s_retry_at = bsp_millis() + 1000U;

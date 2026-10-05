@@ -279,14 +279,33 @@ check('  轻量路之前有 8 处失败返回（都必须在置位之前）',
 check('发 `+++` 前先置静默标志 + 等缓冲排空（否则日志插进 20ms 窗口 ⇒ 退不出透传）',
       bool(re.search(r'g_uart6_silent\s*=\s*1U;\s*\n\s*bsp_tx6_drain\(\);', _esp)),
       'esp_exit_passthrough 里没有"先静默 + 排空"')
-check('  静默标志在函数末尾还原（必须还原，否则日志再也不走 WiFi）',
-      bool(re.search(r'g_uart6_silent\s*=\s*0U;', _esp)))
+check('  静默标志会还原（`+++` 保存/还原；对话闸门用完清 0）',
+      bool(re.search(r'g_uart6_silent\s*=\s*prev_silent;', _esp)) and
+      bool(re.search(r'g_uart6_silent\s*=\s*0U;', _esp)),
+      '静默标志没还原 ⇒ 日志再也不走 WiFi（网页全哑）')
 check('  `+++` 前后都有延时（前静默 + 后静默各 ≥20 ms）',
       bool(re.search(r'bsp_delay_ms\(30\);\s*\n\s*esp_tx\("\+\+\+"\);\s*\n\s*bsp_delay_ms\(1000\);', _esp)),
       '+++ 的时序不对')
 check('日志分流认得静默标志（置位时强制走 USART1）',
       bool(re.search(r'g_uart6_silent\s*==\s*0U', (Path(__file__).resolve().parent / '..' / 'src' / 'bsp.c').read_text(encoding='utf-8'))),
       'bsp.c 的 _write 没看静默标志')
+
+print('\n=== 6c. 非堵塞第 0 段：AT 对话闸门（2026-10-05）')
+# 上次改非堵塞炸掉的两个抢线问题：① 日志插进 AT 对话；② 命令解析器把 AT 应答吃掉。
+# 第 0 段先铺前提：对话期间日志改道 + 命令解析器闭麦 + 尾巴窗口 + 超时兜底。
+check('连接流程被"对话闸门"包住（对话期间日志改走 USART1）',
+      bool(re.search(r's_dialog\s*=\s*1U;[\s\S]{0,200}?g_uart6_silent\s*=\s*1U;', _esp)),
+      '没有闸门 ⇒ 一旦改非堵塞，日志会插进 AT 对话里')
+check('  闸门退出时还原（日志改回 WiFi + 清对话标记 + 丢尾巴）',
+      bool(re.search(r'g_uart6_silent\s*=\s*0U;[^\n]*\n[^\n]*s_dialog\s*=\s*0U;[^\n]*\n'
+                     r'[^\n]*s_dialog_end\s*=\s*bsp_millis\(\);[^\n]*\n[^\n]*rx_flush\(\);', _esp)),
+      '闸门没有还原路径 ⇒ 日志可能永远走串口（网页全哑）')
+check('`esp_get_line` 在对话期间/尾巴窗口一行都不交出去',
+      bool(re.search(r'drop\s*=\s*\(s_dialog\s*!=\s*0U\)', _esp)) and 'if (drop)' in _esp,
+      'esp_get_line 没闭麦 ⇒ "改非堵塞再也连不上"的老毛病会回来')
+check('有兜底强清（对话标记超时 30 s 强制复位）',
+      bool(re.search(r'\(int32_t\)\(bsp_millis\(\)\s*-\s*s_dialog_t0\)\s*>\s*\(int32_t\)DIALOG_MAX_MS', _esp)),
+      '没有兜底 ⇒ 万一开关漏了，日志永远走串口、网页全哑')
 
 print('\n=== 7. 看门狗不能误杀"车自己开"的模式（2026-10-05 实测）')
 # 用户实测："G 1 之后 1.5 秒就被停车 + 上锁"。根因：看门狗靠"有没有收到给动力的命令"判活，
