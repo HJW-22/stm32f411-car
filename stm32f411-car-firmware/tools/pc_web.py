@@ -203,7 +203,8 @@ def link_liveness():
         log(f'*** 链路哑了：{silence_ms:.0f} ms 没收到任何一行，敲了 {_probe_misses} 次也不回'
             f'（阈值 {threshold} ms，未回执命令 {pending} 条）'
             f'⇒ 暂停下发**动力**命令（防命令积压、重连后被回放）；'
-            f'只读命令与 T 仍可发 ***')
+            f'判死期间**只放行 `{PROBE_CMD}`（读电池电压）**，'
+            f'其余命令 / 参数 / 查询一律拒绝 ***')
         broadcast({'t': 'car', 'connected': True, 'stale': True})
 
 
@@ -262,8 +263,9 @@ def send_to_car(text):
        为什么不"至少把 X 发出去"：链路已经不可用时，TCP 写**不会立刻报错**，
        命令只会被模块**积压**，等重连后回放 —— 那次实测里回放的第一条恰好是 X，
        它反而**把我加的保护锁解开了**，紧接着的 D 就让车转了起来。
-       ⇒ 链路死了就承认它死了：真正的停车由**车端 1500 ms 看门狗**负责
-          （它这时候必然已经触发并上锁）。桥接这边只负责**不再添乱**。"""
+       ⇒ 链路死了就承认它死了：真正的停车由**车端 1000 ms 看门狗**负责
+          （只认**串口**来的命令；车若在动，它这时候必然已经触发并上锁）。
+          桥接这边只负责**不再添乱**。"""
     global _car_sock
     with _lock:
         s = _car_sock
@@ -277,8 +279,9 @@ def send_to_car(text):
         hint = ('　⚠️ 遥测被你关掉了 ⇒ 车不再打周期行（不是坏了）：'
                 '点"遥测开关"或直接发 T 就能恢复。' if _state.get('telem_off') else '')
         return False, (f'链路哑了（{(time.time()-last_rx)*1000:.0f} ms 没收到车的回话）'
-                       f'：已暂停下发**动力**命令，防止命令积压后被回放。'
-                       f'车端看门狗会自己停车。只读命令（Q / K / I / E / ? / D）和 T 仍然可以发。' + hint)
+                       f'：网页已锁死 —— 只放行 `{PROBE_CMD}`（读电池电压），'
+                       f'其余命令 / 参数 / 查询一律拒绝（防命令积压后被回放）。'
+                       f'页面会每 2 秒自动发一次 `{PROBE_CMD}`，通了就自动恢复。' + hint)
     try:
         s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
     except OSError as e:

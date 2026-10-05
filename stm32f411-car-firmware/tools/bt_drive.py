@@ -50,7 +50,8 @@
     Z          归零（发 D 0 0）
 
 ⚠️ 安全：这个工具会让轮子转。发车前先确认车是架空还是落地、前方净空多少。
-   固件侧还有 CMD_DUTY_MAX（wifi_config.h）兜底，落地跑之前应改成 0.5。
+   固件侧还有 CMD_DUTY_MAX（wifi_config.h）兜底，现在是 1.0f（**不要再提"落地跑之前应改成 0.5"**：
+那会把本工具的前进 0.60 压到 0.50、Shift 的 0.96 也压到 0.50 —— 2026-10-05 用户决定保持 1.0）。
 """
 import argparse
 import ctypes
@@ -344,7 +345,7 @@ def main() -> int:
         return 2
 
     print('⚠️ 这个工具会让轮子转。先确认：车是架空还是落地？前方净空多少？')
-    print('   （固件侧 CMD_DUTY_MAX 现在是 1.0；落地跑之前应改回 0.5）')
+    print('   （固件侧 CMD_DUTY_MAX 保持 1.0：改成 0.5 会把 0.60/0.96 一起压到 0.50）')
     d = BtDrive(a.port, a.baud, a.speed, a.hb, a.turn, a.steer, a.q,
                 getattr(a, 'stop_n', 1))
     if not d.open():
