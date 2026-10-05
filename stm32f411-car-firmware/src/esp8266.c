@@ -127,9 +127,18 @@ static void rsp_snapshot(void)
  *    遥测、心跳灯全停 —— 现象就是"整机假死"。加了预算后最坏只占 3 s 就让出。
  *    AT 指令序列本身一个字节都没改。
  */
-#define ESP_CMD_BUDGET_MS   3000U
+#define ESP_CMD_BUDGET_MS        3000U    /* 短指令（AT / CWMODE / ATE0 / CIPSTA …）*/
+/* 🔵 2026-10-05：**长步骤**单独给预算。
+ *   起因（实测 22:57，DAP 复位后）：连续 6 次 `join ap`（5 次关联失败 + 1 次取 IP 失败），
+ *   约 3 分钟后才自己连上。查出来是这里：`AT+CWJAP` 标称等 20 s，**被 3000 ms 预算砍成 3 s**，
+ *   而且失败后代码会**紧接着把 CWJAP 再发一遍**（又只有 3 s）—— 关联路由器本来就要 3~6 s，
+ *   于是"路由器稍慢 ⇒ 两段都被砍 ⇒ 报 join ap"，下一轮重试又从硬复位+RESTORE 重来（约 13 s/轮）。
+ *   现在：关联 / 连服务器这两步用 10 s 预算，其余步骤仍是 3 s（主循环不会被长指令占住）。
+ *   ⚠️ 代价：WiFi 彻底连不上时，关联那一步最坏会占住主循环 ~20 s（两遍 × 10 s）。
+ *      要把它压到 ~10 s，就得去掉"CWJAP 连发两遍"那个兜底（那是另一处改动，没做）。*/
+#define ESP_CMD_BUDGET_LONG_MS   10000U
 
-static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
+static uint8_t esp_cmd_b(const char *cmd, const char *ack, uint32_t to_ms, uint32_t budget_ms)
 {
   uint8_t  busy_retry = 0U;
   uint32_t t0;
@@ -154,7 +163,7 @@ static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
     t0 = bsp_millis();
     for (;;) {
       if ((bsp_millis() - t0) >= to_ms) { rsp_snapshot(); return 2U; }
-      if ((bsp_millis() - t_begin) >= ESP_CMD_BUDGET_MS) { rsp_snapshot(); return 2U; }
+      if ((bsp_millis() - t_begin) >= budget_ms) { rsp_snapshot(); return 2U; }
 
       if (s_rx_len > 0U) {
         const char *p = (const char *)s_rx;
@@ -175,8 +184,14 @@ static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
     }
 
     /* busy 重试也受同一个预算约束，否则 5 次 × 300 ms 会再拖 1.5 s */
-    if ((bsp_millis() - t_begin) >= ESP_CMD_BUDGET_MS) { rsp_snapshot(); return 2U; }
+    if ((bsp_millis() - t_begin) >= budget_ms) { rsp_snapshot(); return 2U; }
   }
+}
+
+/* 默认预算的薄包装：短指令照旧只占 3 s */
+static uint8_t esp_cmd(const char *cmd, const char *ack, uint32_t to_ms)
+{
+  return esp_cmd_b(cmd, ack, to_ms, ESP_CMD_BUDGET_MS);
 }
 
 static uint8_t esp_at_test(void)
@@ -242,8 +257,8 @@ static uint8_t esp_do_connect(void)
    *      "WIFI GOT IP" —— 死等它必然超时（这就是加了静态 IP 后还报 "join ap" 的原因）。
    *    所以先等 "WIFI CONNECTED"（关联成功的直接证据），拿不到再退一步等 "OK"。*/
   sprintf(cmd, "AT+CWJAP=\"%s\",\"%s\"", WIFI_SSID, WIFI_PWD);
-  if ((esp_cmd(cmd, "WIFI CONNECTED", 20000U) != 0U) &&
-      (esp_cmd(cmd, "OK",             20000U) != 0U)) {
+  if ((esp_cmd_b(cmd, "WIFI CONNECTED", 20000U, ESP_CMD_BUDGET_LONG_MS) != 0U) &&
+      (esp_cmd_b(cmd, "OK",             20000U, ESP_CMD_BUDGET_LONG_MS) != 0U)) {
     strcpy(s_err, "join ap");
     return 4U;
   }
@@ -267,7 +282,7 @@ static uint8_t esp_do_connect(void)
 
   /* ---------- 连电脑上的 TCP 服务器 ---------- */
   sprintf(cmd, "AT+CIPSTART=\"TCP\",\"%s\",%s", WIFI_SRV_IP, WIFI_SRV_PORT);
-  if (esp_cmd(cmd, "CONNECT", 10000U) != 0U) { strcpy(s_err, "tcp conn"); return 5U; }
+  if (esp_cmd_b(cmd, "CONNECT", 10000U, ESP_CMD_BUDGET_LONG_MS) != 0U) { strcpy(s_err, "tcp conn"); return 5U; }
   bsp_delay_ms(200);
 
   /* ---------- 进透传 ---------- */
