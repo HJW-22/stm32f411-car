@@ -238,29 +238,19 @@ if _m and _mb:
     check(f'  空闲阈值 {_idle} ms ≥ 4×遥测周期（1000 ms）⇒ 容纳四次遥测全丢',
           3000 <= _idle <= 8000, f'idle={_idle}')
     check(f'  刚发过命令时更严（{_busy} ms，那时应该有回执）', 300 <= _busy <= _idle, f'busy={_busy}')
-# 🔴 2026-10-05 用户定：判死期间**只放行一条命令 = `B`（读电池电压）**，其余全锁。
-#    为什么是 B 而不是老的"一串只读命令"：① 它无参是**纯查询**，任何状态都可用；
-#    ② 它**不会像 T 那样把链路弄哑** ⇒ 以前那个"遥测关了 ⇒ 判死 ⇒ 连 T 都发不出去"
-#       的自锁死场景从根上消失；③ 它回的是"多少伏"，顺手回答"车活着吗/电池还有电吗"。
-check('链路哑了：除"读电池"外**全部拒发**（用户："什么都不能操控"）',
-      bool(re.search(r"if stale and text\.strip\(\) in STALE_ALLOW:", _pj)) and
-      bool(re.search(r"elif stale:", _pj)),
-      'send_to_car 里没有 STALE_ALLOW 放行分支')
-_allow = re.search(r'STALE_ALLOW = \{([^}]*)\}', _pj)
-check('放行清单只有 B（读电池），没有别的命令',
-      bool(_allow) and _allow.group(1).strip() == "'B'",
-      _allow.group(1) if _allow else '没找到 STALE_ALLOW')
-check('放行清单不含任何动力命令（L/R/V/U/G/A/F/Y 一个都不能有）',
-      bool(_allow) and not re.search(r"'[LRVUGAFY][^']*'", _allow.group(1)),
-      _allow.group(1) if _allow else '没找到 STALE_ALLOW')
-check('探针命令就是那条放行的命令（PROBE_CMD 必须在 STALE_ALLOW 里）',
-      bool(re.search(r"PROBE_CMD = 'B'", _pj)) and bool(_allow) and "'B'" in _allow.group(1),
-      'PROBE_CMD 与 STALE_ALLOW 不一致 ⇒ 判死时连探针都发不出去（永远出不来）')
+# 🔴 2026-10-06 用户改口径：**网页的命令畅通无阻** —— 判死只提示，不拦任何命令。
+#    （原来是"判死期间只放行 B"，实测把用户自己锁在门外；用户明确说不要这层限制。）
+check('链路判死时**不拦任何命令**（只提示 + 刷新页面状态）',
+      bool(re.search(r"if stale:\s*\n\s*log\(f'⚠️ 链路判死中，仍照发", _pj)) and
+      not re.search(r"elif stale:\s*\n\s*hint", _pj),
+      'send_to_car 里还有"判死就拒发"的分支 ⇒ 网页命令被拦')
+check('判死阈值（5 s 空闲）与探针还在（只用于提示/刷新）',
+      bool(re.search(r"STALE_IDLE_MS = 5000", _pj)) and bool(re.search(r"PROBE_CMD = 'B'", _pj)))
 check('判死之前先敲链路，连敲不响才判死',
       'PROBE_CMD' in _pj and bool(re.search(r"if _probe_misses < PROBE_GIVEUP:", _pj)),
       '没有"先敲后判死"逻辑')
-check('遥测被 T 关掉时提示说人话（不再让用户以为车坏了）',
-      "'telem_off'" in _pj and '遥测被你关掉了' in _pj)
+check('遥测被 T 关掉时不再会把人锁在门外（判死不拦命令了）',
+      not bool(re.search(r"elif stale:", _pj)))
 check('活性巡检线程已挂上', 'liveness_thread' in _pj and 'target=liveness_thread' in _pj)
 check('车端有静默的 `-` 命令（重同步用：必须无副作用、不回执）',
       bool(re.search(r"case '-':", _cmdc)))

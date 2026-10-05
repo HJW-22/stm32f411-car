@@ -273,15 +273,11 @@ def send_to_car(text):
         last_rx = _state['last_rx']
     if s is None:
         return False, '小车未连接'
-    if stale and text.strip() in STALE_ALLOW:
-        pass                      # 只读/救链路命令照发（否则"关遥测⇒判死⇒连 T 都不许发"自锁死）
-    elif stale:
-        hint = ('　⚠️ 遥测被你关掉了 ⇒ 车不再打周期行（不是坏了）：'
-                '点"遥测开关"或直接发 T 就能恢复。' if _state.get('telem_off') else '')
-        return False, (f'链路哑了（{(time.time()-last_rx)*1000:.0f} ms 没收到车的回话）'
-                       f'：网页已锁死 —— 只放行 `{PROBE_CMD}`（读电池电压），'
-                       f'其余命令 / 参数 / 查询一律拒绝（防命令积压后被回放）。'
-                       f'页面会每 2 秒自动发一次 `{PROBE_CMD}`，通了就自动恢复。' + hint)
+    # 🔴 2026-10-06（用户要求）：**网页的命令畅通无阻** —— 桥接不再因为"判死"而拒发任何命令。
+    #    判死（5 秒没遥测）只用来**提示**和刷新页面状态，不再拦命令。
+    #    ⚠️ 所以"命令积压后被回放"这一层保护没有了（用户明确说不需要）。
+    if stale:
+        log(f'⚠️ 链路判死中，仍照发: {text.strip()}')
     try:
         s.sendall((text.strip() + '\r\n').encode('utf-8', 'replace'))
     except OSError as e:

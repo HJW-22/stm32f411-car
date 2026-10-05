@@ -52,13 +52,21 @@ uint8_t  g_safe_lock    = 0U;     /* 🔴 第二轮：neutral-first 上锁 */
 static uint8_t s_neutral_l = 0U;
 static uint8_t s_neutral_r = 0U;
 
+/* 当前这条命令从哪条线来（`CMD_SRC_WIFI` / `CMD_SRC_SER`）——
+ * ⚠️ 前向声明：`lock_gate()` 要用它（定义在下面 wd_feed_* 之前）。*/
+static uint8_t s_cmd_src;
+
 /* 给动力命令用：上锁期间回一条明确提示，并告诉调用者"这条别执行"。
- * 返回 1 = 已上锁，命令被拒绝。 */
+ * 返回 1 = 已上锁，命令被拒绝。
+ * 🔴 2026-10-06（用户要求）：**WiFi 畅通无阻** —— 上锁只拦**串口**来的动力命令；
+ *    WiFi（网页）来的动力命令照常执行。上锁本身仍由串口的看门狗 / 链路丢失触发。*/
 static uint8_t lock_gate(const char *what) {
   if (!g_safe_lock)
     return 0U;
+  if (s_cmd_src == CMD_SRC_WIFI)
+    return 0U;                                  /* ← WiFi 不受上锁限制 */
   printf("ERR 已上锁（%s）—— 保护停车后必须先回中位：发 `X`，或 `L 0` + `R 0`\r\n", what);
-  printf("    （上锁期间 L/R/D/V/U/G 1/G W/A 1/F 1/N 一律拒绝；Y 与 M D 保留）\r\n");
+  printf("    （上锁期间**串口**的 L/R/D/V/U/G 1/G W/A 1/F 1/N 一律拒绝；Y 与 M D 保留）\r\n");
   return 1U;
 }
 
@@ -360,8 +368,7 @@ void cmd_handle(char *s, uint8_t src) {
     while ((*p == ' ') || (*p == '\t'))
       p++;
     if (g_safe_lock) { /* N L/R 把该轮 IN2 钉在 100% —— 也是给动力，一样拦 */
-      lock_gate("N 诊断");
-      break;
+      if (lock_gate("N 诊断")) break;
     }
     if ((*p == 'L') || (*p == 'l')) {
       g_duty_l = 1.0f;
@@ -385,8 +392,7 @@ void cmd_handle(char *s, uint8_t src) {
   case 'L':
     v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
     if (g_safe_lock && (v != 0.0f)) { /* 上锁：非零一律拒绝（中位放行，见上面的见证逻辑）*/
-      lock_gate("L 非零");
-      break;
+      if (lock_gate("L 非零")) break;
     }
     speed_enable(0); /* 开环命令 -> 自动退出速度环（否则会被立刻覆盖）*/
     g_duty_l = v;
@@ -402,8 +408,7 @@ void cmd_handle(char *s, uint8_t src) {
   case 'R':
     v = clampf((float)atof(s + 1), -CMD_DUTY_MAX, CMD_DUTY_MAX);
     if (g_safe_lock && (v != 0.0f)) {
-      lock_gate("R 非零");
-      break;
+      if (lock_gate("R 非零")) break;
     }
     speed_enable(0);
     g_duty_r = v;
@@ -434,8 +439,7 @@ void cmd_handle(char *s, uint8_t src) {
       float dr = clampf(g2[1], -CMD_DUTY_MAX, CMD_DUTY_MAX);
 
       if (g_safe_lock && ((dl != 0.0f) || (dr != 0.0f))) {
-        lock_gate("D 非零");
-        break;
+        if (lock_gate("D 非零")) break;
       }
       speed_enable(0); /* 与 L/R 一致：开环驾驶要退出速度环 */
       g_duty_l = dl;
@@ -557,8 +561,7 @@ void cmd_handle(char *s, uint8_t src) {
   case 'V': /* V <m/s>  闭环：两轮按这个速度走 */
   {
     if (g_safe_lock && ((float)atof(s + 1) != 0.0f)) { /* 闭环给速度 = 给动力 */
-      lock_gate("V 非零");
-      break;
+      if (lock_gate("V 非零")) break;
     }
     float mps = (float)atof(s + 1);
     if (mps > 3.0f)
@@ -588,8 +591,7 @@ void cmd_handle(char *s, uint8_t src) {
         q++;
       q++; /* 跳过 L|R|B */
       if (g_safe_lock && (atof(q) != 0.0)) {
-        lock_gate("U 非零");
-        break;
+        if (lock_gate("U 非零")) break;
       }
     }
     if (parse_sub(s + 1, &cps, 0) != 0) { /* 解析 "L|R|B <counts/s>" */
