@@ -101,7 +101,21 @@ void sched_dump(void)
   }
   printf("  主循环一轮: 最长 %u us（本轮 %u us）\r\n",
          (unsigned)g_loop_us_max, (unsigned)g_loop_us_last);
-  printf("  1 秒内任务总执行时间 ≈ %u us（占空比 %.0f%%）\r\n",
-         (unsigned)us_total, (double)us_total / 10.0);
+  /* 🔴 2026-10-06 修：原来把"开机以来的累计时间"当成"1 秒内"打印，还多除了 10
+   *    （=错 1000 倍，实测打出过 14271259%）。
+   *    正确算法：每个任务"每秒跑多少次 × 平均每次耗时"，加起来 = 每秒 CPU 占用。
+   *      · 每秒次数 = 1000 / period_ms
+   *      · 占空比   = 每秒耗时 / 1e6 × 100 = 每秒耗时 / 10000 */
+  {
+    double per_sec_us = 0.0;
+    for (i = 0; i < g_task_n; i++) {
+      sched_task_t *t = &g_tasks[i];
+      uint32_t avg = (t->n > 0U) ? (t->sum_us / t->n) : 0U;
+      if (t->period_ms == 0U) continue;
+      per_sec_us += ((double)avg) * 1000.0 / (double)t->period_ms;
+    }
+    printf("  CPU 占用 ≈ %.0f us / 秒（占空比 %.1f%%）  开机累计 %u us / %u 次\r\n",
+           per_sec_us, per_sec_us / 10000.0, (unsigned)us_total, (unsigned)cnt_total);
+  }
   printf("----------------------\r\n");
 }
