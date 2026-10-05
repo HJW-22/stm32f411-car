@@ -56,6 +56,16 @@ input:focus,button:focus{outline:1px solid var(--blue)}
   color:#cfe4ff;text-decoration:none;background:#1f6feb22;white-space:nowrap}
 .navlink:hover{background:#1f6feb33}
 .pill{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font:12px var(--mono);color:var(--dim)}
+/* 🔋 电池显示（头部状态栏，右上角一带）：图标 = 纯 CSS 外框 + 按百分比填充的内块，
+   百分数 + 颜色（绿 / 黄 / 红）与悬停 title 都由 setBattery() 写。
+   没有新鲜数据时整体灰色 + `--%`（见 setBattery 的注释）。*/
+.bat{display:inline-flex;align-items:center;gap:6px}
+.bat .bicon{position:relative;width:22px;height:11px;border:1.5px solid currentColor;
+  border-radius:2.5px;padding:1px;flex:none;box-sizing:border-box;color:var(--dim)}
+.bat .bicon::after{content:'';position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;
+  background:currentColor;border-radius:0 1px 1px 0}          /* 正极那个小凸起 */
+.bat .bicon > i{display:block;height:100%;width:0;border-radius:1px;background:currentColor}
+.bat > b{font:12px var(--mono)}
 .dot{width:10px;height:10px;border-radius:50%;background:#6e7681;display:inline-block}
 .dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .dot.car{background:var(--blue);box-shadow:0 0 8px var(--blue)}
@@ -188,7 +198,15 @@ table.t th{color:var(--dim);font-weight:400}
   <h1>小车控制台</h1>
   <span class="pill"><span class="dot" id="dot_web"></span> 桥接</span>
   <span class="pill"><span class="dot" id="dot_car"></span> <span id="car_txt">小车未连接</span></span>
-  <span class="pill">VBAT <b id="h_vbat" class="mono">—</b> V</span>
+  <!-- 🔋 电池：图标 + 百分数（悬停 = 当前电压）。数据**只走已有的遥测通路**
+       （/events 的 telem 与 /state 快照里的 last_telem.vbat）—— 不新增 HTTP 请求、
+       不新增定时器，由 onTelem() / setStale() / 已有那条 500 ms 计时器更新（见 setBattery）。
+       h_vbat 仍旧保留（只放电压数字，隐藏）—— 老代码与自测还在读它。 -->
+  <span class="pill bat" id="bat_pill" title="VBAT = -- V">
+    <span class="bicon" id="bat_icon" aria-hidden="true"><i id="bat_fill"></i></span>
+    <b id="bat_pct">--%</b>
+    <b id="h_vbat" class="mono" style="display:none">—</b>
+  </span>
   <span class="pill">遥测 <b id="h_age" class="mono">—</b></span>
   <span class="pill" id="h_ver">页面 —</span>
   <div class="hero">
@@ -330,6 +348,34 @@ const CPR = 1456;           // 编码器 counts/转（board.h）
 const CPS_PER_MPS = 7130.3; // speed.h SPD_COUNTS_PER_MPS
 const TRK_STEER_MAX = 0.18; // track.c（饱和判定用）
 
+// ---------------------------------------------------------------- 🔋 电池显示
+/* 手机那样的"图标 + 百分数"，鼠标悬停 = 当前电压（原生 title，形如 `VBAT = 10.42 V`）。
+   ⚠️ 数据**只走页面已有的那条状态通路**：/events 的 {t:'telem', vbat} 与 /state 快照里的
+      last_telem.vbat —— 桥接从车的遥测行 `VBAT=10.42 V` 解析出来，单位伏特、float。
+      **没有新增任何 HTTP 请求、也没有新增定时器**：更新点是 onTelem()（遥测，含快照）、
+      setStale() 与 onCarDown()，再加上原来那条 500 ms 的"遥测多旧"计时器。*/
+const BAT_FULL = 12.60, BAT_EMPTY = 9.60;   // 3S 锂电：12.60 V ⇒ 100%，9.60 V ⇒ 0%，中间线性插值
+const BAT_GREEN = 11.25;                    // 电压 ≥ 11.25 V ⇒ 绿
+const BAT_YELLOW = 10.20;                   // 10.20 ~ 11.25 V ⇒ 黄；< 10.20 V ⇒ 红
+/* 没有新鲜数据（链路判死，或遥测超过 3 s 没来）⇒ 显示 `--%` + 灰色，**绝不残留上一次的值**。
+   传进来的不是有限数（null / undefined / NaN）就按"没有新鲜数据"处理。*/
+function setBattery(vbat){
+  const pill = $('bat_pill'), icon = $('bat_icon'), fill = $('bat_fill'), pct = $('bat_pct');
+  const fresh = (typeof vbat === 'number') && isFinite(vbat);
+  let txt = '--%', col = 'var(--dim)', w = '0%', title = 'VBAT = -- V（没有新鲜遥测）';
+  if (fresh){
+    const p = Math.max(0, Math.min(100, (vbat - BAT_EMPTY) / (BAT_FULL - BAT_EMPTY) * 100));
+    txt = Math.round(p) + '%';          // 整数 + %
+    col = vbat >= BAT_GREEN ? 'var(--acc)' : (vbat >= BAT_YELLOW ? 'var(--warn)' : 'var(--err)');
+    w = p.toFixed(1) + '%';
+    title = 'VBAT = ' + vbat.toFixed(2) + ' V';   // 悬停 = 当前电压（两位小数）
+  }
+  if (pct){ pct.textContent = txt; pct.style.color = col; }
+  if (fill) fill.style.width = w;
+  if (icon) icon.style.color = col;
+  if (pill) pill.title = title;
+}
+
 // ---------------------------------------------------------------- 日志
 const logEl = $('log');
 function logLine(kind, text){
@@ -417,9 +463,12 @@ function send(cmd, ackEl){
   for (const [re, why] of DANGER){
     if (re.test(cmd)){ logLine('err', `⛔ 已拦下「${cmd}」：${why.replace(/\*\*/g,'')}`); return false; }
   }
-  /* 🔴 2026-10-05：链路判死期间，**除"读电池"外一律不发**（用户："什么都不能操控"）。
+  /* 🔴 2026-10-05：链路判死期间，**页面这一侧**除"读电池"外一律不发（用户："什么都不能操控"）。
    *    ⚠️ 拦在这里而不是桥接里 —— 这样用户在命令台能**看见自己为什么发不出去**，
-   *       而不是"点了没反应"。两处都拦（桥接那份见 pc_web.py 的 STALE_ALLOW）。*/
+   *       而不是"点了没反应"。
+   *    ⚠️ 2026-10-06：**桥接那一侧已经彻底不拦了**（用户："网页命令畅通无阻"，
+   *       pc_web.py 里原来那份判死放行名单 STALE_ALLOW 已删）⇒ "判死只发 B"这条限制
+   *       现在**只由本页守着**。*/
   if (carStale && cmd.toUpperCase() !== STALE_CMD){
     logLine('err', `🔌 链路中断中，只能发「${STALE_CMD}」（读电池）—— 其余等链路恢复`);
     return false;
@@ -693,6 +742,7 @@ function setStale(v){
   const ov = $('staleover'); if (ov) ov.className = 'staleover' + (v ? ' on' : '');
   if (v){
     staleN = 0;
+    setBattery(null);            /* 🔋 判死 = 没有新鲜遥测 ⇒ 电池立刻回落 `--%` 灰，不留旧值 */
     logLine('err', '🔌 链路中断：车 5 秒没回话 —— 网页已锁死，只可读电池电压');
     probeNow(false);                                            /* 立刻试一次 */
     if (staleTimer) clearInterval(staleTimer);
@@ -722,6 +772,7 @@ function setCar(v, addr){
 /* 车掉线 ⇒ 提示重新操作（车端看门狗已停车并上锁）。*/
 function onCarDown(){
   setCarLock(false);             /* 链路断了就不知道车端状态了，等它自己报 */
+  setBattery(null);              /* 🔋 车都掉线了 ⇒ 电池显示 `--%`，绝不残留上一次的电压 */
   logLine('err', '⚠️ 小车失联：车端看门狗会停车并上锁。恢复后再操作。');
 }
 /* 车端锁状态：从 `Q` 的回读里解析（末行 `保护 锁=ON/OFF`）。
@@ -753,7 +804,9 @@ function connect(){
                         /* 🔴 判死/恢复都从这一条事件来（桥接的 link_liveness 推的）*/
                         setStale(!!m.connected && !!m.stale);
                         logLine('sys', m.connected ? '小车已连接' : '小车断开'); return; }
-    if (m.t === 'telem'){ onTelem(m); setStale(false); return; }   /* 遥测就是"喂网页这条狗"的东西 */
+    if (m.t === 'telem'){ setStale(false); onTelem(m); return; }   /* 遥测就是"喂网页这条狗"的东西 */
+    /*   ⚠️ 顺序：先 setStale(false) 再 onTelem() —— 否则"刚恢复"的第一条遥测会被
+     *   onTelem 里的 `!carStale` 判据当成判死中，电池要等下一秒才亮（看着像卡了一下）。*/
     if (m.t === 'tx'){ return; }                       // TX 我们本地已经打过
     if (m.t === 'key'){ logLine('sys', `按键 ${m.from} → ${m.to}（raw=${m.raw}）`); return; }
     if (m.t === 'line'){ if (auditOn) auditLines.push(m.line); bbMount(m.line);
@@ -766,7 +819,10 @@ connect();
 const hist = { l: [], r: [] };
 function onTelem(m){
   lastTelemAt = performance.now();
-  if (m.vbat !== undefined) $('h_vbat').textContent = m.vbat.toFixed(2);
+  /* 🔋 电池：跟遥测同一个回调更新（h_vbat 只留数字，页面显示的是图标 + 百分数）。
+     判死中或这条没带电压 ⇒ 当"没有新鲜数据"，回落 `--%` 灰 —— 不残留上一次的值。*/
+  if (m.vbat !== undefined && !carStale){ $('h_vbat').textContent = m.vbat.toFixed(2); setBattery(m.vbat); }
+  else setBattery(null);
   const lr = (m.encl / CPR * 60), rr = (m.encr / CPR * 60);
   $('t_lrpm').textContent = lr.toFixed(0);
   $('t_rrpm').textContent = rr.toFixed(0);
@@ -790,6 +846,9 @@ function onTelem(m){
 setInterval(() => {
   const age = lastTelemAt ? (performance.now() - lastTelemAt) : Infinity;
   $('h_age').textContent = !lastTelemAt ? '—' : (age < 3000 ? (age/1000).toFixed(1) + ' s 前' : '⚠️ ' + (age/1000).toFixed(0) + ' s 无数据');
+  /* 🔋 遥测超过 3 s 没来（与上面同一个判据）⇒ 电池回落 `--%` 灰。
+     用的就是这条**已有**的 500 ms 计时器 —— 没新增定时器。*/
+  if (age > 3000) setBattery(null);
 }, 500);
 
 // ---------------------------------------------------------------- 画曲线
