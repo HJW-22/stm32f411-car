@@ -44,7 +44,6 @@ float g_duty_l = 0.0f;    /* 左轮命令 -1.0 ~ +1.0 */
 float g_duty_r = 0.0f;    /* 右轮命令 */
 uint8_t g_telemetry = 1U; /* 1 = 每秒打印一次状态 */
 
-
 /* 调参模式（见 task_tune）：1 = 开。
  * 报文以 'T' 开头，跟 1 Hz 遥测的 '[' 区分得开，PC 脚本好抓。*/
 
@@ -223,10 +222,10 @@ void link_guard_stop(void) {
  *       不能用当前占空比逐帧递减：闭环下速度环会把降下去的那点顶回来，越收越慢。
  *     · `s_ramp_cmd_l/r` = **记录下来的完整命令值**，只用于区分"开环 / 闭环"，
  *       以及斜坡结束后把速度环目标清零（否则锁着的时候还残留目标）。*/
-static uint8_t  s_ramp_on = 0U;
+static uint8_t s_ramp_on = 0U;
 static uint32_t s_ramp_t0 = 0U;
-static float    s_ramp_all_l = 0.0f, s_ramp_all_r = 0.0f; /* 斜坡起点 = 触发时的实际占空比 */
-static float    s_ramp_cmd_l = 0.0f, s_ramp_cmd_r = 0.0f; /* 记录的命令值（开环 duty / 闭环 m/s）*/
+static float s_ramp_all_l = 0.0f, s_ramp_all_r = 0.0f; /* 斜坡起点 = 触发时的实际占空比 */
+static float s_ramp_cmd_l = 0.0f, s_ramp_cmd_r = 0.0f; /* 记录的命令值（开环 duty / 闭环 m/s）*/
 
 void failsafe_ramp_abort(void) {
   /* ⚠️ 这里**不能**因为"没有斜坡在跑"就提前 return：
@@ -269,11 +268,13 @@ static void failsafe_ramp_start(void) {
 }
 
 /* 1 ms 推进（task_enc 调用）。返回 1 = 斜坡还在进行 */
-uint8_t failsafe_ramp_active(void) { return s_ramp_on; }
+uint8_t failsafe_ramp_active(void) {
+  return s_ramp_on;
+}
 
 void failsafe_ramp_tick(void) {
   uint32_t el;
-  float    k;
+  float k;
 
   if (!s_ramp_on)
     return;
@@ -318,8 +319,8 @@ void watchdog_stop(void) {
 }
 
 void failsafe_release(void) {
-  failsafe_ramp_abort();   /* 人按了 X ⇒ 立刻硬停，不等斜坡 */
-  failsafe_clear_lock();   /* X 本身就是"两轮同时回中位" ⇒ 直接清锁 */
+  failsafe_ramp_abort(); /* 人按了 X ⇒ 立刻硬停，不等斜坡 */
+  failsafe_clear_lock(); /* X 本身就是"两轮同时回中位" ⇒ 直接清锁 */
 }
 
 /* ---------------------------------------------------------------- ADC1: PB0 按键梯田 + PB1 电池 */
@@ -415,17 +416,17 @@ int main(void) {
 
   printf("\r\n\r\n");
   printf("========================================\r\n");
-  printf(" STM32F411 校赛小车扩展板 · 固件 v0.4（可运行时调参版）\r\n");
+  printf(" STM32F411 校赛小车扩展板\r\n");
   printf("========================================\r\n");
   printf(" SYSCLK : %lu Hz (HSE 25MHz, PLLM=25 N=200 P=2)\r\n", (unsigned long)HAL_RCC_GetHCLKFreq());
   printf(" HCLK   : %lu Hz\r\n", (unsigned long)HAL_RCC_GetHCLKFreq());
   printf(" PCLK1  : %lu Hz\r\n", (unsigned long)HAL_RCC_GetPCLK1Freq());
   printf(" PCLK2  : %lu Hz\r\n", (unsigned long)HAL_RCC_GetPCLK2Freq());
-  printf(" UART1  : %lu bps  (PA9/PA10 = 蓝牙 JDY-31 + 调试)\r\n", (unsigned long)BT_BAUD);
-  printf(" WiFi   : USART6 115200 -> %s:%s\r\n", WIFI_SRV_IP, WIFI_SRV_PORT);
-  printf(" 注意   : WeAct 板载 KEY 已物理拆除，PA0 只作右电机 IN2\r\n");
+  printf(" 遥控(UART1)  : %lu bps  (PA9/PA10 = DAP_Link串口)\r\n", (unsigned long)BT_BAUD);
+  printf(" 调试(USART6) : %lu bps (PA11/PA12/PA15 =ESP8266WIFI)  -> %s:%s\r\n", (unsigned long)ESP_BAUD,
+         WIFI_SRV_IP, WIFI_SRV_PORT);
   printf("----------------------------------------\r\n");
-  printf("\r\n>>> 系统就绪。电机占空比 0（滑行）。\r\n");
+  printf("\r\n>>> 系统就绪<<<\r\n");
 
   /* WiFi 调试通道：只初始化，真正的连接在 esp_task() 里做（失败不影响行车）*/
   esp_hw_init(WIFI_UART_BAUD);
@@ -443,20 +444,20 @@ int main(void) {
 
     /* --- 收 TCP 命令（放在调度之后：先保证控制环准时，再处理命令）--- */
     /* 🔴 2026-10-05：命令来源**必须分开传**（`CMD_SRC_WIFI` / `CMD_SRC_SER`）——
-     *    看门狗只认**串口**那条线的命令（用户决定：`wifi` 一刀切死，不喂狗）。
+     *    看门狗只认**串口**那条线的命令（用户决定：WiFi 一刀切死，不喂狗）。
      *    见 cmd.c 的 cmd_handle()。*/
     while (esp_get_line(line, (int)sizeof(line))) {
       cmd_handle(line, CMD_SRC_WIFI);
     }
 
-    /* --- 🔴 2026-10-04 加：也收**串口（USART1 / DAP 虚拟串口）**来的命令 ---
+    /* --- 🔴 2026-10-04 加：也收**蓝牙（JDY-31 / USART1）**来的命令 ---
      * 为什么要它：ESP8266 那条路依赖"PC 的桥接服务活着 + TCP 通"，
      * 一旦其中任何一环出问题（桥接挂了、跨频段被挡），**车就完全没法控制**，
      * 而且分不清是车的问题还是网的问题。
-     * 串口这条是**独立链路**（PC 直接开 COM 口），用来交叉验证：
-     *   串口能控、WiFi 不能 ⇒ 问题在 ESP/网络那一侧，不在车
-     *   两条都不行          ⇒ 问题在车
-     * 🔴 2026-10-05：这条是**唯一**的驾驶链路，也是**唯一**喂看门狗的路。*/
+     * 蓝牙这条是**独立链路**（PC 直接开 COM 口），用来交叉验证：
+     *   蓝牙能控、WiFi 不能 ⇒ 问题在 ESP/网络那一侧，不在车
+     *   两条都不行        ⇒ 问题在车
+     * 🔴 2026-10-05：这条是**唯一**的驾驶链路（DAP 虚拟串口），也是**唯一**喂看门狗的路。*/
     while (bsp_rx1_get_line(line, (int)sizeof(line))) {
       cmd_handle(line, CMD_SRC_SER);
     }
@@ -489,7 +490,7 @@ int main(void) {
       }
     }
 
-    /* TODO：十字直行 / 脱线找回 / 终点门控 / 绕障状态机（见 交接/控制架构.md §四 实施计划 P2/P3/P4/P6）*/
+    /* TODO v0.4：十字直行 / 脱线找回 / 终点门控 / 绕障状态机（见 控制架构-2026-10-02.md）*/
   }
 }
 
