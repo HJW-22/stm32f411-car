@@ -30,10 +30,13 @@
 
 /* ---- 🔴 2026-10-04 指令看门狗的状态（说明见 app.h）---- */
 uint32_t g_last_cmd_ms  = 0;
+/* 🔴 2026-10-06：看门狗只管串口 —— 见 app.h 的说明。0=停/中位 · 1=串口在开 · 2=WiFi 在开 */
+uint8_t  g_power_src    = 0U;
 uint32_t g_cmd_count    = 0;
 uint32_t g_wd_ms        = 1000U;  /* 🔴 2026-10-05：1500 → **1000**（用户定）。
                                    * 配 bt_drive.py 的 300 ms 重复 ⇒ 3.3 倍余量。
-                                   * ⚠️ 只认**串口**来的命令（见 s_cmd_src）。*/
+                                   * ⚠️ **只管串口**（见 s_cmd_src / g_power_src）
+                                   *    —— WiFi 发的动力不受看门狗管。*/
 uint8_t  g_wd_tripped   = 0U;
 uint32_t g_ramp_stop_ms = 150U;   /* 🔴 第二轮：保护停车的斜坡时长（M Z <ms>）*/
 uint32_t g_link_stop_tick = 0U;
@@ -128,9 +131,12 @@ static uint8_t s_cmd_src = CMD_SRC_WIFI;
 
 /* 通用喂狗：只在"确实有动力在输出" **且 命令来自串口** 时才喂。
  *  查询 / 中位 / 被拒绝的命令都不会走到这里 ⇒ 不喂。
- *  🔴 2026-10-05：加了来源判断 —— WiFi 来的命令**永远不喂狗**，
- *     这样"网页点什么最多让车动 1 秒（然后被看门狗停）"，而串口不受影响。*/
+ *  🔴 2026-10-06 **分割开**（用户定的）：看门狗**只管串口**。
+ *     · 串口发动力 ⇒ g_power_src=1 ⇒ 受管（1 秒没命令 ⇒ 斜坡停车+上锁）
+ *     · WiFi 发动力 ⇒ g_power_src=2 ⇒ **完全不受管**，想跑多久跑多久
+ *       （链路断了由网页侧兜底：5 秒没遥测 ⇒ 整页锁死）*/
 static void wd_feed_if_power(void) {
+  g_power_src = (s_cmd_src == CMD_SRC_SER) ? 1U : 2U;
   if ((s_cmd_src == CMD_SRC_SER) && wd_power_on())
     g_last_cmd_ms = HAL_GetTick();
 }
@@ -141,6 +147,7 @@ static void wd_feed_if_power(void) {
  *  · 被拒绝 / 参数是 0 / 没开起来 ⇒ feed=0 ⇒ 不喂（该停就停）
  *  🔴 2026-10-05：同样只认**串口**来源。*/
 static void wd_feed_after(uint8_t feed) {
+  if (feed) g_power_src = (s_cmd_src == CMD_SRC_SER) ? 1U : 2U;
   if (feed && (s_cmd_src == CMD_SRC_SER))
     g_last_cmd_ms = HAL_GetTick();
 }
@@ -1038,7 +1045,7 @@ void cmd_handle(char *s, uint8_t src) {
         g_wd_ms = ms;
       }
       printf("OK  指令看门狗 = %lu ms（0 = 关；默认 1000 = 1 秒。"
-             "⚠️ 只认**串口**来的命令 —— WiFi 的命令不喂狗）\r\n",
+             "⚠️ 只管**串口**：串口发的动力掉线会斜坡停车+上锁；WiFi 发的动力**不受管**）\r\n",
              (unsigned long)g_wd_ms);
       if (failsafe_locked())
         printf("    ⚠️ 当前**已上锁**：只认中位（X 或 L0 + R0），动力命令一律拒绝\r\n");
@@ -1102,7 +1109,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  M 1 / M 0   调参模式 开/关（每 %u ms 一条）\r\n", (unsigned)TUNE_PERIOD_MS);
       printf("  M D         死区自测（⚠️ 轮子会转，必须先架空！）\r\n");
       printf("  M W <ms>    指令看门狗超时（默认 1000；占空比非零却没命令就停车+上锁）\r\n");
-      printf("              ⚠️ 只认**串口**来的命令（WiFi 的命令照常执行但不喂狗）\r\n");
+      printf("              ⚠️ 只管**串口**：WiFi 发的动力不受看门狗管（一直做）\r\n");
       printf("  M Z <ms>    保护停车的斜坡时长（默认 150；0 = 硬停。X 急停始终硬停）\r\n");
       printf("  ---- 运行时改参数（不用重烧）----\r\n");
       printf("  M F <ff>    速度环前馈（默认 0.41）\r\n");
