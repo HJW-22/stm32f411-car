@@ -34,6 +34,12 @@ button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);bor
   padding:7px 11px;font-size:13px;cursor:pointer;font-family:inherit}
 button:hover{border-color:#3d4a57;background:#222b35}
 button:disabled{opacity:.45;cursor:not-allowed}
+/* 🔴 2026-10-07（用户："在右上角点击按钮跳转完页面，右上角的按钮轮廓不见了"）：
+   本页**漏了 .navlink 的样式**（仪表盘/调试台那两页有）⇒ 右上角"← 仪表盘 / 🔧 调试台 →"
+   两个链接没有边框轮廓，看着像普通文字。 */
+.navlink{border:1px solid #1f6feb66;border-radius:8px;padding:7px 12px;font-size:13px;
+  color:#cfe4ff;text-decoration:none;background:#1f6feb22;white-space:nowrap}
+.navlink:hover{background:#1f6feb33}
 /* 🔴 按钮规范（2026-10-05 统一）：**按角色命名**，不再按颜色各写各的。
      用户："每个按钮都是独特的，太杂乱" ⇒ 现在只有四类：
        primary  蓝 = 主要动作（应用 / 开始对账 / 倒出数据 / 发送）
@@ -208,13 +214,12 @@ table.t th{color:var(--dim);font-weight:400}
 <main>
   <!-- 第 1 列（跨两行）：调参 · 防撞/避障 · 闭环/里程 · 黑匣子/扫参 -->
   <div class="col" style="grid-column:1">
-    <section class="card">
+    <section class="card" style="flex:1.35 1 0">
       <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环</span></h2>
       <div class="tabs">
         <button class="active" data-ltab="spd">速度环</button>
         <button data-ltab="trk">巡迹环</button>
         <button data-ltab="turn">转向环</button>
-        <button data-ltab="p4">脱线找回</button>
       </div>
 
       <div class="panel active" data-lpanel="spd">
@@ -247,13 +252,10 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="btnrow" style="margin-top:8px">
           <div class="ledrow" title="巡线转向限幅 m/s。默认**自动**跟基础速度成比例（0.9 × base），一旦手动改过就不再自动"><label class="small dim">限幅</label><input type="number" id="mlm" value="0.405" step="0.005" min="0.02" max="1"></div>
           <div class="ledrow" title="巡线转向斜率 m/s²。默认**自动**跟基础速度成比例（36 × base）"><label class="small dim">斜率</label><input type="number" id="msl" value="16.2" step="0.5" min="0.5" max="120"></div>
-          <div class="ledrow" title="数到第几条黑横带就停（一圈实际 4 条；停在起始线是 3）"><label class="small dim">数到第几条停</label><input type="number" id="mxs" value="3" step="1" min="1" max="9"></div>
-          <div class="ledrow" title="陀螺领弯 K：舵(m/s) per 横摆率(°/s)。0 = 关（默认 0.0007）"><label class="small dim">陀螺领弯K</label><input type="number" id="myk" value="0.0007" step="0.0001" min="0" max="0.01"></div>
-          <div class="ledrow" title="丢线超过这么久还没找回来就停车（ms，默认 1500）"><label class="small dim">丢线停</label><input type="number" id="mls" value="1500" step="100" min="100" max="5000"></div>
         </div>
         <div class="btnrow" style="margin-top:8px">
           <button id="apply_trk" class="primary" title="发 G K &lt;kp&gt; &lt;kd&gt; + G S &lt;m/s&gt;">应用 PID·速度</button>
-          <button id="apply_trk2" class="primary" title="依次发 M L &lt;限幅&gt; · M S &lt;斜率&gt; · M X &lt;n&gt; · M Y &lt;K&gt;">应用限幅/判据</button>
+          <button id="apply_trk2" class="primary" title="发 M L &lt;限幅&gt; &lt;斜率&gt;（限幅/斜率默认自动跟 base；手动设过就不再自动）">应用限幅/斜率</button>
           <button id="read_trk" title="把页面值写回一次 + 发 Q 拿真实值">回读</button>
           <button id="track_on" class="success" aria-label="G 1 开始巡线" title="发 G 1（车会立刻跑）">开始巡线</button>
           <button id="track_off" class="danger" aria-label="G 0 停巡线" title="发 G 0">停止巡线</button>
@@ -280,28 +282,18 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="ack" id="ack_turn">—</div>
       </div>
 
-      <div class="panel" data-lpanel="p4">
-        <div class="rb unknown" id="rb_p4">固件当前值：未回读</div>
-        <div class="btnrow">
-          <div class="ledrow" title="自旋差速（m/s，默认 0.13）。下限是电机死区 ~0.10"><label class="small dim">自旋</label><input type="number" id="p4s" value="0.13" step="0.01" min="0.05" max="0.6"></div>
-          <div class="ledrow" title="一级：外侧 X1/X8 触线后蠕动进线的速度（m/s，默认 0.11）"><label class="small dim">一级</label><input type="number" id="p4s1" value="0.11" step="0.01" min="0.05" max="0.6"></div>
-          <div class="ledrow" title="捕获确认后对称阻尼几拍（默认 3 ⇒ 前 2 拍真阻尼 = 20 ms）"><label class="small dim">阻尼拍</label><input type="number" id="p4n" value="3" step="1" min="1" max="10"></div>
-          <div class="ledrow" title="转过这么多度还没找到线就放弃停车（默认 100）"><label class="small dim">上限°</label><input type="number" id="p4d" value="100" step="10" min="30" max="720"></div>
-        </div>
-        <div class="btnrow" style="margin-top:8px">
-          <button id="p4_set" class="primary" aria-label="应用 P4 参数" title="发 M G &lt;自旋&gt; &lt;一级&gt; &lt;阻尼拍&gt; &lt;上限°&gt;">应用 P4 参数</button>
-          <button id="p4_read" aria-label="回读 P4" title="发 Q，读「脱线找回 P4」那一行（含找回/放弃次数）">回读</button>
-        </div>
-        <div class="ack" id="ack_p4">—</div>
-      </div>
     </section>
 
     <section class="card">
-      <h2>防撞 / 避障 <span class="cmd">防撞 · 避障 · 绕行几何（七段）</span></h2>
+      <!-- 🔴 2026-10-07（用户："D 脱线找回放到防撞/避障内，并且防撞/避障名字改一下"）：
+           这张卡现在管"别撞、绕过去、丢了能找回来、一圈怎么算完" ⇒ 名字跟着改。 -->
+      <h2>保护 / 避障 / 找回 <span class="cmd">防撞 · 避障 · 绕行几何 · 脱线找回 · 判据</span></h2>
       <div class="tabs">
         <button class="active" data-ltab="wall">防撞</button>
         <button data-ltab="avoid">避障</button>
         <button data-ltab="geo">绕行几何</button>
+        <button data-ltab="p4">脱线找回</button>
+        <button data-ltab="judge">判据</button>
       </div>
 
       <div class="panel active" data-lpanel="wall">
@@ -351,6 +343,35 @@ table.t th{color:var(--dim);font-weight:400}
         </div>
         <div class="ack" id="ack_geo">—</div>
       </div>
+
+      <div class="panel" data-lpanel="p4">
+        <div class="rb unknown" id="rb_p4">固件当前值：未回读</div>
+        <div class="btnrow">
+          <div class="ledrow" title="自旋差速（m/s，默认 0.13）。下限是电机死区 ~0.10"><label class="small dim">自旋</label><input type="number" id="p4s" value="0.13" step="0.01" min="0.05" max="0.6"></div>
+          <div class="ledrow" title="一级：外侧 X1/X8 触线后蠕动进线的速度（m/s，默认 0.11）"><label class="small dim">一级</label><input type="number" id="p4s1" value="0.11" step="0.01" min="0.05" max="0.6"></div>
+          <div class="ledrow" title="捕获确认后对称阻尼几拍（默认 3 ⇒ 前 2 拍真阻尼 = 20 ms）"><label class="small dim">阻尼拍</label><input type="number" id="p4n" value="3" step="1" min="1" max="10"></div>
+          <div class="ledrow" title="转过这么多度还没找到线就放弃停车（默认 100）"><label class="small dim">上限°</label><input type="number" id="p4d" value="100" step="10" min="30" max="720"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="p4_set" class="primary" aria-label="应用 P4 参数" title="发 M G &lt;自旋&gt; &lt;一级&gt; &lt;阻尼拍&gt; &lt;上限°&gt;">应用 P4 参数</button>
+          <button id="p4_read" aria-label="回读 P4" title="发 Q，读「P4 脱线找回」那一行（含找回/放弃次数）">回读</button>
+        </div>
+        <div class="ack" id="ack_p4">—</div>
+      </div>
+
+      <div class="panel" data-lpanel="judge">
+        <div class="rb unknown" id="rb_judge">固件当前值：未回读</div>
+        <div class="btnrow">
+          <div class="ledrow" title="数到第几条黑横带就停（一圈实际 4 条；停在起始线是 3）"><label class="small dim">数到第几条停</label><input type="number" id="mxs" value="3" step="1" min="1" max="9"></div>
+          <div class="ledrow" title="陀螺领弯 K：舵(m/s) per 横摆率(°/s)。0 = 关（默认 0.0007）"><label class="small dim">陀螺领弯K</label><input type="number" id="myk" value="0.0007" step="0.0001" min="0" max="0.01"></div>
+          <div class="ledrow" title="丢线超过这么久还没找回来就停车（ms，默认 1500）"><label class="small dim">丢线停</label><input type="number" id="mls" value="1500" step="100" min="100" max="5000"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="apply_judge" class="primary" aria-label="应用判据" title="依次发 M X &lt;n&gt; · M Y &lt;K&gt; · M L &lt;限幅&gt; &lt;斜率&gt; &lt;丢线停ms&gt;（限幅/斜率取「巡迹环」那一页的值）">应用判据</button>
+          <button id="judge_read" aria-label="回读判据" title="发 Q：读巡线限幅/斜率/丢线停 + 陀螺领弯 + 数到第几条停">回读</button>
+        </div>
+        <div class="ack" id="ack_judge">—</div>
+      </div>
     </section>
 
 
@@ -396,7 +417,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-07e">
+<script data-ver="2026-10-07f">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -685,7 +706,7 @@ $('read_trk').onclick = () => {
 $('apply_trk').onclick = readTrack;      // "应用"就是明确要写，不再确认
 /* 🔴 2026-10-07：限幅/斜率/数到第几条/陀螺领弯 —— 全是运行时变量（M L/S/X/Y）*/
 $('apply_trk2').onclick = () => {
-  const cmds = [`M L ${pv('mlm')} ${pv('msl')} ${pv('mls')}`, `M X ${pv('mxs')}`, `M Y ${pv('myk')}`];
+  const cmds = [`M L ${pv('mlm')} ${pv('msl')}`];
   if (!send(cmds[0], 'ack_trk')) return;
   for (const c of cmds.slice(1)) send(c);
   expectRb('trklim2', /限幅=([\d.]+)\s+斜率=([\d.]+)/, (m) => {
@@ -818,6 +839,29 @@ $('p4_read').onclick = () => {
   send('Q', 'ack_p4');
 };
 
+/* ---- 判据（数到第几条停 / 陀螺领弯 / 丢线停）-------------------------------
+   🔴 2026-10-07（用户："巡迹环的子页面高度超了，会有一个下拉，非常的丑"）：
+   把这三项从"巡迹环"拆到这里 —— 它们都是"设一次就不动"的，跟 kp/kd 那种天天调的混在一页才挤。 */
+$('apply_judge').onclick = () => {
+  const cmds = [`M X ${pv('mxs')}`, `M Y ${pv('myk')}`, `M L ${pv('mlm')} ${pv('msl')} ${pv('mls')}`];
+  if (!send(cmds[0], 'ack_judge')) return;
+  for (const c of cmds.slice(1)) send(c);
+  expectRb('judge1', /巡线限幅=([\d.]+)\s+斜率=([\d.]+)\s+丢线停=(\d+)ms/, (m) => {
+    rbText('rb_judge', `固件当前值：限幅=${m[1]} m/s · 斜率=${m[2]} · 丢线停=${m[3]} ms`
+      + `　（数到第 ${$('mxs').value} 条停 · 陀螺领弯 K=${$('myk').value}）`, true);
+  });
+  logLine('sys', `已下发：${cmds.join(' · ')}`);
+};
+$('judge_read').onclick = () => {
+  expectRb('judge2', /巡线限幅=([\d.]+)\s+斜率=([\d.]+)\s+丢线停=(\d+)ms/, (m) => {
+    $('mlm').value = (+m[1]); $('msl').value = (+m[2]); $('mls').value = (+m[3]);
+    rbText('rb_judge', `固件当前值：限幅=${m[1]} m/s · 斜率=${m[2]} · 丢线停=${m[3]} ms`, true);
+  });
+  expectRb('judge3', /陀螺领弯\s+(\S+)\s+K=([\d.]+)/, (m) => { $('myk').value = (+m[2]); });
+  expectRb('judge4', /数到第\s*(\d+)\s*条停/, (m) => { $('mxs').value = (+m[1]); });
+  send('Q', 'ack_judge');
+};
+
 // ---- 闭环 / 里程
 $('btn_go').onclick = () => send(`V ${$('mps').value}`, 'ack_close');
 $('btn_z').onclick  = () => send('Z', 'ack_close');
@@ -911,10 +955,15 @@ function onCarLocked(){
 }
 
 // ---------------------------------------------------------------- 左列标签页
+/* 🔴🔴 2026-10-07 修 bug（用户："现在点击了上面的调参，下面的防撞/避障就消失了"）：
+   原来这里查的是**全页** `[data-lpanel]` ⇒ 点"调参"的标签会把**另一张卡**的面板也按名字切一遍，
+   另一张卡的面板名对不上就全被关掉 ⇒ 下面那张卡变空。
+   ⇒ 现在只在**点击的那个标签所在卡片**（closest('.card')）里切。*/
 document.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => {
   const k = b.dataset.ltab;
-  document.querySelectorAll('[data-ltab]').forEach(x => x.classList.toggle('active', x === b));
-  document.querySelectorAll('[data-lpanel]').forEach(p => p.classList.toggle('active', p.dataset.lpanel === k));
+  const card = b.closest('.card') || document;
+  card.querySelectorAll('[data-ltab]').forEach(x => x.classList.toggle('active', x === b));
+  card.querySelectorAll('[data-lpanel]').forEach(p => p.classList.toggle('active', p.dataset.lpanel === k));
 });
 
 // ---------------------------------------------------------------- 外设按钮

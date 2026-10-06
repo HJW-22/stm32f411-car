@@ -53,11 +53,13 @@ uint32_t bsp_bt_baud(void) { return 9600U; }
 void bsp_bt_set_baud(uint32_t b) { (void)b; }
 int tof_online(void) { return s_tof_on; }
 int tof_read_mm(void) { return 1500; }
+int tof_read_model_id(unsigned short *id) { if (id) *id = 0xEACC; return 1; }
 uint16_t tof_range_status(void) { return 0; }
 void tof_init(void) {}
 void tof_dump_bus(void) {}
 int tof_read_mm_force(void) { return 0; }
 int imu_online(void) { return 0; }
+int imu_read_chip_id(unsigned char *id) { if (id) *id = 0x24; return 1; }
 int imu_last_error(void) { return 0; }
 void imu_init(void) {}
 void imu_calibrate(void) {}

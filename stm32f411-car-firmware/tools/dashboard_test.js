@@ -42,16 +42,21 @@ check('仪表盘有 3 张卡：外设 / 俯视图 / 命令台',
       dCards.join(' | '));
 /* 2026-10-05：防撞/避障 从标签页里独立成卡（原来长文案会顶出去）*/
 /* 2026-10-05：黑匣子/扫参 与 闭环/里程 搬到 audit.html */
-check('调参台有 4 张卡：调参 / 防撞·避障 / 转速曲线 / 命令台',
+check('调参台有 4 张卡：调参 / 保护·避障·找回 / 转速曲线 / 命令台（2026-10-07 改名）',
       tCards.length === 4 && tCards[0].includes('调参') &&
-      ['防撞', '转速曲线', '命令台'].every(k => tCards.some(c => c.includes(k))),
+      ['保护 / 避障 / 找回', '转速曲线', '命令台'].every(k => tCards.some(c => c.includes(k))),
       tCards.join(' | '));
-/* 🔴 2026-10-07（用户："目前的网页很挤啊，特别是防撞/避障，能不能写成跟调参一样的模式"）：
-   防撞/避障 卡也改成标签页 ⇒ 两张卡各 3 个标签：
-     调参卡 = 速度环 / 巡迹环 / 转向环；防撞避障卡 = 防撞 / 避障 / 绕行几何 */
-check('两张卡都是标签页（调参 4 · 防撞/避障 3）',
-      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="p4"'].every(k => tune.includes(k)) &&
-      ['data-ltab="wall"', 'data-ltab="avoid"', 'data-ltab="geo"'].every(k => tune.includes(k)) &&
+/* 🔴 2026-10-07（用户："网页很挤，特别是防撞/避障，能不能写成跟调参一样的模式"
+      + "D 脱线找回放到防撞/避障内，并且防撞/避障名字改一下"
+      + "寻迹环的子页面高度超了，会有一个下拉，非常的丑"）：
+   两张卡都是标签页；P4 搬到"保护/避障/找回"那张，并把"设一次就不动"的三项拆成"判据"页，
+   "巡迹环"那一页因此不再需要滚动：
+     调参卡        = 速度环 / 巡迹环 / 转向环
+     保护避障卡    = 防撞 / 避障 / 绕行几何 / 脱线找回 / 判据 */
+check('两张卡都是标签页（调参 3 · 保护/避障/找回 5）',
+      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"'].every(k => tune.includes(k)) &&
+      ['data-ltab="wall"', 'data-ltab="avoid"', 'data-ltab="geo"',
+       'data-ltab="p4"', 'data-ltab="judge"'].every(k => tune.includes(k)) &&
       !tune.includes('data-t2'));
 
 console.log('\n=== 2. 仪表盘该有的控件');
@@ -86,14 +91,17 @@ for (const id of ['skp', 'ski', 'skd', 'apply_spd', 'read_spd', 'rb_spd', 'ack_s
 console.log('\n=== 4b. 一键对账已独立成第三页 audit.html');
 {
   const aCards = cards(audit);
-  check('audit.html 有 4 张卡：一键对账 / 黑匣子·扫参 / 闭环·里程 / 命令台',
-        aCards.length === 4 && aCards[0].includes('一键对账') &&
-        ['黑匣子', '闭环', '命令台'].every(k => aCards.some(c => c.includes(k))),
+  /* 🔴 2026-10-07（用户："闭环/里程这个子页面直接删除了，完全用不到，然后空出来刚好给
+        黑匣子/扫参 · 一键对账使用"）⇒ 4 张卡变 3 张 */
+  check('audit.html 有 3 张卡：一键对账 / 黑匣子·扫参 / 命令台（闭环·里程 已删）',
+        aCards.length === 3 && aCards[0].includes('一键对账') &&
+        ['黑匣子', '命令台'].every(k => aCards.some(c => c.includes(k))),
         aCards.join(' | '));
   check('黑匣子控件在 audit.html', ['id="bb_on"', 'id="bb_off"', 'id="bb_stat"',
         'id="bb_dump"', 'id="sweep"'].every(k => audit.includes(k)));
-  check('闭环/里程控件在 audit.html', ['id="mps"', 'id="btn_go"', 'id="btn_z"',
-        'id="odom_clr"', 'id="odom_read"', 'id="ack_close"'].every(k => audit.includes(k)));
+  check('闭环/里程 控件已从 audit.html 删除（命令仍可在命令台发：V / Z / O M / O P）',
+        ['id="mps"', 'id="btn_go"', 'id="btn_z"', 'id="odom_clr"', 'id="odom_read"',
+         'id="ack_close"'].every(k => !audit.includes(k)));
   check('这两张卡已从调参台移走',
         !tune.includes('id="bb_dump"') && !tune.includes('id="mps"'));
   check('对账控件都在 audit.html（btn_audit / audit_box / audit_raw / audit_st）',
@@ -127,8 +135,8 @@ console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，�
         /id="apply_spd"[\s\S]{0,600}id="read_spd"/.test(tune) &&
         /id="apply_trk"[\s\S]{0,900}id="read_trk"[\s\S]{0,300}id="track_on"[\s\S]{0,300}id="track_off"/.test(tune) &&
         /id="y_go"[\s\S]{0,300}id="y_read"/.test(tune));
-  check('防撞/避障 是独立卡片（有自己的 h2 与回执行）',
-        tune.includes('<h2>防撞 / 避障') && tune.includes('id="ack_wall"'));
+  check('防撞/避障/找回 是独立卡片（改名后仍有自己的 h2 与回执行）',
+        tune.includes('<h2>保护 / 避障 / 找回') && tune.includes('id="ack_wall"'));
 }
 
 console.log('\n=== 4e. 读数横向一排（用户："这些参数横向摆放,不要在下面"）');
@@ -293,12 +301,8 @@ check('调参面板只占剩余空间并**内部滚动**（切环不改变卡片
       tune.includes('.panel.active{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:auto}'));
 check('调参的回执行贴卡片底（用户："跟其它一样放底侧"）',
       tune.includes('.panel.active > .ack{margin-top:auto}'));
-check('闭环/里程 的 5 个控件排成 2 列网格（不再挤在两行 row 里）',
-      audit.includes('<div class="btnrow" style="margin-top:8px">') &&
-      ['mps', 'btn_go', 'btn_z', 'odom_clr', 'odom_read'].every(i => audit.includes(`id="${i}"`)) &&
-      audit.includes('<div class="ledrow" title="闭环目标速度'));
-check('对账卡比另两张高（flex 1.5 : 1 : 0.8）',
-      audit.includes('style="flex:1.5 1 0"') && audit.includes('style="flex:0.8 1 0"'));
+check('对账卡最高（flex 1.5；闭环那张删掉后只剩两张卡分整列高度）',
+      audit.includes('style="flex:1.5 1 0"') && !audit.includes('style="flex:0.8 1 0"'));
 check('页面1 不再有通栏按钮（用户："不要站 2 列 1 行，缺一格没关系"）',
       !dash.includes('class="full"'));
 check('导航里那一页改叫"调试台"（不再叫"一键对账"）',
@@ -311,8 +315,11 @@ check('按钮组在卡片里均匀铺开（用户："按键都聚集在上面"�
 check('外设按钮统一 2 列网格（以后加按钮只多一行，不溢出）',
       dash.includes('.btnrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
       && !dash.includes('auto-fill,minmax(118px'));
-check('灯光行只占一格（色块 + 色号），不再通栏突出',
-      dash.includes('<div class="ledrow">') && !dash.includes('class="ledrow full"'));
+/* 🔴 2026-10-07（用户："设置灯颜色按钮和选取 rgb 颜色各占一个格子，能否融合"）：
+   色块 + 色号 + "设置灯颜色"挤进**同一格** ⇒ ledrow 现在带 title 属性，检查放宽。*/
+check('灯光格把"选颜色 + 设颜色"合成一格（不再各占一格），也不通栏突出',
+      /<div class="ledrow"[^>]*>/.test(dash) && dash.includes('id="led_hex"') &&
+      dash.includes('id="btn_led"') && !dash.includes('class="ledrow full"'));
 check('对账用 pv() 取值（跨页/缺失都有兜底 ⇒ 不会再发 "G K undefined undefined"）',
       audit.includes("pv('tkp')") && !audit.includes("G K ${$('tkp').value}"));
 check('调参台的输入会存 localStorage（对账页据此对照"你填的值"）',

@@ -30,6 +30,7 @@
 
 void    imu_init(void);             /* I2C + 软复位 + 上传配置 + 使能；失败不阻塞启动 */
 uint8_t imu_online(void);
+uint8_t imu_read_chip_id(uint8_t *id);   /* 🔴 `D I`：读 CHIP_ID（正常 0x24）*/
 int8_t  imu_last_error(void);       /* 最近一次失败的错误码（诊断用；0 = 没出错）*/
 
 void    imu_read(void);             /* 读一次（主循环里按需调用，内部自限速 100 Hz）*/

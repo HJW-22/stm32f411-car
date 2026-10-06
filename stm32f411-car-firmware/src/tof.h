@@ -26,6 +26,7 @@ uint16_t tof_read_mm(void);          /* 取最近一次有效距离（mm）；�
 uint16_t tof_read_mm_force(void);    /* 立刻 poll 一次再取（D 命令/排查用）*/
 uint8_t  tof_range_status(void);     /* 最近一次的 RangeStatus（0 = 有效）*/
 void     tof_dump_bus(void);         /* 扫 I2C1 总线并打印发现的地址（排查接线用）*/
+uint8_t  tof_read_model_id(uint16_t *id); /* 🔴 `D T`：读模块 ID（正常 0xEACC）*/
 void     tof_set_roi(uint8_t x, uint8_t y, uint8_t w, uint8_t h);  /* SPAD ROI（以后做"电子左右扫"）*/
 
 /* I2C1 句柄对外暴露：BMI270（imu.c）和 VL53L1X 共用同一条总线，

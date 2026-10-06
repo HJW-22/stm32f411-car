@@ -1015,6 +1015,24 @@ void cmd_handle(char *s, uint8_t src) {
       break;
     }
 
+    /* ---------- D T / D I：读 I2C 模块的 ID（2026-10-07 加，排查"认没认到传感器"）---------- */
+    if ((*p == 'T') || (*p == 't')) {
+      uint16_t id = 0;
+      if (tof_read_model_id(&id))
+        printf("OK  TOF 模块 ID = 0x%04X（VL53L1X 正常是 0xEACC）\r\n", (unsigned)id);
+      else
+        printf("ERR TOF 读不到 ID（模块没应答）—— 发 D R 重新初始化，或发 D R 看总线扫描\r\n");
+      break;
+    }
+    if ((*p == 'I') || (*p == 'i')) {
+      uint8_t id = 0;
+      if (imu_read_chip_id(&id))
+        printf("OK  IMU 模块 ID = 0x%02X（BMI270 正常是 0x24）\r\n", (unsigned)id);
+      else
+        printf("ERR IMU 读不到 ID（I2C 无应答）—— 发 D R 重新初始化，或发 I 看错误码\r\n");
+      break;
+    }
+
     /* ---------- D：单次测距 ---------- */
     if (!tof_online()) {
       printf("ERR TOF 未就绪（初始化失败或掉线）—— 发 D R 重新初始化试试\r\n");

@@ -210,8 +210,13 @@ table.t th{color:var(--dim);font-weight:400}
 <main>
   <!-- 左列：一键对账 -->
   <div class="col" style="grid-column:1">
+    <!-- 🔴 2026-10-07（用户："闭环/里程这个子页面直接删除了，完全用不到，然后空出来刚好给
+         黑匣子/扫参 · 一键对账使用"）：原来这一列是 对账 1.5 : 黑匣子 1 : 闭环 0.8，
+         闭环那张卡删掉后，剩下的两张自动分掉整列高度。
+         ⚠️ 闭环跑/里程清零 这些命令**没有消失** —— 命令台直接发 `V <m/s>` / `Z` / `O M` / `O P` 一样能用，
+            里程在「一键对账」里也照样回读。 -->
     <section class="card" style="flex:1.5 1 0">
-      <h2>一键对账 <span class="cmd">回读固件真实参数</span></h2>
+      <h2>一键对账 <span class="cmd">回读固件真实参数 · 含里程 L/R</span></h2>
       <div class="row tight" style="margin-top:8px">
         <button id="btn_audit" class="primary">开始对账</button>
         <span class="small dim" id="audit_st">—</span>
@@ -234,22 +239,6 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
       <div class="ack" id="tuneinfo">—</div>
       <pre class="out" id="tuneresult" style="margin-top:8px;display:none"></pre>
-    </section>
-
-    <section class="card" style="flex:0.8 1 0">
-      <h2>闭环 / 里程 <span class="cmd">按速度跑 · 停 · 里程清零/回读</span></h2>
-      <!-- 2 列网格：速度输入 | 跑 · 停 | 清零 · 回读 | —（留一格空着没关系）-->
-      <div class="btnrow" style="margin-top:8px">
-        <div class="ledrow" title="闭环目标速度（m/s）">
-          <label class="small dim">速度</label>
-          <input type="number" id="mps" value="0.30" step="0.05" min="-1.6" max="1.6">
-        </div>
-        <button id="btn_go" class="success" aria-label="V 闭环跑" title="发 V &lt;目标速度&gt;">▶ 按这个速度跑</button>
-        <button id="btn_z" class="danger" aria-label="Z 关速度环" title="发 Z">■ 停（关速度环）</button>
-        <button id="odom_clr" aria-label="O M 里程清零" title="发 O M">里程清零</button>
-        <button id="odom_read" aria-label="O P 读里程" title="发 O P">回读里程</button>
-      </div>
-      <div class="ack" id="ack_close">—</div>
     </section>
   </div>
 
@@ -283,7 +272,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-07e">
+<script data-ver="2026-10-07f">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -573,12 +562,6 @@ $('y_read').onclick = () => {
 };
 $('y_cal').onclick  = () => { if (confirm('零偏标定 J C：车必须静止 1 s，会阻塞 500 ms')) send('J C', 'ack_turn'); };
 $('y_zero').onclick = () => send('J R', 'ack_turn');
-
-// ---- 闭环 / 里程
-$('btn_go').onclick = () => send(`V ${$('mps').value}`, 'ack_close');
-$('btn_z').onclick  = () => send('Z', 'ack_close');
-$('odom_clr').onclick  = () => send('O M', 'ack_close');
-$('odom_read').onclick = () => send('O P', 'ack_close');
 
 // ---------------------------------------------------------------- 一键对账
 let auditOn = false, auditLines = [];

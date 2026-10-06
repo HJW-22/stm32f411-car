@@ -112,6 +112,7 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .btnrow .ledrow{display:flex;gap:6px;align-items:center;min-width:0}
 .btnrow .ledrow input[type=color]{width:38px;height:34px;flex:none;padding:1px}
 .btnrow .ledrow #led_hex{flex:none;font-size:11px;min-width:0}
+.btnrow .ledrow > button{flex:1 1 0;min-width:0}   /* 融合格：按钮吃掉剩下的宽度 */
 .btn2 .full{grid-column:1 / -1}
 .btn2 .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
@@ -124,7 +125,7 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 /* 读数：横向一排 8 格；宽度不够时自动减少列数并换行 */
 /* 🔴 2026-10-05：读数从"图下面一排 8 格"改成 **图右侧 2 列 × 4 行**（用户要求），
      所以俯视图卡片是 [canvas | 读数] 两格；窄屏自动堆叠成上下。*/
-.posebody{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;flex:1 1 0;min-height:0}
+.posebody{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px;flex:1 1 0;min-height:0}
 .posebody > canvas{height:100%;min-height:200px}
 .ledger{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
   align-content:start;overflow:auto;min-height:0}
@@ -134,6 +135,9 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .ledger .kv{padding:5px 8px}
 .ledger .k{font-size:10.5px}
 .ledger .v{font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 🔴 2026-10-07：状态类读数（速度环/巡线/避障/IMU/里程）值比较长 ⇒ 整行一格、单行小字 */
+.ledger .kv.wide{grid-column:1 / -1;display:flex;align-items:baseline;gap:8px;padding:4px 8px}
+.ledger .kv.wide .v{font-size:12.5px;margin-left:auto;text-align:right}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .kv{background:var(--panel2);border-radius:8px;padding:7px 9px}
 .kv .k{font-size:11px;color:var(--dim);white-space:nowrap}
@@ -237,46 +241,45 @@ table.t th{color:var(--dim);font-weight:400}
     <section class="card">
       <h2>外设 / 系统 <span class="cmd">灯 · 屏 · 传感器 · 诊断 · 链路</span></h2>
       <div class="btnrow">
-        <span class="sep">灯光 / 屏幕 / 蜂鸣</span>
-        <div class="ledrow">
+        <span class="sep">灯光 / 屏幕 / 蜂鸣 / 按键</span>
+        <!-- 🔴 2026-10-07（用户："设置灯颜色按钮和选取 rgb 颜色各占一个格子，能否融合"）：
+             色块 + 色号 + "设置灯颜色"挤在**同一格**里 ⇒ 这一组正好 4 个按键。 -->
+        <div class="ledrow" title="选颜色 → 点右边的按钮下发（发 C r g b）">
           <input type="color" id="led" value="#00ff00" title="点这里选颜色">
           <span class="mono dim" id="led_hex">#00FF00</span>
+          <button id="btn_led" class="primary" title="发 C r g b（把选的颜色下发到车上的灯）">设置灯颜色</button>
         </div>
-        <button id="btn_led" class="primary" title="发 C r g b（把上面选的颜色下发到车上的灯）">设置灯颜色</button>
         <button data-cmd="S" title="发 S（阻塞约 1.6 s）">屏幕测试图样</button>
         <button data-cmd="B 150" title="发 B 150">蜂鸣器响一下</button>
+        <button data-cmd="K" title="发 K（KEY=0 = 没按；1/2 = 按下）">读一次按键</button>
 
         <span class="sep">传感器 / IMU</span>
         <button data-cmd="D" title="发 D">测一次距离</button>
-        <button data-cmd="D R" title="发 D R（IMU 掉线时救命）">重启 I2C 传感器</button>
         <button data-cmd="I" title="发 I">看 IMU 姿态 / 航向</button>
-        <button data-cmd="K" title="发 K">读一次按键</button>
+        <button data-cmd="D T" title="发 D T：读 VL53L1X 的模块 ID（正常 0xEACC）">读 TOF 模块 ID</button>
+        <button data-cmd="D I" title="发 D I：读 BMI270 的 CHIP_ID（正常 0x24）">读 IMU 模块 ID</button>
 
         <span class="sep">诊断 / 链路</span>
+        <button data-cmd="D R" title="发 D R：重新初始化 IMU + TOF（车必须停着）">重启 I2C 传感器</button>
         <button data-cmd="E" title="发 E">调度器体检</button>
         <button data-cmd="E R" title="发 E R">清零体检统计</button>
         <button data-cmd="T" title="发 T">遥测开关</button>
         <button data-cmd="?" title="发 ?（打印到下面的日志）">打印命令帮助</button>
-        <button data-cmd="W 2" title="发 W 2">重启 ESP 连接（烧录后连不上时先点这个）</button>
+        <button data-cmd="W 2" title="发 W 2（ESP 连不上 / 烧录后先点这个）">重启 ESP 连接</button>
       </div>
     </section>
   </div>
 
   <!-- 第 2 列（上：俯视图 · 下：命令台）-->
   <div class="col" style="grid-column:2">
-    <section class="card view">
-      <h2>俯视图 · 遥测 <span class="cmd">1 Hz 刷新</span></h2>
+    <section class="card view" style="flex:1.35 1 0">
+      <h2>俯视图 · 遥测 <span class="cmd">1 Hz · 13 项读数 + 8 路灰度 + TOF 扇形</span></h2>
       <!-- 🔴 2026-10-06 修：这里原来**又写了一遍** t_lrpm…t_key 的隐藏 span（"数据暂存"），
            和下面 .ledger 的可见格子**同一个 id**。真浏览器里 getElementById 只返回
            **文档里第一个**元素 ⇒ onTelem() 一直写进这些隐藏 span，下面看得见的格子
            永远停在占位 `—`（用户报："这些遥测页面不显示"）。
            ⇒ 删掉这一份，`.ledger` 就是**唯一**的落点（onTelem 写它、drawPose 读它）。
            只给 canvas 用、页面上没有格子的状态量（速度环/巡线/避障/IMU/里程）仍留着。 -->
-      <span id="t_spd" style="display:none"></span>
-      <span id="t_trk" style="display:none"></span>
-      <span id="t_auto" style="display:none"></span>
-      <span id="t_imu" style="display:none"></span>
-      <span id="t_odom" style="display:none"></span>
       <div class="posebody">
         <canvas id="pose" width="1200" height="520"></canvas>
         <!-- 读数：横向一排（宽度够时 8 格，窄了自动换行）
@@ -290,6 +293,13 @@ table.t th{color:var(--dim);font-weight:400}
           <div class="kv"><div class="k">测距 TOF</div><div class="v"><span id="t_tof">—</span><span class="u">mm</span></div></div>
           <div class="kv"><div class="k">航向</div><div class="v"><span id="t_yaw">—</span><span class="u">°</span></div></div>
           <div class="kv"><div class="k">按键 / WiFi</div><div class="v"><span id="t_key">—</span></div></div>
+          <!-- 🔴 2026-10-07（用户："俯视图 · 遥测有很久没有更新了吧"）：这 5 项以前是**隐藏 span**
+               （只画在 canvas 的药丸里、文字选不中、也看不出是"实时值"）⇒ 现在也放进读数格子里。 -->
+          <div class="kv wide"><div class="k">速度环 目标→实测</div><div class="v"><span id="t_spd">—</span></div></div>
+          <div class="kv wide"><div class="k">巡线 偏差 / 位图</div><div class="v"><span id="t_trk">—</span></div></div>
+          <div class="kv wide"><div class="k">避障</div><div class="v"><span id="t_auto">—</span></div></div>
+          <div class="kv wide"><div class="k">IMU</div><div class="v"><span id="t_imu">—</span></div></div>
+          <div class="kv wide"><div class="k">里程 L/R</div><div class="v"><span id="t_odom">—</span></div></div>
         </div>
       </div>
     </section>
@@ -307,7 +317,7 @@ table.t th{color:var(--dim);font-weight:400}
 
 </main>
 
-<script data-ver="2026-10-07e">
+<script data-ver="2026-10-07f">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -919,6 +929,11 @@ function drawPose(m){
     grad.addColorStop(0, 'rgba(88,166,255,.35)'); grad.addColorStop(1, 'rgba(88,166,255,0)');
     g.fillStyle = grad; g.beginPath(); g.moveTo(cx, cy-18*S);
     g.arc(cx, cy-18*S, Math.max(R,6), -Math.PI*0.75, -Math.PI*0.25); g.closePath(); g.fill();
+    /* 🔴 2026-10-07：扇形大小能看出远近，但看不出**具体多少 mm** ⇒ 直接把数字标在扇形上 */
+    g.fillStyle = '#58a6ff'; g.font = '13px monospace';
+    g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillText(`${m.tof} mm`, cx, cy - 18*S - Math.max(R, 12) - 6);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   }
   // 车体
   g.fillStyle = '#1c232c'; g.strokeStyle = '#3d4a57'; g.lineWidth = 1.5;
@@ -927,15 +942,22 @@ function drawPose(m){
   g.fill(); g.stroke();
   // 8 路灰度条（bit0=X1 在左）
   const bm = (m && m.bm) || 0;
+  let onN = 0;
   for (let i = 0; i < 8; i++){
     const on = (bm >> i) & 1;
+    if (on) onN++;
     const x = cx - 28*S + i*8*S;
     g.fillStyle = on ? '#3fb950' : '#6e7681';
     g.fillRect(x, cy-32*S, 6*S, 8*S);
+    /* 🔴 2026-10-07：给 8 路标上 X1..X8（排查"哪一路压线"时不用再数格子）*/
+    g.fillStyle = on ? '#3fb950' : '#484f58';
+    g.font = `${Math.max(8, Math.round(9*S))}px monospace`;
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(String(i+1), x + 3*S, cy-31*S + 9*S);
   }
   g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillStyle = '#8b949e'; g.font = '12px monospace';
-  g.fillText('灰度 0x' + bm.toString(16).padStart(2,'0'), 10, 18);
+  g.fillText(`灰度 X1..X8 = 0x${bm.toString(16).padStart(2,'0')} · 压线 ${onN} 路`, 10, 18);
   g.textBaseline = 'alphabetic';
   // 航向指针
   const yaw = (m && m.yaw !== undefined) ? m.yaw : 0;
@@ -974,10 +996,17 @@ function drawPose(m){
   }
 
   // 速度条
+  /* 🔴 2026-10-07：原来只画了**左轮**一条速度条（右轮坏了看不出来）⇒ 两条都画，并标 L/R */
   if (m && m.spd){
-    const p = Math.min(1, Math.abs(m.spd.act[0])/6000);
-    g.fillStyle = '#58a6ff'; g.fillRect(8, 8, 90*p, 6);
-    g.strokeStyle = '#2a333d'; g.strokeRect(8.5, 8.5, 90, 6);
+    const pL = Math.min(1, Math.abs(m.spd.act[0])/6000);
+    const pR = Math.min(1, Math.abs(m.spd.act[1])/6000);
+    g.strokeStyle = '#2a333d';
+    g.fillStyle = '#58a6ff'; g.fillRect(8, 8, 110*pL, 6); g.strokeRect(8.5, 8.5, 110, 6);
+    g.fillStyle = '#d29922'; g.fillRect(8, 18, 110*pR, 6); g.strokeRect(8.5, 18.5, 110, 6);
+    g.fillStyle = '#8b949e'; g.font = '10px monospace';
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText('L', 122, 11); g.fillText('R', 122, 21);
+    g.textBaseline = 'alphabetic';
   }
 }
 

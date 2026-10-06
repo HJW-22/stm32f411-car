@@ -134,6 +134,19 @@ static void tof_xshut_init(void)
 }
 
 /* ---------------------------------------------------------------- 总线扫描（排查接线）*/
+/* 🔴 2026-10-07（用户："加入读取俩个 I2C 模块的 ID"）：读 TOF 的模块 ID。
+ *   为什么要做进固件：模块**认没认到**只能靠"在线/掉线"间接判断，地址不对、插错、买到别的型号
+ *   都只表现为"读不到距离"。ID 一读就知道：VL53L1X 的 model ID 在寄存器 0x010F，正常 0xEACC。
+ *   返回 1 = 读到了，0 = 没应答/离线。*/
+uint8_t tof_read_model_id(uint16_t *id)
+{
+  uint16_t v = 0;
+  if (!s_online) return 0;
+  if (VL53L1_RdWord(s_Dev, 0x010F, &v) != VL53L1_ERROR_NONE) return 0;
+  if (id) *id = v;
+  return 1;
+}
+
 void tof_dump_bus(void)
 {
   uint8_t found = 0;

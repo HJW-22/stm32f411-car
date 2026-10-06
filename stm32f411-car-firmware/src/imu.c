@@ -138,6 +138,19 @@ void imu_init(void)
 }
 
 uint8_t imu_online(void) { return s_online; }
+
+/* 🔴 2026-10-07（用户："加入读取俩个 I2C 模块的 ID"）：读 BMI270 的 CHIP_ID（寄存器 0x00）。
+ *   正常值 0x24。返回 1 = 读到了，0 = I2C 无应答。*/
+uint8_t imu_read_chip_id(uint8_t *id)
+{
+  uint8_t c = 0;
+  if (HAL_I2C_Mem_Read(board_i2c1(), (uint16_t)(s_addr << 1), 0x00, I2C_MEMADD_SIZE_8BIT,
+                       &c, 1, 100) != HAL_OK) {
+    return 0;
+  }
+  if (id) *id = c;
+  return 1;
+}
 int8_t  imu_last_error(void) { return s_lasterr; }
 
 /* ---------------------------------------------------------------- 读数 */
