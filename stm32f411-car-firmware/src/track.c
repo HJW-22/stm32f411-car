@@ -14,6 +14,7 @@
 #include "blackbox.h"   /* 上车自动扫参：用黑匣子的 tag 分组 */
 #include "bsp.h"
 #include "encoder.h"
+#include "imu.h"        /* P2 十字锁航向：imu_heading / imu_calibrated */
 #include "speed.h"
 #include <math.h>
 #include <stdio.h>   /* printf：调参/诊断要打数据，必须有（隐性声明是 UB）*/
@@ -54,9 +55,11 @@ static uint16_t s_v[TRK_CHANNELS];
  *    对比原参数（kp=0.22 kd=0.08 速度 0.25）：
  *      偏差 RMS 0.25 → 0.032（好 8 倍）、丢线 9 次 → 0 次
  *    ⚠️ 扫参时车越跑越靠赛道末端，数据质量会下降 —— 每轮都要让车回到起点。*/
-static float    s_kp = 0.13f;
+static float    s_kp = 0.16f;          /* 🔴 2026-10-06：0.13 → 0.16（木地板实测：
+                                        * 0.16 超调 0 次；0.17 超调 1 次；0.18 超调 2 次；
+                                        * 0.22 起直接丢线。用户现场观察 + 整圈验证都指向 0.16）。*/
 static float    s_kd = 0.03f;
-static float    s_base = 0.20f;      /* 基础速度 m/s（上车扫参最优区间 0.18~0.20）*/
+static float    s_base = 0.25f;         /* 🔴 2026-10-06：0.20 → 0.25（0.25 已能稳定跑完整圈）*/
 static float    s_err_f = 0.0f;      /* 低通滤波后的偏差 */
 static float    s_steer_prev = 0.0f; /* 上一次的转向量（用于限速）*/
 static uint8_t  s_on = 0;
@@ -82,15 +85,36 @@ static uint8_t  s_pressed = 0;
 #define TRK_CROSS_OFF  4U      /* 掉到 ≤4 路才算"离开带子"（迟滞）*/
 #define TRK_CROSS_DEBOUNCE 5U  /* 连续几拍 ≥ON 才认（5 拍 = 50 ms 去抖，用户定）*/
 #define TRK_CROSS_STOP 3       /* 数到第 3 条黑横带 ⇒ 到终点，停车 */
+/* 🔴 P2：压在全黑带（十字/起始线）上时，**用 IMU 锁航向直穿**。
+ *    为什么：全黑期间 8 路都没有横向信息 ⇒ `track_error()` 恒为 0 ⇒ 巡线环等于"闭眼"，
+ *    进去时是斜的、出来还是斜的（40 cm 的十字按 0.2 m/s 要走 2 秒，够歪掉）。
+ *    做法：进带子的那一刻记住航向，带子期间用"航向偏差 × K"当转向量（左右差速纠回来）。
+ *    K 的单位是 m/s per 度：K=0.01 ⇒ 差 5° 给 0.05 m/s 差速，±0.18 限幅在 ±18° 处饱和。*/
+#define TRK_CROSS_HDG_K    0.010f
+#define TRK_CROSS_HDG_CLAMP 15.0f  /* 偏差超过这么多度就放弃纠偏（直着走更安全）*/
 static int8_t   s_cross;       /* 已数过几条黑横带 */
 static uint8_t  s_black_prev;  /* 上一拍是否已在黑带上（边沿检测用）*/
 static uint8_t  s_black_cnt;   /* 连续 ≥ON 的拍数（去抖用）*/
 static uint8_t  s_seen_white;  /* 是否见过"白"（离开过黑带）—— 起跑压在起始线上时的保护 */
+static uint8_t  s_hdg_lock;    /* 1 = 正在用航向锁穿黑带 */
+static float    s_hdg0;        /* 进带子那一刻的航向 */
+static uint8_t  s_relost;      /* 丢线后"重新获得"的次数（见 TRK_RELOST_MAX）*/
+static uint32_t s_ok_t0;       /* 最近一次"一直有线"的起始时刻（用于衰减）*/
 static uint32_t s_lost_ms = 0;
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
-#define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— 之前 0.35 太猛，一侧直接归零打转 */
-#define TRK_STEER_SLEW_DEF  2.0f     /* 转向量变化率上限（m/s²）—— 治画龙 */
+#define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— **现在默认跟基础速度成比例**，
+                                      * 见 track_auto_steer_max()：0.9 × s_base
+                                      * （0.2 m/s 时正好 0.18，和以前逐字相同）*/
+#define TRK_STEER_SLEW_K   24.0f    /* 🔴 2026-10-06：斜率改成**跟基础速度成比例**（slew = K × s_base）。
+                                      *    为什么必须是比例：过弯需要的转向量变化率
+                                      *    ≈ v/R × 轮距/2 ⇒ **正比于速度**（R≈16.5、轮距≈0.10 时
+                                      *    约 15.3/s per m/s）。固定值在低速嫌大、高速嫌小：
+                                      *    0.65 m/s 需要 ~10/s，固定 6.0 会"打舵太慢"直接丢线。
+                                      *    K=24 是拿实车标定的：用户在 0.25 m/s 上手感最好的是 6.0
+                                      *    ⇒ 6.0 / 0.25 = 24。0.45 → 10.8，0.65 → 15.6。
+                                      *    ⇒ **换速度不用重测斜率**（kp 仍需每档重调）。*/
+#define TRK_STEER_SLEW_DEF  6.0f     /* 兜底默认值（未调用 track_set_speed 时用）*/
 #define TRK_LOST_STOP_DEF   1500U    /* 丢线超过这么久还找不回来 → 停车
                                       * 🔴 2026-10-06：700 → 1500。
                                       *    实测（木地板、椭圆 R≈16.5、0.2 m/s）：
@@ -98,11 +122,24 @@ static uint32_t s_lost_ms = 0;
                                       *    被判"丢线超时"停车（日志 2.8/3.4 m 两次丢线后失手）。
                                       *    直道上 700 ms 够用，所以这个时限是"为直道调的"。
                                       *    代价：真脱轨时多跑 ~0.3 m 才停。*/
+/* 🔴 2026-10-06 补：**丢线"累计次数"保护**。
+ *    为什么需要（0.30 m/s 实测）：丢线 → 短暂摸到线 → 又丢 → 又摸到……
+ *    每次摸到线都把 `s_lost_ms` 清零 ⇒ **连续时长永远攒不到 1500 ms** ⇒ 丢线保护
+ *    永不触发，车就在那里原地画龙/甩出去（那次最后是**撞到东西**被防撞停的）。
+ *    判据：**重新获得线的次数**在窗口内超限 ⇒ 判定"已经追不回线了"，停车。
+ *    ⚠️ 这不是"丢一次就停"：允许 TRK_RELOST_MAX 次重新获得，超了才停。*/
+#define TRK_RELOST_MAX      5U       /* 窗口内最多允许"重新获得"几次 */
+#define TRK_RELOST_DECAY_MS 5000U    /* 连续这么久一直有线 ⇒ 次数按 1 次衰减 */
 
-/* 🔴 2026-10-04 起，这三个是**运行时变量**（`M L` / `M S` 可改、`Q` 可读）*/
+/* 🔴 2026-10-04 起，这三个是**运行时变量**（`M L` / `M S` 可改、`Q` 可读）
+ * 🔴 2026-10-06：`s_steer_max` 默认**跟基础速度成比例**（0.9 × s_base，见 track_auto_steer_max）；
+ *    只有用户用 `M L` 手动指定过，才固定成那个值（s_steer_manual = 1）。*/
 static float    s_steer_max = TRK_STEER_MAX_DEF;
+static uint8_t  s_steer_manual = 0U;
 static float    s_slew      = TRK_STEER_SLEW_DEF;
 static uint32_t s_lost_stop = TRK_LOST_STOP_DEF;
+
+static void track_auto_steer_max(void);   /* 见下方定义：限幅/斜率跟基础速度成比例 */
 
 /* 粗略微秒延时（100 MHz 内核；每轮约 4 个周期，多给一些不亏）*/
 static void trk_delay_us(uint32_t us)
@@ -130,6 +167,10 @@ void track_init(void)
 
   s_on = 0;
   s_t_last = bsp_millis();
+  /* 🔴 上电时必须让"限幅/斜率"从当前 s_base 推出来一次 ——
+   *    否则开机后 `Q` 会显示"base=0.25 但限幅=0.18（旧默认）"，
+   *    要等第一次 `G S` 才对齐（踩过：固化 kp/base 后忘了这一步）。*/
+  track_auto_steer_max();
 }
 
 void track_read_all(uint16_t *v)
@@ -187,6 +228,9 @@ void track_follow(uint8_t on)
     s_black_prev = 0;
     s_black_cnt  = 0;
     s_seen_white = 0;      /* 起跑时可能正压在起始线上 ⇒ 先见过白才开始计数 */
+    s_hdg_lock   = 0;      /* 航向锁（P2）复位 */
+    s_relost     = 0;      /* 丢线累计次数复位 */
+    s_ok_t0      = 0;
   } else {
     speed_set_both(0.0f);
     speed_enable(0);
@@ -194,9 +238,25 @@ void track_follow(uint8_t on)
 }
 
 uint8_t track_following(void)   { return s_on; }
+
+/* 转向限幅跟基础速度成比例：过弯需要的转向量 = v × 轮距 ÷ (2R)。
+ *  R≈16.5、轮距≈0.10 时，0.9 × v 有足够余量（0.2 m/s → 0.18，与旧值相同；
+ *  0.6 m/s → 0.54，而需要只有 0.182 ⇒ 不再卡死）。
+ *  转向**斜率**同理（见 TRK_STEER_SLEW_K）：需要的打舵速率也正比于速度。
+ *  ⚠️ 用户用 `M L` 手动设过之后就不再自动覆盖（见 s_steer_manual）。*/
+static void track_auto_steer_max(void)
+{
+  if (s_steer_manual) return;
+  s_steer_max = 0.9f * s_base;
+  if (s_steer_max < 0.05f) s_steer_max = 0.05f;
+  s_slew = TRK_STEER_SLEW_K * s_base;      /* 0.25 → 6.0（实车标定过的点）*/
+  if (s_slew < 0.50f) s_slew = 0.50f;
+}
+
 void    track_set_speed(float m) { if (m < 0.05f) m = 0.05f;
                                    if (m > 1.20f) m = 1.20f;
-                                   s_base = m; }
+                                   s_base = m;
+                                   track_auto_steer_max(); }
 float   track_speed(void)        { return s_base; }
 void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd = 0;
                                               s_kp = kp; s_kd = kd; }
@@ -212,6 +272,9 @@ void track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms)
   if (lost_stop_ms < 100U)  lost_stop_ms = 100U;
   if (lost_stop_ms > 5000U) lost_stop_ms = 5000U;
   s_steer_max = steer_max; s_slew = slew; s_lost_stop = lost_stop_ms;
+  /* 记住"手动设过限幅"：之后改基础速度不再自动覆盖它。
+   * 传进来的值如果正好等于自动值（0.9×base），当成"交还给自动"。*/
+  s_steer_manual = (fabsf(steer_max - 0.9f * s_base) > 0.001f) ? 1U : 0U;
 }
 void track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms)
 {
@@ -272,6 +335,7 @@ void track_sweep_start(void)
   s_kp = s_sweep_kp[0];
   s_kd = s_sweep_kd[0];
   s_base = s_sweep_sp[0];
+  track_auto_steer_max();
   bb_set_tag((int16_t)(0 * 1000 + (int)(s_sweep_kp[0] * 100.0f)));
   printf("\r\nSWEEP: 开始扫 %u 组，每组 %u 秒（共 %u 秒）\r\n",
          (unsigned)SWEEP_N, (unsigned)SWEEP_SEC, (unsigned)(SWEEP_N * SWEEP_SEC));
@@ -300,6 +364,7 @@ void track_sweep_tick(void)
   s_kp = s_sweep_kp[s_sweep_i];
   s_kd = s_sweep_kd[s_sweep_i];
   s_base = s_sweep_sp[s_sweep_i];
+  track_auto_steer_max();                 /* 🔴 限幅跟着新速度走（否则测试组之间限幅还是旧的）*/
   bb_set_tag((int16_t)((int)s_sweep_i * 1000 + (int)(s_kp * 100.0f)));
   printf("SWEEP: 第 %u 组 kp=%.2f kd=%.2f v=%.2f\r\n",
          (unsigned)(s_sweep_i + 1U), (double)s_kp, (double)s_kd, (double)s_base);
@@ -348,6 +413,15 @@ void track_tick(void)
         printf("TRK: 丢线超过 %u ms，已停车\r\n", (unsigned)s_lost_stop);
         return;
       }
+      /* 🔴 累计保护：丢线"重新获得"太多次（每次摸到线都会把上面的计时器清零）
+       *    ⇒ 判定已经追不回线，直接停车。*/
+      if (s_relost >= TRK_RELOST_MAX) {
+        speed_set_both(0.0f);
+        speed_enable(0);
+        s_on = 0;
+        printf("TRK: 丢线反复 %u 次追不回来 ⇒ 停车\r\n", (unsigned)s_relost);
+        return;
+      }
       err = (float)s_last_dir * 0.8f;
       /* ⚠️ 这里 err 是"人为构造的搜索方向"，不是测量值。
        *    下面算 steer 时会乘 kp，再被 TRK_STEER_MAX(0.18) 限幅，
@@ -355,7 +429,22 @@ void track_tick(void)
        *    （原注释里写的 0.55 是滤波系数，这里并不参与，别被误导。）*/
       s_err_f = err;
     } else {
-      s_lost_ms = 0;
+      /* 🔴 从丢线状态恢复 ⇒ "重新获得"计数 +1（见 TRK_RELOST_MAX 的说明）。
+       *    ⚠️ 只在"这一拍刚从丢线变回有线"时加，不是每拍都加。*/
+      if (s_lost_ms != 0U) {
+        s_lost_ms = 0;
+        if (s_relost < 255U) s_relost++;
+      }
+      /* 长时间一直有线 ⇒ 次数按 1 次/5 秒 衰减（正常跑不会被误停）*/
+      if (s_relost > 0U) {
+        if (s_ok_t0 == 0U) s_ok_t0 = now;
+        else if ((uint32_t)(now - s_ok_t0) > TRK_RELOST_DECAY_MS) {
+          s_ok_t0 = now;
+          s_relost--;
+        }
+      } else {
+        s_ok_t0 = 0U;
+      }
       if (fabsf(err) > 0.02f) s_last_dir = (err > 0.0f) ? 1 : -1;
       /* 一阶低通（EMA）把数字量的台阶抹平成连续量 */
       s_err_f = 0.55f * s_err_f + 0.45f * err;
@@ -394,6 +483,39 @@ void track_tick(void)
         }
         /* 中间 5~6 路：迟滞区，什么都不做 */
       }
+    }
+
+    /* 🔴 P2：全黑带（十字 / 起始线）上 ⇒ **用 IMU 锁航向直穿**，不走巡线环。
+     *    判据用"进带子"那一刻的航向；不依赖里程、也不依赖带子多宽。
+     *    ⚠️ 没标定 IMU 时航向恒为 0 ⇒ 会乱打舵 ⇒ 那种情况**退回"闭眼直走"**（和以前一样）。*/
+    if (track_channel_count() >= TRK_CROSS_ON) {
+      if (!s_hdg_lock) {
+        s_hdg_lock = 1U;
+        s_hdg0     = imu_heading();
+        printf("TRK: 进黑带 ⇒ 锁航向 %.1f°（IMU %s）\r\n", (double)s_hdg0,
+               imu_calibrated() ? "已标定" : "**未标定，只能闭眼直走**");
+      }
+      if (imu_calibrated()) {
+        float dh = imu_heading() - s_hdg0;
+        steer = TRK_CROSS_HDG_K * dh;
+        if (steer >  s_steer_max) steer =  s_steer_max;
+        if (steer < -s_steer_max) steer = -s_steer_max;
+        s_steer_prev = steer;
+      } else {
+        steer = 0.0f;                 /* 兜底：保持直行（旧行为）*/
+        s_steer_prev = 0.0f;
+      }
+      base_cps = s_base * SPD_COUNTS_PER_MPS;
+      lt = base_cps + steer * SPD_COUNTS_PER_MPS;
+      rt = base_cps - steer * SPD_COUNTS_PER_MPS;
+      if (lt < 0.0f) lt = 0.0f;
+      if (rt < 0.0f) rt = 0.0f;
+      speed_set_target(SPD_WHEEL_L, lt);
+      speed_set_target(SPD_WHEEL_R, rt);
+      return;
+    } else if (s_hdg_lock) {
+      s_hdg_lock = 0U;                /* 出带子 ⇒ 交回巡线环（它接着压线跑）*/
+      printf("TRK: 出黑带 ⇒ 交回巡线（航向 %.1f°）\r\n", (double)imu_heading());
     }
 
     /* 🔴 微分项：**丢线时必须置 0**。
