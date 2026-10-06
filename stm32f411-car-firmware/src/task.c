@@ -52,11 +52,6 @@ static void task_enc(void) {
       printf("         超时 M W <ms> 调（0 = 关），斜坡 M Z <ms> 调，状态看 Q\r\n");
     }
   }
-  /* 🔴 蜂鸣器到期就关（B 命令改成非阻塞之后，由这里兜底）*/
-  if (g_buzz_until && ((int32_t)(HAL_GetTick() - g_buzz_until) >= 0)) {
-    HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
-    g_buzz_until = 0;
-  }
   enc_poll();
   odom_tick(); /* 🔴 P1：吃自己那份增量、累计里程。
                 * ⚠️ 必须紧跟在 enc_poll() 后面 —— 它取走的是本轮刚攒的增量，

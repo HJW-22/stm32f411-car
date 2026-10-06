@@ -8,6 +8,7 @@
  */
 #include "board.h"
 #include "auto.h"
+#include "buzz.h"
 #include "bsp.h"
 #include "encoder.h"
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
@@ -261,7 +262,8 @@ static void cmd_help(void) {
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
-  printf("  B <ms>  蜂鸣器响一下（有源，音调固定 2.7 kHz）\r\n");
+  printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
+  printf("  B P [斩波Hz] [占空%%]  蜂鸣器 PWM：无参查询 · 有参设置（200~8000Hz / 1~100%%）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
   printf("  W 2     强制退出 ESP 透传（模块卡在透传、AT 指令被吞时用）\r\n");
   printf("  E       调度器体检：各环周期/抖动/耗时 + WiFi 诊断（调参必看）\r\n");
@@ -551,8 +553,36 @@ void cmd_handle(char *s, uint8_t src) {
              *    那期间调度器停摆、黑匣子出现大空洞（调参时最怕这个）。
              *    现在只设一个到期时间，由 `task_enc()`（1 ms）负责关掉。*/
   {
+    /* 🔴 2026-10-07 加：`B P [斩波Hz] [占空%]` —— 蜂鸣器软件 PWM（音量可调，见 buzz.h）
+     *     · 无参 = 查询（顺带回自检计数：响一次后看 高电平拍/总拍 就是真实占空比）
+     *     · 有参 = 设置（斩波 200~8000 Hz · 占空 1~100%）
+     *     ⚠️ 必须在"parse_count == 0 就去读电池"**之前**拦掉，否则 `B P` 会被当成读电池。*/
+    const char *bp = s + 1;
+    while ((*bp == ' ') || (*bp == '\t')) bp++;
+    if ((*bp == 'P') || (*bp == 'p')) {
+      float v[2];
+      int nv = parse_floats(bp + 1, v, 2);
+      if (nv >= 2) {
+        buzz_set((uint32_t)v[0], (uint8_t)v[1]);
+      } else if (nv == 1) {
+        uint32_t hz0; uint8_t du0;
+        buzz_get(&hz0, &du0);
+        buzz_set((uint32_t)v[0], du0);
+      }
+      uint32_t hz, tk, on;
+      uint8_t du;
+      buzz_get(&hz, &du);
+      buzz_stats(&tk, &on);
+      printf("OK  蜂鸣器软 PWM：斩波 %lu Hz · 占空 %u%%（8 拍/周期）· %s\r\n",
+             (unsigned long)hz, (unsigned)du, buzz_active() ? "正在响" : "空闲");
+      printf("    自检计数：ISR 拍=%lu  高电平拍=%lu（占空比 = 后者/前者，应为 %u%%）\r\n",
+             (unsigned long)tk, (unsigned long)on, (unsigned)du);
+      printf("    用法：B P <斩波Hz 200~8000> <占空%% 1~100> · B <ms> 响一下\r\n");
+      break;
+    }
+
     if (parse_count(s + 1) == 0) {
-      printf("OK  电池 %.2f V（B 无参 = 读电压；B <ms> = 蜂鸣器）\r\n",
+      printf("OK  电池 %.2f V（B 无参 = 读电压；B <ms> = 蜂鸣器；B P = 蜂鸣器 PWM 设置）\r\n",
              (double)battery_volts());
       break;
     }
@@ -561,9 +591,8 @@ void cmd_handle(char *s, uint8_t src) {
       ms = 100;
     if (ms > 10000)
       ms = 10000;
-    HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_SET); /* 有源蜂鸣器：高 = 响 */
-    g_buzz_until = HAL_GetTick() + (uint32_t)ms;
-    printf("OK  蜂鸣器 %d ms（非阻塞，主循环照常跑）\r\n", ms);
+    buzz_ms((uint32_t)ms);   /* 🔴 2026-10-07：改走软件 PWM（占空比可调 ⇒ 能变小声）*/
+    printf("OK  蜂鸣器 %d ms（软 PWM %s）\r\n", ms, buzz_active() ? "响" : "立刻结束");
     break;
   }
 

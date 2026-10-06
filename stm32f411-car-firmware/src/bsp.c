@@ -20,6 +20,7 @@
 #include "bsp.h"
 #include "esp8266.h"        /* printf 走 TCP 还是 USART1，由 esp_online() 决定 */
 #include "heartbeat.h"      /* PC13 心跳灯（SysTick 中断里翻转）*/
+#include "buzz.h"           /* 🔴 2026-10-07 蜂鸣器软件 PWM */
 #include <stdio.h>
 
 UART_HandleTypeDef huart1;
@@ -485,4 +486,5 @@ void bsp_init(void)
   bsp_uart_init(BT_BAUD);
   dwt_init();                 /* 微秒计时（调度器量各环耗时用）*/
   heartbeat_init();           /* PC13 交给 SysTick 里的节奏发生器 */
+  buzz_init();                /* 🔴 2026-10-07 蜂鸣器软件 PWM（TIM5 斩波 PB10）*/
 }

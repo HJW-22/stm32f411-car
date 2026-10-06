@@ -19,6 +19,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "buzz.h"
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -221,6 +222,12 @@ void SysTick_Handler(void)
   *    （不是"printf 占了串口"—— USART1 一直是 TX_RX 双向配置。）
   *    ⚠️ `bsp_rx1_isr()` 里**必须读 DR** 才清 RXNE，否则中断会立刻重进、主循环假死。
   */
+/* 🔴 2026-10-07：蜂鸣器软件 PWM 的斩波中断（见 buzz.c：8 拍一个周期，占空比可调）*/
+void TIM5_IRQHandler(void)
+{
+  buzz_isr();
+}
+
 void USART1_IRQHandler(void)
 {
   if ((USART1->SR & USART_SR_RXNE) != 0U) {

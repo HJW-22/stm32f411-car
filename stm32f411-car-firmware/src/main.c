@@ -69,7 +69,6 @@ void wall_clear(void);
  *  而 A4950 的 I_BB 规格是按 f_PWM < 30 kHz 给的 —— 留一个能把它调超的接口没有收益。
  *  ⇒ 要改频率就改 `board.h` 的 `MOT_PWM_ARR`（编译期定死）。*/
 const uint16_t g_pwm_arr = MOT_PWM_ARR;
-uint32_t g_buzz_until = 0; /* 🔴 蜂鸣器到期时刻（0 = 没在响）；见 B 命令 */
 
 /* 某个轮子转的方向和命令相反时，把对应那行改成 1
  * 🔴 注意 09-26 定稿起 CN3/CN4 的 1/6 脚与 OUT1/OUT2 对应翻转过（硬件手册 §8.3）

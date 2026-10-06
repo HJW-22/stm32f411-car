@@ -59,6 +59,15 @@ void tof_init(void) {}
 void tof_dump_bus(void) {}
 int tof_read_mm_force(void) { return 0; }
 int imu_online(void) { return 0; }
+/* ---- 蜂鸣器软件 PWM（buzz.c 的桩）---- */
+void buzz_init(void) {}
+void buzz_ms(unsigned int ms) { (void)ms; }
+void buzz_off(void) {}
+unsigned char buzz_active(void) { return 0; }
+void buzz_set(unsigned int hz, unsigned char duty) { (void)hz; (void)duty; }
+void buzz_get(unsigned int *hz, unsigned char *duty) { if (hz) *hz = 2000; if (duty) *duty = 25; }
+void buzz_stats(unsigned int *t, unsigned int *o) { if (t) *t = 0; if (o) *o = 0; }
+void buzz_isr(void) {}
 int imu_read_chip_id(unsigned char *id) { if (id) *id = 0x24; return 1; }
 int imu_last_error(void) { return 0; }
 void imu_init(void) {}
