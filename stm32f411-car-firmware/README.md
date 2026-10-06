@@ -38,39 +38,43 @@ STM32F411 校赛小车扩展板的固件工程。**板子已焊完装车，车�
 
 ---
 
-## 二、构建与烧录 —— 🔴 **统一用 EIDE**
+## 二、构建与烧录
 
-> **2026-10-04 定稿**：`build.ps1` / `flash-dap.ps1` **已删除**。
-> 原因：那是**另一套工具链**（xpack GCC 15.2.1）**全量编 56 个文件**，实测约 **40 秒**；
-> EIDE 用**它自带的 GCC**（10.2.1）且**增量编译**。两套并存只会浪费时间，还容易编出不一致的二进制。
+### ⌨️ 构建（命令行，增量）
 
-### 🖱️ 完整构建 + 烧录 = EIDE 点两下
+```bat
+cd C:\Users\16117\Desktop\Harness\stm32f411-car-firmware
+python tools\eide_build.py
+```
 
-| 步骤 | 操作 |
+`eide_build.py` **复刻 EIDE 自己的构建**：读 `build/Debug/compile_commands.json` + `.lnp`，用 EIDE 自带的 GCC 10.2.1 增量编译 ⇒ 产物和 EIDE 点构建**一致**。全量重建加 `--all`。
+
+> ⚠️ 改了 `.eide/eide.yml`（加文件 / 改 include）要先在 EIDE 里构建一次，让它重新生成 `compile_commands.json`。
+
+### 🔥 烧录（命令行）
+
+```bat
+C:\Users\16117\.embedded\tools\xpack-openocd-0.12.0-7\bin\openocd.exe -s C:\Users\16117\Desktop\Harness\stm32f411-car-firmware -f custom-dap.cfg -f target/stm32f4x.cfg -c "init" -c "program build/Debug/stm32f411-car-firmware.elf verify" -c "reset run" -c "shutdown"
+```
+
+| 要点 | 说明 |
 |---|---|
-| 1 | VS Code 打开 `stm32f411-car-firmware` 文件夹 |
-| 2 | EIDE 侧边栏 → 项目 → **构建**（或 `Ctrl+Shift+B`）|
-| 3 | **烧录到设备** |
+| `-s` = **固件根目录** | `custom-dap.cfg` 在那里 |
+| 烧 **ELF** | `build/Debug/stm32f411-car-firmware.elf` |
+| **退出码 1 正常** | 那是 `shutdown` 的返回；**只认输出里的 `** Verified OK **`** |
+| 🔴 烧前确认没有第二个进程占 DAP | 另一个 openocd / EIDE 构建调试会话 ⇒ 会卡在 `** Programming Started **` |
 
-`.eide/eide.yml` 已修好（原来点会报错，四处都改了）：
+实测 **19 秒**（含 verify）。EIDE 图形化（侧边栏 → 构建 → 烧录到设备）等价。
 
-| # | 位置 | 改成 |
-|---|---|---|
-| 1 | `excludeList` | 加 `drivers/BSP/vl53l1x/_参考-SimpleRanging-main.c`（它 include 的 `X-NUCLEO-53L1A1.h` 不在项目里，补 include 也救不了）|
-| 2 | `incList` | 加 `drivers/BSP/vl53l1x`、`drivers/BSP/bmi270` |
-| 3 | `uploadConfigMap.OpenOCD` | `interface: ${workspaceFolder}/custom-dap`、`target: stm32f4x` |
-| 4 | `outDir` | **实测没冲突**（两边浮点 ABI 一致），不动 |
+`.eide/eide.yml` 的烧录配置：
+
+| 项 | 值 |
+|---|---|
+| `uploadConfigMap.OpenOCD.interface` | `${workspaceFolder}/custom-dap` |
+| `uploadConfigMap.OpenOCD.target` | `stm32f4x` |
 
 > 🔴 **EIDE 支持"项目内的 cfg"，但只扫 `.` / `.eide` / `tools` 三个目录**
 > ⇒ `custom-dap.cfg`（绑定自制 DAP 的 VID/PID `0xFAED:0x4873`）**必须放项目根**。
-> 机制：带 `${workspaceFolder}/` 前缀的值，EIDE 当**项目内相对路径**用；
-> 否则拼成 `interface/<名字>.cfg`。
-
-### ⌨️ 只校验语法 = 命令行调 **EIDE 自带那个 GCC**（AI 用，秒级）
-
-完整用法见 `../交接/命令速查.md` §4.2。
-一句话：EIDE 的 `arm-none-eabi-gcc` 就是个普通 gcc，`-fsyntax-only` 单文件秒级出结果。
-> ⚠️ 那是**校验**不是**构建**。EIDE 的完整构建逻辑在它自己的 builder 里、依赖 VS Code 运行时，**命令行调不了**。
 
 ### ⚠️ 本机坑（都踩过）
 
