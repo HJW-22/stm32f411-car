@@ -133,10 +133,12 @@ def analyze(seg):
             break
 
     # 调节时间：最后一次离开 ±2° 带
+    # ⚠️ 起点必须**夹在数组范围内**：数据只倒了很短一段时（黑匣子 20 s、
+    #    倾倒本身要 26 s，转弯段常被覆盖掉大半）`i_end + 100` 会越过末尾 ⇒ 下标越界。
     band = 2.0
     ts_settle = None
     idx = None
-    for i in range(i_end + 100, i_start, -1):
+    for i in range(min(i_end + 100, len(hdg) - 1), i_start, -1):
         if abs(hdg[i] - final) > band:
             idx = i + 1
             break
