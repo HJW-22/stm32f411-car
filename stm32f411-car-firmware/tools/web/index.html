@@ -307,7 +307,7 @@ table.t th{color:var(--dim);font-weight:400}
 
 </main>
 
-<script data-ver="2026-10-06b">
+<script data-ver="2026-10-07a">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -644,7 +644,7 @@ function renderAudit(){
      输入框有值 → 用它；没输入框 → 用调参台存在 localStorage 的值；都没有 → 写死的默认值。
    ⚠️ localStorage 可能被浏览器禁用（file:// 或隐私模式）⇒ 全部包在 try 里。*/
 const LS = (() => { try { return window.localStorage; } catch (_) { return null; } })();
-const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.30' };
+const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.30', adg: '45', adi: '283', apa: '420', axd: '1' };
 const TUNE_IDS = Object.keys(TUNE_DEF);
 function pv(id){
   const e = $(id), v = e ? e.value : '';

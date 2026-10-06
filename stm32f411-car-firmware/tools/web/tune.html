@@ -260,12 +260,23 @@ table.t th{color:var(--dim);font-weight:400}
     </section>
 
     <section class="card">
-      <h2>防撞 / 避障 <span class="cmd">阈值 · 巡航速度 · 开关</span></h2>
+      <h2>防撞 / 避障 <span class="cmd">阈值 · 巡航 · 绕行几何（七段）</span></h2>
       <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
       <div class="btnrow">
         <div class="ledrow" title="防撞阈值（mm）"><label class="small dim">阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000"></div>
         <div class="ledrow" title="避障巡航速度（m/s）"><label class="small dim">巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2"></div>
       </div>
+      <div class="btnrow" style="margin-top:8px">
+        <div class="ledrow" title="②④⑥ 绕行转角（度）"><label class="small dim">转角</label><input type="number" id="adg" value="45" step="5" min="5" max="90"></div>
+        <div class="ledrow" title="③⑦ 斜行段长度（mm）；横移 = 斜行 × sin 转角"><label class="small dim">斜行</label><input type="number" id="adi" value="283" step="10" min="50" max="2000"></div>
+        <div class="ledrow" title="⑤ 平行过障段长度（mm）；整车过障要往前约 61 cm"><label class="small dim">过障</label><input type="number" id="apa" value="420" step="10" min="50" max="2000"></div>
+        <div class="ledrow" title="绕行方向：往右 = 从障碍右边绕过去"><label class="small dim">方向</label><select id="axd"><option value="1">往右</option><option value="0">往左</option></select></div>
+      </div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="a_geo_set" class="primary" aria-label="应用绕行几何" title="依次发 A D &lt;deg&gt; · A E &lt;mm&gt; · A F &lt;mm&gt; · A X 1|0">应用绕行几何</button>
+        <button id="a_geo_read" aria-label="回读绕行几何" title="发 A D / A E / A F / A X 四条查询">回读绕行几何</button>
+      </div>
+      <div class="rb unknown" id="rb_geo">绕行几何：未回读（横移 = 斜行 × sin 转角）</div>
       <div class="btnrow" style="margin-top:8px">
         <button id="w_set" class="primary" aria-label="A P 应用防撞阈值" title="发 A P &lt;mm&gt;">应用阈值</button>
         <button id="a_set" class="primary" aria-label="A S 应用巡航速度" title="发 A S &lt;m/s&gt;">应用巡航速度</button>
@@ -322,7 +333,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-06b">
+<script data-ver="2026-10-07a">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -593,8 +604,37 @@ $('a_set').onclick = () => {
   expectRb('cruise', /巡航速度\s*=\s*([\d.]+)/, (m) => { $('acr').value = (+m[1]); });
   send(`A S ${$('acr').value}`, 'ack_wall');
 };
-$('a_on').onclick  = () => { if (confirm('开自动避障：车会连续跑（前进→遇障停→后退→掉头）')) send('A 1', 'ack_wall'); };
+$('a_on').onclick  = () => { if (confirm('开自动避障（七段绕行）：遇障先制动 → 转出 → 斜行 → 转回 → 平行过障 → 拐回 → 斜行回线 → 交回巡线。继续？')) send('A 1', 'ack_wall'); };
 $('a_off').onclick = () => send('A 0', 'ack_wall');
+
+/* ---- 避障绕行几何（2026-10-07 加）：七段绕行的三个物理量 + 方向，全部**运行时**可改。
+   为什么要做进页面：这三个数只能现场试出来（障碍多宽、车要让开多少），
+   以前每动一次都得重烧固件 —— 用户点破过"你写死了"。
+   固件端对应：`A D <deg>` 转角 · `A E <mm>` 斜行段 · `A F <mm>` 平行过障段 · `A X 1/0` 方向。 */
+const GEO = { deg: null, diag: null, para: null, dir: null };
+function geoShow(){
+  const lat = (GEO.deg && GEO.diag)
+    ? (parseFloat(GEO.diag) * Math.sin(parseFloat(GEO.deg) * Math.PI / 180)).toFixed(0)
+    : null;
+  rbText('rb_geo', `固件当前值：转角 ${GEO.deg ?? '?'}° · 斜行 ${GEO.diag ?? '?'} mm · `
+    + `过障 ${GEO.para ?? '?'} mm · 往${GEO.dir ?? '?'}` + (lat ? `（横移 ${lat} mm）` : ''), true);
+}
+expectRb('ageo_d', /避障绕行转角\s*=\s*([\d.]+)°/, (m) => { GEO.deg = m[1]; $('adg').value = m[1]; geoShow(); });
+expectRb('ageo_e', /避障斜行段\s*=\s*([\d.]+)\s*mm/, (m) => { GEO.diag = m[1]; $('adi').value = m[1]; geoShow(); });
+expectRb('ageo_f', /避障平行过障段\s*=\s*([\d.]+)\s*mm/, (m) => { GEO.para = m[1]; $('apa').value = m[1]; geoShow(); });
+expectRb('ageo_x', /避障绕行方向\s*=\s*往(\S)/, (m) => { GEO.dir = m[1]; $('axd').value = (m[1] === '右') ? '1' : '0'; geoShow(); });
+$('a_geo_set').onclick = () => {
+  send(`A D ${$('adg').value}`, 'ack_wall');
+  send(`A E ${$('adi').value}`, 'ack_wall');
+  send(`A F ${$('apa').value}`, 'ack_wall');
+  send(`A X ${$('axd').value}`, 'ack_wall');
+  logLine('sys', `绕行几何下发：转角 ${$('adg').value}° · 斜行 ${$('adi').value} mm · `
+    + `过障 ${$('apa').value} mm · 往${$('axd').value === '1' ? '右' : '左'}`);
+};
+$('a_geo_read').onclick = () => {
+  GEO.deg = GEO.diag = GEO.para = GEO.dir = null;
+  for (const c of ['A D', 'A E', 'A F', 'A X']) send(c, 'ack_wall');
+};
 
 // ---- 转向环
 $('y_go').onclick = () => {
@@ -653,7 +693,7 @@ function renderAudit(){
      输入框有值 → 用它；没输入框 → 用调参台存在 localStorage 的值；都没有 → 写死的默认值。
    ⚠️ localStorage 可能被浏览器禁用（file:// 或隐私模式）⇒ 全部包在 try 里。*/
 const LS = (() => { try { return window.localStorage; } catch (_) { return null; } })();
-const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.30' };
+const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.30', adg: '45', adi: '283', apa: '420', axd: '1' };
 const TUNE_IDS = Object.keys(TUNE_DEF);
 function pv(id){
   const e = $(id), v = e ? e.value : '';
