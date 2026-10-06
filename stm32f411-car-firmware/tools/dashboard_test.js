@@ -312,8 +312,10 @@ check('导航里那一页改叫"调试台"（不再叫"一键对账"）',
 check('对账结果 / 黑匣子倾倒：占剩余高度 + 内部滚动（展开不顶走下面的卡）',
       audit.includes('#audit_box{flex:1 1 auto;min-height:0;overflow:auto')
       && audit.includes('#tuneresult{flex:1 1 auto'));
+/* 🔴 2026-10-07：仪表盘那张卡的按钮组加了 max-height（铺满 900px 会拉开一大截），
+   所以这里改成"规则前缀存在即可"，不再要求整行完全一致。 */
 check('按钮组在卡片里均匀铺开（用户："按键都聚集在上面"）',
-      [dash, tune, audit].every(h => h.includes('.col > .card > .btnrow{flex:1 1 auto;min-height:0;overflow:auto;align-content:space-evenly}')));
+      [dash, tune, audit].every(h => /\.col > \.card > \.btnrow\{flex:1 1 auto;min-height:0;overflow:auto;align-content:space-evenly/.test(h)));
 check('外设按钮统一 2 列网格（以后加按钮只多一行，不溢出）',
       dash.includes('.btnrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
       && !dash.includes('auto-fill,minmax(118px'));

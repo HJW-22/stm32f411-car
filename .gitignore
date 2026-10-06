@@ -61,3 +61,8 @@ stm32f411-car-firmware/tools/hosttest/*.exe
 # 临时脚本 / 提交信息（AI 干活时用，不进仓库）
 .msg*.txt
 .*.py
+
+# 我自己用无头浏览器验收时产生的截图 / 临时页（不进仓库）
+shot_*.png
+.pose_test.html
+.chrome-tmp/
