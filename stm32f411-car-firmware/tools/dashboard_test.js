@@ -247,8 +247,10 @@ check('调参台 /ver 指定 tune.html', tune.includes("fetch('/ver?p=tune.html'
       ③ 读数格子改用 HTML 后，靠 CSS 的 overflow/ellipsis 防溢出 */
 check('canvas 里的文字用统一中线基线（textBaseline=middle）',
       dash.includes("g.textBaseline = 'middle'"));
-check('状态药丸宽度统一（按最长一格量，不再逐个变宽）',
-      dash.includes('const cw2 = keyW + 6 + valW + 20'));
+/* 🔴 2026-10-07（用户："俯视图的下面的小卡片直接去掉即可，就是已经在右侧实现的那个小卡片"）：
+   画布底部那排"状态药丸"（速度环/巡线/避障/IMU/里程）删掉了 —— 它们已经在右侧读数格子里。*/
+check('画布上不再重复画"状态药丸"（那 5 项只在右侧格子里）',
+      !dash.includes('const cw2 = keyW') && !dash.includes("['速度环', 't_spd']"));
 check('读数格子防溢出（nowrap + 省略号）',
       dash.includes('.ledger .v{') && dash.includes('text-overflow:ellipsis'));
 check('三页版本号一致',

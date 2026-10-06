@@ -122,6 +122,11 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .tabs button.active{background:#1f6feb33;border-color:#1f6feb99;color:#cfe4ff;font-weight:600}
 .panel{display:none}
 .panel.active{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:auto}
+/* 🔴 2026-10-07（用户："55 开即可" + "巡迹环的子页面高度超了，会有一个下拉，非常的丑"）：
+   两张卡等分列高后，面板里的行再紧凑一点 ⇒ 6 行也放得下、不用滚。 */
+.panel .btnrow{gap:5px}
+.panel .ledrow input[type=number]{height:30px}
+.panel .btnrow > button{height:30px}
 .panel.active > .ack{margin-top:auto}   /* 回执行贴卡片底（用户："跟其它一样放底侧"）*/
 /* ⚠️ 卡片高度由列决定（等分），面板只占剩余空间并**自己滚动** ⇒
    切"速度环/巡迹环/转向环"不会再改变卡片高度、也就不会把下面那张卡挤走。*/
@@ -214,12 +219,14 @@ table.t th{color:var(--dim);font-weight:400}
 <main>
   <!-- 第 1 列（跨两行）：调参 · 防撞/避障 · 闭环/里程 · 黑匣子/扫参 -->
   <div class="col" style="grid-column:1">
-    <section class="card" style="flex:1.35 1 0">
-      <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环</span></h2>
+    <!-- 🔴 2026-10-07（用户："左侧的调参和保护/避障/找回就不要跟调试台一样上6下4了，55开即可"）-->
+    <section class="card">
+      <h2>调参 <span class="cmd">速度环 · 巡迹环 · 转向环 · 预设</span></h2>
       <div class="tabs">
         <button class="active" data-ltab="spd">速度环</button>
         <button data-ltab="trk">巡迹环</button>
         <button data-ltab="turn">转向环</button>
+        <button data-ltab="preset">预设</button>
       </div>
 
       <div class="panel active" data-lpanel="spd">
@@ -282,12 +289,22 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="ack" id="ack_turn">—</div>
       </div>
 
+      <div class="panel" data-lpanel="preset">
+        <div class="rb unknown" id="rb_preset">一键回到**实测验证过**的整套配置（不是拍脑袋的值）</div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="preset_25" class="primary" aria-label="0.25 保底 整套配置" title="0.25 m/s 保底版（tag v0.25-保底）：最稳，椭圆急弯也跑得动">全套 · 0.25 保底</button>
+          <button id="preset_45" class="primary" aria-label="0.45 工作点 整套配置" title="0.45 m/s 工作点（tag v0.45-顺滑）：一圈 23 s，最可靠">全套 · 0.45 工作点</button>
+          <button id="preset_58" class="primary" aria-label="0.58 极限 整套配置" title="0.58 m/s 极限（tag v0.58-顺滑）：一圈 16~20 s，余量小">全套 · 0.58 极限</button>
+        </div>
+        <div class="hint small dim" style="margin-top:8px">这些是 2026-10-06~07 **实车一次次跑出来的组合**（见 <code>交接/现状.md</code> 的参数表 + tag）：巡线 kp/kd 0.16/0.03 · 数到第 3 条停 · 丢线停 1500 · P4 0.13/0.11/3拍/100° · 绕行 45°/283/420/往右/0.15 · 障碍阈值 400 · 防撞 250 · 护栏 3 次。<br>0.65 实测"必飞"（侧向抓地不够），所以没做成预设。</div>
+        <div class="ack" id="ack_preset">—</div>
+      </div>
     </section>
 
     <section class="card">
       <!-- 🔴 2026-10-07（用户："D 脱线找回放到防撞/避障内，并且防撞/避障名字改一下"）：
            这张卡现在管"别撞、绕过去、丢了能找回来、一圈怎么算完" ⇒ 名字跟着改。 -->
-      <h2>保护 / 避障 / 找回 <span class="cmd">防撞 · 避障 · 绕行几何 · 脱线找回 · 判据</span></h2>
+      <h2>保护 / 避障 / 找回 <span class="cmd">防撞 · 避障 · 找回 · 判据</span></h2>
       <div class="tabs">
         <button class="active" data-ltab="wall">防撞</button>
         <button data-ltab="avoid">避障</button>
@@ -417,7 +434,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-07f">
+<script data-ver="2026-10-07g">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -861,6 +878,53 @@ $('judge_read').onclick = () => {
   expectRb('judge4', /数到第\s*(\d+)\s*条停/, (m) => { $('mxs').value = (+m[1]); });
   send('Q', 'ack_judge');
 };
+
+/* ---- 预设：一键回到**实测验证过的整套配置** ----------------------------------
+   🔴 2026-10-07（用户："不能加几个固定的参数吗，现在是默认 0.20，我们不是测的是 0.25 和 0.45 和 0.65 吗，
+   一晚上测的数没了，那岂不是白测了"）：这些值是**一晚上一次次跑出来的**，散在十几条命令里、手抄必错
+   ⇒ 把每种速度的完整组合固化成一个按钮（参数表见 交接/现状.md + 三个 tag）。
+   ⚠️ 0.65 实测是"必飞"（过弯要 0.26 g 侧向抓地，车给不出来）⇒ 不做预设。 */
+const PRESETS = {
+  25: { v: '0.25', lim: '0.225', slew: '9.0',   name: '0.25 保底' },
+  45: { v: '0.45', lim: '0.405', slew: '16.2',  name: '0.45 工作点' },
+  58: { v: '0.58', lim: '0.522', slew: '20.88', name: '0.58 极限' },
+};
+function applyPreset(k){
+  const p = PRESETS[k];
+  const cmds = [
+    'G K 0.16 0.03',                 /* 巡线 kp/kd（0.45/0.58 实测用的就是这对）*/
+    `G S ${p.v}`,                    /* 基础速度 */
+    `M L ${p.lim} ${p.slew} 1500`,   /* 限幅/斜率：正好等于自动值(0.9×/36×base) ⇒ 交还给自动 */
+    'M X 3',                         /* 数到第 3 条黑横带停（回到起始线）*/
+    'M Y 0',                         /* 陀螺领弯关（默认）*/
+    'M G 0.13 0.11 3 100',           /* P4：自旋 0.13 / 一级 0.11 / 阻尼 3 拍 / 上限 100° */
+    'A S 0.15',                      /* 避障绕行速度 */
+    'A T 400',                       /* 障碍阈值（TOF 量程内）*/
+    'A D 45', 'A E 283', 'A F 420', 'A X 1',   /* 绕行几何：45°/283/420/往右 */
+    'A R 3',                         /* 避障护栏 3 次 */
+    'A P 250',                       /* 防撞阈值 */
+  ];
+  if (!confirm(`一键回到「${p.name}」的整套实测配置？\n\n` +
+               `巡线 kp/kd 0.16/0.03 · 基础速度 ${p.v} · 限幅/斜率 ${p.lim}/${p.slew}（交还给自动）\n` +
+               `数到第 3 条停 · 丢线停 1500 · 陀螺领弯关 · P4 0.13/0.11/3拍/100°\n` +
+               `绕行 45°/283/420/往右/0.15 · 障碍阈值 400 · 防撞 250 · 护栏 3 次\n\n` +
+               `⚠️ 会覆盖车上现在这些参数（共 ${cmds.length} 条命令）。`)) return;
+  for (const c of cmds) send(c, 'ack_preset');
+  /* 页面输入框同步，免得下次点"应用"又把旧值写回去 */
+  $('tkp').value = 0.16; $('tkd').value = 0.03; $('tbase').value = p.v;
+  $('mlm').value = p.lim; $('msl').value = p.slew; $('mls').value = 1500;
+  $('mxs').value = 3; $('myk').value = 0;
+  $('p4s').value = 0.13; $('p4s1').value = 0.11; $('p4n').value = 3; $('p4d').value = 100;
+  $('acr').value = 0.15; $('aat').value = 400; $('ard').value = 3;
+  $('adg').value = 45; $('adi').value = 283; $('apa').value = 420; $('axd').value = '1';
+  $('wmm').value = 250;
+  rbText('rb_preset', `已下发 ${cmds.length} 条：${p.name} 整套配置`
+    + `（基础速度 ${p.v} m/s · 限幅/斜率 ${p.lim}/${p.slew} · 回读一次 Q 核一下）`, true);
+  logLine('ok', `预设「${p.name}」整套配置已下发（${cmds.length} 条）`);
+}
+$('preset_25').onclick = () => applyPreset(25);
+$('preset_45').onclick = () => applyPreset(45);
+$('preset_58').onclick = () => applyPreset(58);
 
 // ---- 闭环 / 里程
 $('btn_go').onclick = () => send(`V ${$('mps').value}`, 'ack_close');

@@ -112,7 +112,10 @@ canvas{max-width:100%;box-sizing:border-box;display:block}
 .btnrow .ledrow{display:flex;gap:6px;align-items:center;min-width:0}
 .btnrow .ledrow input[type=color]{width:38px;height:34px;flex:none;padding:1px}
 .btnrow .ledrow #led_hex{flex:none;font-size:11px;min-width:0}
-.btnrow .ledrow > button{flex:1 1 0;min-width:0}   /* 融合格：按钮吃掉剩下的宽度 */
+.btnrow .ledrow > button{flex:1 1 0;min-width:0;height:34px;padding:0 8px}
+/* 🔴 2026-10-07（用户："灯光 / 屏幕的按键大小跟其它不一样，统一一下"）：
+   色号那格挤得按钮变形 ⇒ 色号收进色块（悬停看得到），按钮和其它组同高同宽感 */
+.btnrow .ledrow #led_hex{display:none}
 .btn2 .full{grid-column:1 / -1}
 .btn2 .sep{grid-column:1 / -1;font-size:11px;color:var(--dim);margin:4px 0 -2px}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
@@ -317,7 +320,7 @@ table.t th{color:var(--dim);font-weight:400}
 
 </main>
 
-<script data-ver="2026-10-07f">
+<script data-ver="2026-10-07g">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -920,94 +923,99 @@ function drawPose(m){
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
   /* 车体尺寸随画布走：俯视图现在会随窗口拉伸，写死 1.6 时大屏上车只有一小点。
      取"高度 40%"与"宽度约束"里小的那个，下限 1.6（小窗口不比原来小）。*/
+  /* 车体尺寸随画布走（俯视图会随窗口拉伸，写死就大屏上只有一小点）。
+     🔴 2026-10-07（用户："八路循迹模块歪了 + 梯形车身画错了 + 加入车轮，激光测距在万向轮上方"）：
+     照 `硬件/modules/整车-三轮小车-俯视图.jpg` + `整车-三轮小车尺寸图.jpg` 的实车几何重画：
+       长 203.5 · **前缘宽 101 / 后缘宽 145**（前窄后宽）· 轮距 ~133 · 轮径 65
+       三轮 = 后两个驱动轮 + 前万向轮；**TOF 装在万向轮上方**（前伸 ~2.5 cm）
+       8 路灰度排在车头、**左右居中**（原来整体偏了 4 格 ⇒ 看着是歪的）
+     ⚠️ 读数不再画在 canvas 里（除了左下角两条速度条）—— 它们都在右侧 HTML 格子里。 */
   const S = Math.max(1.6, Math.min(h / 165, w / 500));
-  const cx = w/2, cy = h*0.52;
-  // TOF 扇形（车头朝上）
-  if (m && m.tof){
-    const R = Math.min(h*0.40, 220) * Math.min(1, m.tof/2500);
-    const grad = g.createRadialGradient(cx, cy-18*S, 4, cx, cy-18*S, Math.max(R, 6));
-    grad.addColorStop(0, 'rgba(88,166,255,.35)'); grad.addColorStop(1, 'rgba(88,166,255,0)');
-    g.fillStyle = grad; g.beginPath(); g.moveTo(cx, cy-18*S);
-    g.arc(cx, cy-18*S, Math.max(R,6), -Math.PI*0.75, -Math.PI*0.25); g.closePath(); g.fill();
-    /* 🔴 2026-10-07：扇形大小能看出远近，但看不出**具体多少 mm** ⇒ 直接把数字标在扇形上 */
-    g.fillStyle = '#58a6ff'; g.font = '13px monospace';
-    g.textAlign = 'center'; g.textBaseline = 'bottom';
-    g.fillText(`${m.tof} mm`, cx, cy - 18*S - Math.max(R, 12) - 6);
-    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  }
-  // 车体
-  g.fillStyle = '#1c232c'; g.strokeStyle = '#3d4a57'; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(cx-22*S, cy+34*S); g.lineTo(cx+22*S, cy+34*S);
-  g.lineTo(cx+30*S, cy-20*S); g.lineTo(cx-30*S, cy-20*S); g.closePath();
-  g.fill(); g.stroke();
-  // 8 路灰度条（bit0=X1 在左）
+  const u = 0.52 * S;                        /* px per mm */
+  const cx = w/2, cy = h*0.56;
+  const FW = 50.5*u, RW = 72.5*u;            /* 前缘半宽 / 后缘半宽 */
+  const NY = -100*u, SY = 103*u;             /* 前缘 y（负=朝前）/ 后缘 y */
+  const tofY = NY - 25*u;                    /* TOF 模块：万向轮上方、前伸 2.5 cm */
   const bm = (m && m.bm) || 0;
-  let onN = 0;
-  for (let i = 0; i < 8; i++){
-    const on = (bm >> i) & 1;
-    if (on) onN++;
-    const x = cx - 28*S + i*8*S;
-    g.fillStyle = on ? '#3fb950' : '#6e7681';
-    g.fillRect(x, cy-32*S, 6*S, 8*S);
-    /* 🔴 2026-10-07：给 8 路标上 X1..X8（排查"哪一路压线"时不用再数格子）*/
-    g.fillStyle = on ? '#3fb950' : '#484f58';
-    g.font = `${Math.max(8, Math.round(9*S))}px monospace`;
-    g.textAlign = 'center'; g.textBaseline = 'top';
-    g.fillText(String(i+1), x + 3*S, cy-31*S + 9*S);
-  }
-  g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.fillStyle = '#8b949e'; g.font = '12px monospace';
-  g.fillText(`灰度 X1..X8 = 0x${bm.toString(16).padStart(2,'0')} · 压线 ${onN} 路`, 10, 18);
-  g.textBaseline = 'alphabetic';
-  // 航向指针
-  const yaw = (m && m.yaw !== undefined) ? m.yaw : 0;
-  const a = (-90 + yaw) * Math.PI/180;
-  g.strokeStyle = '#d29922'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy);
-  g.lineTo(cx + Math.cos(a)*26*S, cy + Math.sin(a)*26*S); g.stroke();
-  // 读数已经不画在这里了（用户："参数横向摆放,不要在下面"）
-  /* 2026-10-05：读数搬到 canvas 下面的 **HTML 格子**（一排 8 格）。
-     为什么搬：画在 canvas 里时格子宽度是均分的，长值（如 "KEY— • ON"）
-     要缩字号才放得下；改成 HTML 后宽度自适应、字号正常、还能选中复制。
-     ⚠️ 这里只保留"状态条"（速度环/巡线/避障/IMU/里程），它本来就该跟图在一起。*/
-  {
-    const txt = (id, d) => { const e = $(id); return e ? (e.textContent || d) : d; };
-    const y2 = h - 34;
-    const pills = [['速度环', 't_spd'], ['巡线', 't_trk'], ['避障', 't_auto'],
-                   ['IMU', 't_imu'], ['里程', 't_odom']];
-    g.font = '13px monospace';
-    g.textAlign = 'left'; g.textBaseline = 'middle';
-    const keyW = Math.max(...pills.map(([k]) => g.measureText(k).width));
-    const valW = Math.max(...pills.map(([, id]) => g.measureText(txt(id, '—')).width));
-    const cw2 = keyW + 6 + valW + 20;
-    let x2 = 12;
-    const cy2 = y2 + 13;
-    pills.forEach(([k, id]) => {
-      const v = txt(id, '—');
-      if (x2 + cw2 > w - 12) return;
-      g.fillStyle = '#161b22'; g.strokeStyle = '#2a333d';
-      g.beginPath();
-      if (typeof g.roundRect === 'function') g.roundRect(x2, y2, cw2, 26, 13); else g.rect(x2, y2, cw2, 26);
-      g.fill(); g.stroke();
-      g.fillStyle = '#8b949e'; g.fillText(k, x2 + 10, cy2);
-      g.fillStyle = '#e6edf3'; g.fillText(v, x2 + 10 + keyW + 6, cy2);
-      x2 += cw2 + 6;
-    });
-    g.textBaseline = 'alphabetic';
+
+  /* ---------- TOF 扇形（车头朝上）---------- */
+  if (m && m.tof){
+    const R = Math.min(h*0.36, 200) * Math.min(1, m.tof/2500);
+    const grad = g.createRadialGradient(cx, tofY, 4, cx, tofY, Math.max(R, 6));
+    grad.addColorStop(0, 'rgba(88,166,255,.35)'); grad.addColorStop(1, 'rgba(88,166,255,0)');
+    g.fillStyle = grad; g.beginPath(); g.moveTo(cx, tofY);
+    g.arc(cx, tofY, Math.max(R,6), -Math.PI*0.72, -Math.PI*0.28); g.closePath(); g.fill();
   }
 
-  // 速度条
-  /* 🔴 2026-10-07：原来只画了**左轮**一条速度条（右轮坏了看不出来）⇒ 两条都画，并标 L/R */
+  /* ---------- 车体：**前窄后宽**的梯形 ---------- */
+  g.beginPath();
+  g.moveTo(cx - FW, cy + NY);
+  g.lineTo(cx + FW, cy + NY);
+  g.lineTo(cx + RW, cy + SY);
+  g.lineTo(cx - RW, cy + SY);
+  g.closePath();
+  g.fillStyle = '#1c232c'; g.fill();
+  g.strokeStyle = '#3d4a57'; g.lineWidth = 1.5; g.stroke();
+
+  /* ---------- 后两个驱动轮（俯视 = 矩形：宽 = 胎宽、长 = 轮径）---------- */
+  [-1, 1].forEach(sgn => {
+    const x = cx + sgn*66.5*u - 13*u, y = cy + 76*u - 32.5*u;
+    g.fillStyle = '#2b333d'; g.strokeStyle = '#4a5764'; g.lineWidth = 1.2;
+    g.beginPath();
+    if (typeof g.roundRect === 'function') g.roundRect(x, y, 26*u, 65*u, 4*u);
+    else g.rect(x, y, 26*u, 65*u);
+    g.fill(); g.stroke();
+  });
+
+  /* ---------- 前万向轮（TOF 就装在它上方）---------- */
+  g.beginPath(); g.arc(cx, cy - 72*u, 12*u, 0, Math.PI*2);
+  g.fillStyle = '#2b333d'; g.fill(); g.strokeStyle = '#4a5764'; g.lineWidth = 1.2; g.stroke();
+
+  /* ---------- 8 路灰度排（车头、居中）---------- */
+  let onN = 0;
+  {
+    const PITCH = 9.5*u, BIT = 8*u, N = 8;
+    const rowW = PITCH*N - (PITCH - BIT);
+    const x0 = cx - rowW/2, rowY = cy - 52*u;
+    g.fillStyle = '#10161d'; g.strokeStyle = '#2a333d'; g.lineWidth = 1;
+    g.beginPath(); g.rect(x0 - 3*u, rowY - 3*u, rowW + 6*u, BIT + 6*u); g.fill(); g.stroke();
+    for (let i = 0; i < N; i++){
+      const on = (bm >> i) & 1;
+      if (on) onN++;
+      g.fillStyle = on ? '#3fb950' : '#5b6570';
+      g.fillRect(x0 + i*PITCH, rowY, BIT, BIT);
+    }
+  }
+
+  /* ---------- TOF 模块本体（前伸那一小块）---------- */
+  g.fillStyle = '#1f3a55'; g.strokeStyle = '#58a6ff'; g.lineWidth = 1.2;
+  g.beginPath(); g.rect(cx - 11*u, tofY - 9*u, 22*u, 18*u); g.fill(); g.stroke();
+
+  /* ---------- 航向指针 ---------- */
+  const yaw = (m && m.yaw !== undefined) ? m.yaw : 0;
+  const a = (-90 + yaw) * Math.PI/180;
+  g.strokeStyle = '#d29922'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a)*34*u, cy + Math.sin(a)*34*u); g.stroke();
+
+  /* ---------- 左上角 HUD：**分三行**（原来灰度/压线挤一行，TOF 数字还画到图外去了）---------- */
+  g.font = '12px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillStyle = '#8b949e'; g.fillText(`灰度 X1-X8 = 0x${bm.toString(16).padStart(2,'0')}`, 10, 16);
+  g.fillText(`压线 ${onN} 路`, 10, 32);
+  g.fillStyle = '#58a6ff'; g.fillText(`TOF ${(m && m.tof) ? m.tof + ' mm' : '--'}`, 10, 48);
+
+  /* ---------- 左下角：L/R 两条速度条 ---------- */
   if (m && m.spd){
+    const y0 = h - 30, BAR = Math.min(140, w*0.22);
     const pL = Math.min(1, Math.abs(m.spd.act[0])/6000);
     const pR = Math.min(1, Math.abs(m.spd.act[1])/6000);
-    g.strokeStyle = '#2a333d';
-    g.fillStyle = '#58a6ff'; g.fillRect(8, 8, 110*pL, 6); g.strokeRect(8.5, 8.5, 110, 6);
-    g.fillStyle = '#d29922'; g.fillRect(8, 18, 110*pR, 6); g.strokeRect(8.5, 18.5, 110, 6);
+    g.strokeStyle = '#2a333d'; g.lineWidth = 1;
+    g.fillStyle = '#58a6ff'; g.fillRect(10, y0, BAR*pL, 6); g.strokeRect(10.5, y0 + 0.5, BAR, 6);
+    g.fillStyle = '#d29922'; g.fillRect(10, y0 + 10, BAR*pR, 6); g.strokeRect(10.5, y0 + 10.5, BAR, 6);
     g.fillStyle = '#8b949e'; g.font = '10px monospace';
-    g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText('L', 122, 11); g.fillText('R', 122, 21);
-    g.textBaseline = 'alphabetic';
+    g.fillText('L', 10 + BAR + 6, y0 + 3);
+    g.fillText('R', 10 + BAR + 6, y0 + 13);
   }
+  g.textBaseline = 'alphabetic';
 }
 
 // ---------------------------------------------------------------- 页面版本（挂在标题的悬停提示上）
