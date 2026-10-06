@@ -320,18 +320,18 @@ check('  硬复位拆成非阻塞两步（拉低 100 ms → 放开等 1.5 s）',
 check('  单指令预算（ESP_CMD_BUDGET_MS）已作废（非堵塞下不再需要）',
       '#define ESP_CMD_BUDGET_MS' not in _esp)
 
-print('\n=== 7. 看门狗不能误杀"车自己开"的模式（2026-10-05 实测）')
-# 用户实测："G 1 之后 1.5 秒就被停车 + 上锁"。根因：看门狗靠"有没有收到给动力的命令"判活，
-# 而巡线/避障/定角转弯**本来就没有命令流**（轮速目标是车自己算的）⇒ 必然误杀。
+print('\n=== 7. 看门狗只认"串口给动力"，没有任何"自己开"的例外')
+# 用户 2026-10-06 定：看门狗只管**串口**来的动力命令，1 秒没命令就停车 + 上锁 —— 
+# 自驾模式（巡线 / 避障 / 定角转弯）**也不例外**（用户选 A：删掉自驾豁免）。
+# 所以这里断言的是**没有**那段豁免代码。
 _taskc = (Path(__file__).resolve().parent / '..' / 'src' / 'task.c').read_text(encoding='utf-8')
-check('自驾模式（巡线 / 避障 / 定角转弯）由控制环自己喂狗',
-      bool(re.search(r'track_following\(\)\s*\|\|\s*auto_enabled\(\)\s*\|\|\s*turn_busy\(\)', _taskc)),
-      'task.c 里没有自驾豁免')
-check('手动模式仍严格判死（busy 判据 + 超时停车那一段还在）',
+check('task.c 里没有"自驾模式自己喂狗"的豁免',
+      not re.search(r'track_following\(\)\s*\|\|\s*auto_enabled\(\)\s*\|\|\s*turn_busy\(\)', _taskc),
+      '那段豁免又回来了？它会让 1 秒停车保护对自驾失效')
+check('只看串口来源（g_power_src == 1U 才判死）',
+      'busy && (g_power_src == 1U) &&' in _taskc)
+check('判死那一段还在（busy 判据 + 超时停车 + 上锁）',
       'uint8_t busy = (g_duty_l != 0.0f)' in _taskc and 'watchdog_stop();' in _taskc)
-check('豁免写在判死之前（顺序反了就没用）',
-      _taskc.index('track_following() || auto_enabled() || turn_busy()')
-      < _taskc.index('if (g_wd_ms && !g_wd_tripped && !g_safe_lock)'))
 
 print(f'\n=== 结果：{ok} 通过 / {fail} 失败')
 print('提示：改了 index.html 的回读正则、或改了固件的回执 printf，都要重跑这个脚本。')
