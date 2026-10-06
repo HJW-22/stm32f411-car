@@ -838,6 +838,11 @@ void track_tick(void)
     if (s_yaw_loop && imu_calibrated()) {
       steer += s_yaw_k * imu_yaw_rate();
     }
+    /* 🔴🔴 2026-10-06 晚：**避障的横向避让量**（`A 1` 打开后才非 0）。
+     *   为什么不放在转向后面：它**和巡线转向叠加**（左轮 = 基础 + 转向 + 避让），
+     *   巡线一直在跑 ⇒ 不掉头、不脱线，障碍过去后避让量归零、自动回线。
+     *   没开避障时 `auto_avoid_offset()` 恒 0 ⇒ 巡线行为**逐字不变**。*/
+    steer += auto_avoid_offset();
     if (steer >  s_steer_max) steer =  s_steer_max;
     if (steer < -s_steer_max) steer = -s_steer_max;
 

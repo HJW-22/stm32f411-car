@@ -1,11 +1,15 @@
 /**
  * @file    auto.h
- * @brief   自动避障巡航（"看到障碍就绕/掉头"）—— 依赖 速度环 + VL53L1X
+ * @brief   避障（"绕过去、继续沿黑线跑"）—— **横向避让**，不接管整车
  *
- *  状态机：前进 → 前方 < 阈值 → 停 → 后退一点 → 原地转向 → 继续前进 …
- *  每次转向方向**交替**（左、右、左…），避免在墙角反复卡同一侧。
+ *  🔴🔴 2026-10-06 晚**重写**：原来的"180° 掉头状态机"已删除（用户决定）。
+ *    原因：本赛道是**闭环** ⇒ 掉头 = 往回跑、永远跑不完；两侧都有障碍时
+ *    还会在两条障碍之间无限来回转（实测：柜子 + 电阻包）。
+ *    新设计：`auto_avoid_offset()` 给巡线叠加一个**横向避让量**，巡线一直在跑 ⇒
+ *    不掉头、不脱线，障碍过去后避让量归零、自动回线。
  *
- *  ⚠️ 真跑之前请先架空确认方向；地面上第一次跑请把速度设小（A S 0.2）。
+ *  ⚠️ 本模块**不再自己写轮子目标**（除了"避让超时 ⇒ 停车"那一条）。
+ *     横向控制的唯一出口仍然是 `task_steer()` → `track_tick()`。
  */
 #ifndef __AUTO_H
 #define __AUTO_H
@@ -16,11 +20,12 @@
 void        auto_init(void);
 void        auto_enable(uint8_t on);
 uint8_t     auto_enabled(void);
-void        auto_set_speed(float mps);        /* 巡航速度，默认 0.30 m/s */
+void        auto_set_speed(float mps);        /* 巡航速度（兼容旧 `A S`；本模块已不用）*/
 float       auto_speed(void);
-void        auto_set_threshold(uint16_t mm);  /* 避障阈值，默认 250 mm */
+void        auto_set_threshold(uint16_t mm);  /* 避障阈值，默认 400 mm（实测量程 ≥800）*/
 uint16_t    auto_threshold(void);
-void        auto_tick(void);                  /* 主循环里反复调用 */
-const char *auto_state_name(void);            /* "停"/"前进"/"后退"/"转向" */
+void        auto_tick(void);                  /* 主循环里反复调用（`auto` 任务 20 ms）*/
+const char *auto_state_name(void);            /* "关"/"守候"/"避让"/"回线" */
+float       auto_avoid_offset(void);          /* 🔴 给巡线的横向避让量（m/s，带符号，正=往左）*/
 
 #endif /* __AUTO_H */
