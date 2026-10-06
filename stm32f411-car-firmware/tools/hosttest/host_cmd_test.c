@@ -107,6 +107,9 @@ void track_set_gains(float kp, float kd) { (void)kp; (void)kd; }
 void track_get_gains(float *kp, float *kd) { if (kp) *kp = 0.13f; if (kd) *kd = 0.03f; }
 void track_get_limits(float *a, float *b, uint32_t *c) { if (a) *a = 0.18f; if (b) *b = 2.0f; if (c) *c = 700U; }
 void track_set_limits(float a, float b, uint32_t c) { (void)a; (void)b; (void)c; }
+/* 🔴 P2.5 陀螺领弯（cmd.c 的 `M Y` 会用；这里给桩）*/
+void track_set_yaw(float K, uint8_t on) { (void)K; (void)on; }
+void track_get_yaw(float *K, uint8_t *on) { if (K) *K = 0.0f; if (on) *on = 0U; }
 float track_last_error(void) { return 0.0f; }
 uint8_t track_bitmap(void) { return 0; }
 void track_sweep_start(void) {}

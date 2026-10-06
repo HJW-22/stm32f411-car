@@ -710,6 +710,12 @@ void cmd_handle(char *s, uint8_t src) {
       track_get_limits(&smax, &slew, &lost);
       printf("    巡线 kp=%.3f kd=%.3f base=%.2f | 限幅=%.3f 斜率=%.2f 丢线停=%lums\r\n",
              (double)kp, (double)kd, (double)base, (double)smax, (double)slew, (unsigned long)lost);
+      {
+        float yk; uint8_t yon;
+        track_get_yaw(&yk, &yon);
+        printf("    陀螺领弯 %s K=%.5f（M Y <K> 调 / M Y 0 关）\r\n",
+               yon ? "ON" : "OFF", (double)yk);
+      }
       speed_get_limits(&ff, &imax, &ramp, &dmax);
       printf("    速度环 FF=%.3f 积分限幅=%.3f 斜坡=%.0f 输出上限=%.2f\r\n",
              (double)ff, (double)imax, (double)ramp, (double)dmax);
@@ -1094,6 +1100,17 @@ void cmd_handle(char *s, uint8_t src) {
       }
       printf("OK  巡线限幅=%.3f m/s 斜率=%.2f m/s2 丢线停=%lums\r\n",
              (double)smax, (double)slew, (unsigned long)lost);
+    } else if (sub == 'Y') {
+      /* 🔴 P2.5 陀螺领弯：M Y <K> 设增益 / M Y 0 关闭 / M Y 无参 = 查询
+       *    K 是"舵(m/s) per 横摆率(度/秒)"，默认 0.0007。*/
+      float K; uint8_t on;
+      track_get_yaw(&K, &on);
+      if (parse_count(s + 1) != 0) {
+        track_set_yaw(val, (uint8_t)(val > 0.0f));
+        track_get_yaw(&K, &on);
+      }
+      printf("OK  陀螺领弯 %s K=%.5f（0 = 关；调大＝压得更狠）\r\n",
+             on ? "ON" : "OFF", (double)K);
     } else if ((sub == 'C') || (sub == 'T') || (sub == 'O') || (sub == 'P')) {
       /* 转向环：M C <CPS> · M T <容差度> · M O <超时ms> · M P <预测系数> */
       float cps, tol, pred;

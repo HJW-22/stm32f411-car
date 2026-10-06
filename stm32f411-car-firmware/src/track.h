@@ -37,9 +37,9 @@ void   track_set_speed(float mps);           /* 基础速度 */
 float  track_speed(void);
 void   track_set_gains(float kp, float kd);  /* 转向 P / D */
 void   track_get_gains(float *kp, float *kd);
-/* 🔴 2026-10-04 加：运行时可变（原来 TRK_STEER_MAX / SLEW / LOST_STOP 是宏）*/
-void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
-void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
+/* 🔴 P2.5「陀螺领弯」：舵改成对横摆角速度的内环（`M Y <K>` / `M Y 0` 关）*/
+void   track_set_yaw(float K, uint8_t on);
+void   track_get_yaw(float *K, uint8_t *on);
 /* 🔴 2026-10-04 加：运行时可变（原来 TRK_STEER_MAX / SLEW / LOST_STOP 是宏）*/
 void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
 void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);

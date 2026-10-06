@@ -139,6 +139,27 @@ static uint8_t  s_steer_manual = 0U;
 static float    s_slew      = TRK_STEER_SLEW_DEF;
 static uint32_t s_lost_stop = TRK_LOST_STOP_DEF;
 
+/* 🔴 P2.5「陀螺领弯」（2026-10-06 用户定：丙）
+ *  问题：0.45 m/s 时纯反馈"到弯前才反应、然后猛打、过冲飞出"（用户现场观察 + 遥测证实：
+ *        一秒内占空比从 0.63/0.63 甩到 0.78/0.06、再到 −0.18/+0.79）。
+ *  原理：把"舵"改成对**横摆角速度**的内环控制：
+ *        w_target = −kp·err·57.3   （偏差决定"该以多快转"，左偏为正 ⇒ 目标横摆率为负）
+ *        steer    = K · (w_target − imu_yaw_rate())
+ *        · 陀螺一说"已经在转了"，括号变小 ⇒ **自动收舵** ⇒ 阻尼、不超调
+ *        · w_target 在偏差还没长起来时就给出"该转多快" ⇒ **提前领弯**
+ *  ⚠️ 符号：`imu.c:183` 写着 s_yaw_rate = IMU_YAW_SIGN·(−gz)，文件头注释说"左转为正"，
+ *     但**实测相反**（发 `D 0.53 0.34` 左转 2 秒，航向 −32°→−254° ⇒ 左转读负）
+ *     ⇒ **以实测为准**：左转 ⇒ 横摆率为负 ⇒ 公式里要带负号。
+ *  ⚠️ 没标定（`J C`）就不启用，退回原来的纯 kp 控制（否则陀螺零偏会顶死舵）。*/
+#define TRK_YAW_K_DEF   0.0007f    /* 舵(m/s) per (度/秒)；实测斜率 ≈1400°/s per 1.0 舵
+                                    * ⇒ K=0.0007 时内环时间常数 ≈ 1 ms，先给保守值再往上调
+                                    * ⚠️ 实测结论（2026-10-06 下午）：K=0.0002/0.0004 对 0.25 和
+                                    *    0.45 都**没有可测到的改善**；K=0.0008 起反而更容易丢线；
+                                    *    K=0.0015 直接 1 秒就丢（噪声被放大）⇒ **默认关闭**。*/
+static float    s_yaw_k = TRK_YAW_K_DEF;
+static uint8_t  s_yaw_loop = 0U;   /* 🔴 默认 0 = **关**（未调好的实验特性，别默认带上）；
+                                    *    用 `M Y <K>` 打开。IMU 未标定时这个项自动失效。*/
+
 static void track_auto_steer_max(void);   /* 见下方定义：限幅/斜率跟基础速度成比例 */
 
 /* 粗略微秒延时（100 MHz 内核；每轮约 4 个周期，多给一些不亏）*/
@@ -261,6 +282,20 @@ float   track_speed(void)        { return s_base; }
 void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd = 0;
                                               s_kp = kp; s_kd = kd; }
 void    track_get_gains(float *kp, float *kd) { if (kp) *kp = s_kp; if (kd) *kd = s_kd; }
+
+/* 🔴 P2.5「陀螺领弯」的开关/增益（`M Y <K>` / `M Y 0` 关）。*/
+void    track_set_yaw(float K, uint8_t on)
+{
+  if (K < 0.0f)    K = 0.0f;
+  if (K > 0.0100f) K = 0.0100f;
+  s_yaw_k = K;
+  s_yaw_loop = on ? 1U : 0U;
+}
+void    track_get_yaw(float *K, uint8_t *on)
+{
+  if (K)  *K  = s_yaw_k;
+  if (on) *on = s_yaw_loop;
+}
 
 /* 🔴 2026-10-04 加：转向限幅 / 斜率 / 丢线停车阈值 —— 运行时可变（原来都是宏）*/
 void track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms)
@@ -402,9 +437,20 @@ void track_tick(void)
     track_read_all(s_v);
     err = track_error(s_v);
 
+    /* 🔴🔴 丢线检测**提到最前面、每拍都跑**（2026-10-06 修的 bug）：
+     *    原来它写在 "else（正常巡线）" 分支里，而"全黑带 / 航向锁"那两支是
+     *    **提前 return** 的 ⇒ 车压在全黑带上或正在锁航向时，`s_lost` 根本不更新、
+     *    丢线计时也不累积 ⇒ **那几拍丢线保护等于不存在**（实测：0.45 m/s 脱线时
+     *    遥测一直打 0x00，但保护没动作，是我从日志里才看出来的）。
+     *    现在：不管处于哪种模式，只要"8 路全白"就累积；超时/反复次数超限就停车。*/
+    if (s_lost_ms != 0U) {
+      /* 这一拍刚从丢线恢复 ⇒ "重新获得"计数 +1（见 TRK_RELOST_MAX）*/
+      if (!s_lost) {
+        s_lost_ms = 0;
+        if (s_relost < 255U) s_relost++;
+      }
+    }
     if (s_lost) {
-      /* 丢线：先沿上次方向继续转，但**限时**——找不回来就停车，
-       * 绝不能像之前那样原地无限打转（会撞东西 / 磨轮子）。*/
       s_lost_ms += (uint32_t)(dt * 1000.0f);
       if (s_lost_ms > s_lost_stop) {
         speed_set_both(0.0f);
@@ -413,8 +459,8 @@ void track_tick(void)
         printf("TRK: 丢线超过 %u ms，已停车\r\n", (unsigned)s_lost_stop);
         return;
       }
-      /* 🔴 累计保护：丢线"重新获得"太多次（每次摸到线都会把上面的计时器清零）
-       *    ⇒ 判定已经追不回线，直接停车。*/
+      /* 累计保护：丢线"重新获得"太多次（每次摸到线都会把上面的计时器清零）
+       * ⇒ 判定已经追不回线，直接停车。*/
       if (s_relost >= TRK_RELOST_MAX) {
         speed_set_both(0.0f);
         speed_enable(0);
@@ -422,20 +468,8 @@ void track_tick(void)
         printf("TRK: 丢线反复 %u 次追不回来 ⇒ 停车\r\n", (unsigned)s_relost);
         return;
       }
-      err = (float)s_last_dir * 0.8f;
-      /* ⚠️ 这里 err 是"人为构造的搜索方向"，不是测量值。
-       *    下面算 steer 时会乘 kp，再被 TRK_STEER_MAX(0.18) 限幅，
-       *    所以实际等价于"丢线就往上次偏离的方向打满舵去找"。
-       *    （原注释里写的 0.55 是滤波系数，这里并不参与，别被误导。）*/
-      s_err_f = err;
     } else {
-      /* 🔴 从丢线状态恢复 ⇒ "重新获得"计数 +1（见 TRK_RELOST_MAX 的说明）。
-       *    ⚠️ 只在"这一拍刚从丢线变回有线"时加，不是每拍都加。*/
-      if (s_lost_ms != 0U) {
-        s_lost_ms = 0;
-        if (s_relost < 255U) s_relost++;
-      }
-      /* 长时间一直有线 ⇒ 次数按 1 次/5 秒 衰减（正常跑不会被误停）*/
+      /* 长时间一直有线 ⇒ 反复次数按 1 次/5 秒 衰减（正常跑不会被误停）*/
       if (s_relost > 0U) {
         if (s_ok_t0 == 0U) s_ok_t0 = now;
         else if ((uint32_t)(now - s_ok_t0) > TRK_RELOST_DECAY_MS) {
@@ -445,6 +479,17 @@ void track_tick(void)
       } else {
         s_ok_t0 = 0U;
       }
+    }
+
+    if (s_lost) {
+      /* 丢线：沿上次方向继续转，靠上面的限时/限次保护兜底 */
+      err = (float)s_last_dir * 0.8f;
+      /* ⚠️ 这里 err 是"人为构造的搜索方向"，不是测量值。
+       *    下面算 steer 时会乘 kp，再被限幅，
+       *    所以实际等价于"丢线就往上次偏离的方向打满舵去找"。
+       *    （原注释里写的 0.55 是滤波系数，这里并不参与，别被误导。）*/
+      s_err_f = err;
+    } else {
       if (fabsf(err) > 0.02f) s_last_dir = (err > 0.0f) ? 1 : -1;
       /* 一阶低通（EMA）把数字量的台阶抹平成连续量 */
       s_err_f = 0.55f * s_err_f + 0.45f * err;
@@ -532,6 +577,22 @@ void track_tick(void)
     s_last_err = err;
 
     steer = s_kp * err + s_kd * d;
+    /* 🔴 P2.5 陀螺领弯（**修正版**）：横摆率只做**阻尼**，不抢位置环的主导权。
+     *  第一版写成 `steer = K·(w_target − w)`，K 同时管"内环响应"和"阻尼"，
+     *  一个参数不可能同时满足 ⇒ 实测 K=0.0007 在 0.25 上 3.3 s 就丢线
+     *  （w 只要 −400°/s 就把 steer 顶到 ±0.28，超过限幅 0.225）。
+     *  现在拆成两项：
+     *      kp·err   —— 位置环，负责"该转就转"（保留原来验证过的行为）
+     *      −Ky·ω    —— 横摆率阻尼，**车已经在转就把舵收回来** ⇒ 治超调
+     *  ⚠️ 符号按**实测**推（发 `D 0.53 0.34` 左转 2 秒，航向 −32°→−254°）：
+     *     · steer > 0 = 左转；而 `imu_yaw_rate()` 在**左转时为负**
+     *     · 阻尼要的是"ω 一大就把舵压小"：
+     *         左转 ω<0 ⇒ 要 steer 变小 ⇒ 加一个**负数** ⇒ 必须 **+Ky·ω**
+     *       （写成 `-= Ky·ω` 会变成"越转越加油"，方向反了）
+     *  没标定时整个项置 0，退回纯 kp。*/
+    if (s_yaw_loop && imu_calibrated()) {
+      steer += s_yaw_k * imu_yaw_rate();
+    }
     if (steer >  s_steer_max) steer =  s_steer_max;
     if (steer < -s_steer_max) steer = -s_steer_max;
 
