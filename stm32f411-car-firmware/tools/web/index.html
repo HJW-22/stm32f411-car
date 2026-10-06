@@ -323,7 +323,7 @@ table.t th{color:var(--dim);font-weight:400}
 
 </main>
 
-<script data-ver="2026-10-07h">
+<script data-ver="2026-10-07i">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -926,13 +926,16 @@ function drawPose(m){
   if (c.width !== w*dpr){ c.width = w*dpr; c.height = h*dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
 
-  /* ── 实车几何（mm）照 硬件/modules/整车-三轮小车-俯视图.jpg ───────────────────
-       车长 203.5 · 前缘宽 101 · 后缘宽 145 · 轮距 ~133 · 轮径 65 · 后两轮驱动 + 前万向轮
-       传感器：8 路灰度排在**最前面**（探出车头）· TOF 在**万向轮上方**
-     ⚠️ 坐标约定：车心 = (0,0)，**+y 朝车尾**（车头 = 负 y）；长度用 mm，乘 u 变像素 */
+  /* ── 形状照 硬件/modules/整车-三轮小车-俯视图.jpg（用户："不是（一个）梯形，是**长方形+梯形**，
+        长方形是带圆角弧度的"）──────────────────────────────────────────────
+       · 车头（上）：**梯形**，从最宽处收窄到 101（圆角小）
+       · 车尾（下）：**带圆角的长方形**，最宽 145 —— 两个驱动轮就在这段里，轮外缘与车宽齐
+       · 车长 203.5 · 轮 49(投影) × 26(胎宽) · 轮距 ~133
+       · 传感器都在车头：8 路灰度排探在最前 · TOF 在万向轮"上方"（万向轮在车头梯形段里）
+     ⚠️ 坐标：车心 = (0,0)，**+y 朝车尾**（车头 = 负 y）；长度 mm，乘 u 变像素 */
   const S = Math.max(1.6, Math.min(h / 230, w / 620));
   const u = 0.60 * S;                       /* px per mm */
-  const cx = w/2, cy = h*0.60;
+  const cx = w/2, cy = h*0.55;
   const X = (mm) => cx + mm*u;
   const Y = (mm) => cy + mm*u;
   const bm = (m && m.bm) || 0;
@@ -941,27 +944,45 @@ function drawPose(m){
   const tofMM = (m && m.tof) ? m.tof : 0;
   const yaw = (m && m.yaw !== undefined) ? m.yaw : 0;
 
-  /* ── 1. TOF 测距扇形：**从 TOF 模块往外**、灰绿渐变（用户："TOF 不要蓝色，统一一点"）── */
+  /* 关键尺寸（mm）*/
+  const NW = 50.5;      /* 车头半宽（101）*/
+  const WW = 72.5;      /* 最宽处半宽（145）—— 长方形段 */
+  const NY = -102;      /* 车头前缘 */
+  const KNEE = -22;     /* 梯形 → 长方形 的转折（膝盖）*/
+  const SY = 101.5;     /* 车尾后缘 */
+  const RR = 13;        /* 车尾圆角半径 */
+
+  /* ── 1. TOF 扇形（灰绿）── */
   if (tofMM){
-    const R = 55 + Math.min(tofMM, 1500)/1500 * 130;
-    const grad = g.createRadialGradient(X(0), Y(-103), 4, X(0), Y(-103), R);
+    const RAD = 55 + Math.min(tofMM, 1500)/1500 * 130;
+    const grad = g.createRadialGradient(X(0), Y(NY), 4, X(0), Y(NY), RAD);
     grad.addColorStop(0, 'rgba(63,185,80,.26)'); grad.addColorStop(1, 'rgba(63,185,80,0)');
     g.fillStyle = grad;
-    g.beginPath(); g.moveTo(X(0), Y(-103));
-    g.arc(X(0), Y(-103), R, -Math.PI*0.66, -Math.PI*0.34); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(X(0), Y(NY));
+    g.arc(X(0), Y(NY), RAD, -Math.PI*0.66, -Math.PI*0.34); g.closePath(); g.fill();
   }
 
-  /* ── 2. 车身：**前窄后宽**的梯形 ── */
+  /* ── 2. 车身：车头梯形 + 车尾带圆角长方形（一条路径）── */
   g.beginPath();
-  g.moveTo(X(-50.5), Y(-100)); g.lineTo(X(50.5), Y(-100));
-  g.lineTo(X(72.5),  Y(103));  g.lineTo(X(-72.5), Y(103));
+  g.moveTo(X(-40), Y(NY));
+  g.quadraticCurveTo(X(-NW), Y(NY), X(-53), Y(-92));          /* 车头左圆角 */
+  g.lineTo(X(-69.5), Y(-31));                                 /* 左斜边（梯形）*/
+  g.quadraticCurveTo(X(-WW), Y(KNEE), X(-WW), Y(KNEE + 9));   /* 左膝盖圆角 */
+  g.lineTo(X(-WW), Y(SY - RR));                               /* 左边直边（长方形）*/
+  g.quadraticCurveTo(X(-WW), Y(SY), X(-WW + RR), Y(SY));      /* 车尾左圆角 */
+  g.lineTo(X(WW - RR), Y(SY));
+  g.quadraticCurveTo(X(WW), Y(SY), X(WW), Y(SY - RR));        /* 车尾右圆角 */
+  g.lineTo(X(WW), Y(KNEE + 9));                               /* 右边直边 */
+  g.quadraticCurveTo(X(WW), Y(KNEE), X(69.5), Y(-31));        /* 右膝盖圆角 */
+  g.lineTo(X(53), Y(-92));                                    /* 右斜边 */
+  g.quadraticCurveTo(X(NW), Y(NY), X(40), Y(NY));             /* 车头右圆角 */
   g.closePath();
   g.fillStyle = '#1b2229'; g.fill();
   g.strokeStyle = '#46525e'; g.lineWidth = 1.5; g.stroke();
 
-  /* ── 3. 后两个驱动轮：画在车体后侧（外缘与最宽处齐，不再悬在外面）── */
+  /* ── 3. 两个驱动轮：在车尾**长方形段**里，外缘与最宽处齐 ── */
   [-1, 1].forEach(sgn => {
-    const x0 = X(sgn*59.5 - 13), y0 = Y(55 - 24.5);      /* 26 mm 宽(胎) × 49 mm 长(轮径) */
+    const x0 = X(sgn*59.5 - 13), y0 = Y(-6);
     g.fillStyle = '#2c343d'; g.strokeStyle = '#5b6672'; g.lineWidth = 1.2;
     g.beginPath();
     if (typeof g.roundRect === 'function') g.roundRect(x0, y0, 26*u, 49*u, 5*u);
@@ -969,20 +990,18 @@ function drawPose(m){
     g.fill(); g.stroke();
   });
 
-  /* ── 4. 前万向轮 ── */
-  g.beginPath(); g.arc(X(0), Y(-76), 12*u, 0, Math.PI*2);
+  /* ── 4. 前万向轮：在车头梯形段里（TOF 在它"上方"＝更靠车头）── */
+  g.beginPath(); g.arc(X(0), Y(-70), 12*u, 0, Math.PI*2);
   g.fillStyle = '#2c343d'; g.fill();
   g.strokeStyle = '#5b6672'; g.lineWidth = 1.2; g.stroke();
 
-  /* ── 5. 8 路灰度排：最前面、左右居中、**用一小段"脖子"连着车头**（不悬空）── */
+  /* ── 5. 8 路灰度排：探在车头最前面、左右居中、用连接件连住 ── */
   {
-    const PITCH = 9.5, BIT = 8, N = 8;                    /* mm */
-    const rowW = PITCH*N - (PITCH - BIT);                 /* ≈ 75 mm */
-    const x0 = X(-rowW/2), y0 = Y(-123);
-    /* 连接件（车头 → 探头板）*/
+    const PITCH = 9.5, BIT = 8, N = 8;
+    const rowW = PITCH*N - (PITCH - BIT);
+    const x0 = X(-rowW/2), y0 = Y(-128);
     g.fillStyle = '#232d36'; g.strokeStyle = '#46525e'; g.lineWidth = 1;
-    g.beginPath(); g.rect(X(-11), Y(-112), 22*u, 14*u); g.fill(); g.stroke();
-    /* 探头板 */
+    g.beginPath(); g.rect(X(-11), Y(-118), 22*u, 18*u); g.fill(); g.stroke();   /* 连接件 */
     g.fillStyle = '#141b22';
     g.beginPath(); g.rect(x0 - 4*u, y0 - 3*u, (rowW + 8)*u, (BIT + 6)*u); g.fill(); g.stroke();
     for (let i = 0; i < N; i++){
@@ -991,14 +1010,14 @@ function drawPose(m){
     }
   }
 
-  /* ── 6. TOF 模块本体：在万向轮上方、骑在车头前缘 ── */
+  /* ── 6. TOF 模块本体：骑在车头前缘（万向轮的车头侧）── */
   g.fillStyle = '#232d36'; g.strokeStyle = '#8b949e'; g.lineWidth = 1.2;
-  g.beginPath(); g.rect(X(-11), Y(-103), 22*u, 14*u); g.fill(); g.stroke();
+  g.beginPath(); g.rect(X(-11), Y(NY - 2), 22*u, 16*u); g.fill(); g.stroke();
 
-  /* ── 7. 航向指针：从车心往车头方向，**带箭头**（原来只有一根线，看不出朝哪）── */
+  /* ── 7. 航向指针（带箭头；车头 = 上）── */
   {
     const a = (-90 + yaw) * Math.PI/180;
-    const L = 78*u;
+    const L = 72*u;
     const tx = cx + Math.cos(a)*L, ty = cy + Math.sin(a)*L;
     g.strokeStyle = '#d29922'; g.lineWidth = 2.5; g.lineCap = 'round';
     g.beginPath(); g.moveTo(cx, cy); g.lineTo(tx, ty); g.stroke();
@@ -1008,10 +1027,10 @@ function drawPose(m){
     g.lineTo(tx - Math.cos(a - 0.42)*13*u, ty - Math.sin(a - 0.42)*13*u);
     g.lineTo(tx - Math.cos(a + 0.42)*13*u, ty - Math.sin(a + 0.42)*13*u);
     g.closePath(); g.fill();
-    g.beginPath(); g.arc(cx, cy, 3*u, 0, Math.PI*2); g.fill();   /* 车心圆点 */
+    g.beginPath(); g.arc(cx, cy, 3*u, 0, Math.PI*2); g.fill();
   }
 
-  /* ── 8. 左上角 HUD：灰度 / 压线 / TOF / **航向**（四行，都不出界）── */
+  /* ── 8. 左上角 HUD：灰度 / 压线 / TOF / 航向 ── */
   g.font = '12px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillStyle = '#8b949e';
   g.fillText(`灰度 X1-X8 = 0x${bm.toString(16).padStart(2,'0')}`, 10, 16);
