@@ -195,6 +195,15 @@ static uint8_t  s_p4_s1;           /* 🔴 一级锁存：本轮 P4 已"外侧�
 static uint16_t s_p4_preb;         /* 🔴 出线后"前制动"剩余（ms）—— 先吃掉前冲动能再自旋 */
 static float    s_p4_pos;          /* 本次 P4 已累计转过的角度（每次进入清零）*/
 static float    s_p4_prev;         /* 上一拍的航向（取增量用）*/
+/* 🔴🔴 2026-10-07（用户："现在网页可调参数挺少的 / 写死了吗"）：P4 这几个值从**编译期宏**
+ *   改成**运行时变量**（`M G` 可改、`Q` 可读）—— 它们全是现场试出来的（0.13 / 0.11 / 3 拍 / 100°），
+ *   以前每动一次都得重烧固件。上面那几个宏保留为**默认值**（逐字未变）。*/
+static float    s_p4_spin   = TRK_P4_SPIN_MPS;      /* 自旋差速（m/s）*/
+static float    s_p4_spin1  = TRK_P4_SPIN_S1_MPS;   /* 一级（外侧触线 ⇒ 蠕动）*/
+static uint8_t  s_p4_damp_n = TRK_P4_DAMP_TICKS;    /* 捕获后阻尼几拍 */
+static float    s_p4_maxdeg = TRK_P4_MAX_DEG;       /* 转过这么多度还没找到 ⇒ 放弃 */
+static uint32_t s_p4_ok;                            /* 找回成功次数（累计；Q/工具用）*/
+static uint32_t s_p4_fail;                          /* 放弃次数（转到上限）*/
 static uint32_t s_lost_ms = 0;
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
@@ -434,6 +443,35 @@ float   track_last_error(void)   { return s_last_err; }
  *   数 3 条会停在"十字B"、数 4 条才停在起始线 —— 得在车上试出来。*/
 void    track_set_cross_stop(uint8_t n) { if (n >= 1U && n <= 9U) s_cross_stop = n; }
 uint8_t track_cross_stop(void)          { return s_cross_stop; }
+
+/* 🔴 2026-10-07：P4（脱线找回）参数运行时可变 + 找回/放弃计数（`M G` 改、`Q` 读）。
+ *   为什么要能读：这几个值是"0.45 实跑完赛"实测定的，可信前**外部一行都看不见** ——
+ *   `tools/laplog.py` 的 q_p4() 一直在等 Q 里的一行 `P4 脱线找回 找到=… 失败=…`，
+ *   以前**永远等不到**（每次都报 None），那个解析器是死的。*/
+void track_p4_set(float spin, float spin1, uint8_t damp_ticks, float max_deg)
+{
+  if (spin  < 0.05f) spin  = 0.05f;
+  if (spin  > 0.60f) spin  = 0.60f;
+  if (spin1 < 0.05f) spin1 = 0.05f;
+  if (spin1 > spin)  spin1 = spin;            /* 一级（蠕动）不该比二级快 */
+  if (damp_ticks < 1U)  damp_ticks = 1U;
+  if (damp_ticks > 10U) damp_ticks = 10U;
+  if (max_deg < 30.0f)  max_deg = 30.0f;
+  if (max_deg > 720.0f) max_deg = 720.0f;
+  s_p4_spin = spin; s_p4_spin1 = spin1; s_p4_damp_n = damp_ticks; s_p4_maxdeg = max_deg;
+}
+void track_p4_get(float *spin, float *spin1, uint8_t *damp_ticks, float *max_deg)
+{
+  if (spin)       *spin       = s_p4_spin;
+  if (spin1)      *spin1      = s_p4_spin1;
+  if (damp_ticks) *damp_ticks = s_p4_damp_n;
+  if (max_deg)    *max_deg    = s_p4_maxdeg;
+}
+void track_p4_stats(uint32_t *ok, uint32_t *fail)
+{
+  if (ok)   *ok   = s_p4_ok;
+  if (fail) *fail = s_p4_fail;
+}
 /* 上一次算出的转向量（m/s）。给黑匣子/调参用 —— 自动调参要看
  * "偏差怎么变、转向量怎么跟"，只记偏差是不够的。*/
 float   track_last_steer(void)   { return s_steer_prev; }
@@ -746,11 +784,12 @@ void track_tick(void)
         s_p4_pos += fabsf(diff);
         s_p4_prev = hdg;
       }
-      if (s_p4_pos > TRK_P4_MAX_DEG) {   /* 转够了还没找到 ⇒ 放弃（防原地打转）*/
+      if (s_p4_pos > s_p4_maxdeg) {       /* 转够了还没找到 ⇒ 放弃（防原地打转）*/
         speed_set_both(0.0f);
         speed_enable(0);
         s_on = 0;
         s_p4_on = 0U;
+        s_p4_fail++;
         printf("TRK: P4 自旋 %.0f° 仍未找到线 ⇒ 停车\r\n", (double)s_p4_pos);
         return;
       }
@@ -765,10 +804,10 @@ void track_tick(void)
          *   冲过去就得再转一圈回来 —— 那就是"摆头"的机械来源。
          *   ⚠️ 一级**锁存**（s_p4_s1）：本轮一旦进过一级就保持蠕动，直到捕获/放弃。*/
         uint8_t bits = track_bitmap();
-        float   mps  = TRK_P4_SPIN_MPS;
+        float   mps  = s_p4_spin;
         if ((bits & TRK_P4_OUT_MASK) && (s_p4_hit < TRK_P4_HIT_N))
           s_p4_s1 = 1U;
-        if (s_p4_s1 != 0U) mps = TRK_P4_SPIN_S1_MPS;
+        if (s_p4_s1 != 0U) mps = s_p4_spin1;
         {
           float sp = mps * SPD_COUNTS_PER_MPS;
           if (s_last_dir > 0) {                /* 线在左边 ⇒ 左转 ⇒ 右轮反转 */
@@ -786,13 +825,14 @@ void track_tick(void)
         if (s_p4_hit >= TRK_P4_HIT_N) {
           printf("TRK: P4 找到线（转过 %.0f°，一级=%s）⇒ 阻尼 %u 拍后交回巡线\r\n",
                  (double)s_p4_pos, (s_p4_s1 != 0U) ? "是" : "否",
-                 (unsigned)TRK_P4_DAMP_TICKS);
+                 (unsigned)s_p4_damp_n);
           s_p4_on    = 0U;
           s_p4_hit   = 0U;
           s_p4_s1    = 0U;
           s_p4_pos   = 0.0f;                   /* 单次预算彻底清空 */
           s_p4_cool  = TRK_P4_COOL_MS;         /* 乙：给巡线环 80 ms 接管窗口 */
-          s_p4_damp  = TRK_P4_DAMP_TICKS;        /* 🔴 二级：对称阻尼（见 TRK_P4_DAMP_TICKS）*/
+          s_p4_damp  = s_p4_damp_n;             /* 🔴 二级：对称阻尼（拍数运行时可调，见 M G）*/
+          s_p4_ok++;
           /* 🔴 用户 2026-10-06 点破"第二个弯超调严重"的原因 ⇒ 补这两条：
            *    自旋期间车**一直在转**，而巡线环的状态里存着"自旋期间算出来的值"：
            *      · s_err_f      偏差低通（存的是自旋时的旧偏差）

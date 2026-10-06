@@ -50,7 +50,7 @@ def q_p4():
     while time.time() - t0 < 4.0:
         time.sleep(0.3)
         for l in lines()[n0:]:
-            if "P4 脱线找回" in l:
+            if ("P4 脱线找回" in l) and ("找到=" in l) and ("失败=" in l):
                 s = l.split("RX")[-1]
                 ok = int(s.split("找到=")[1].split()[0])
                 fail = int(s.split("失败=")[1].split()[0])

@@ -46,10 +46,13 @@ check('调参台有 4 张卡：调参 / 防撞·避障 / 转速曲线 / 命令�
       tCards.length === 4 && tCards[0].includes('调参') &&
       ['防撞', '转速曲线', '命令台'].every(k => tCards.some(c => c.includes(k))),
       tCards.join(' | '));
-/* 防撞已经独立成卡 ⇒ 标签页只剩 3 个（速度环/巡迹环/转向环）*/
-check('调参标签剩 3 个（防撞已独立成卡）',
-      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"'].every(k => tune.includes(k)) &&
-      !tune.includes('data-ltab="wall"') && !tune.includes('data-t2'));
+/* 🔴 2026-10-07（用户："目前的网页很挤啊，特别是防撞/避障，能不能写成跟调参一样的模式"）：
+   防撞/避障 卡也改成标签页 ⇒ 两张卡各 3 个标签：
+     调参卡 = 速度环 / 巡迹环 / 转向环；防撞避障卡 = 防撞 / 避障 / 绕行几何 */
+check('两张卡都是标签页（调参 4 · 防撞/避障 3）',
+      ['data-ltab="spd"', 'data-ltab="trk"', 'data-ltab="turn"', 'data-ltab="p4"'].every(k => tune.includes(k)) &&
+      ['data-ltab="wall"', 'data-ltab="avoid"', 'data-ltab="geo"'].every(k => tune.includes(k)) &&
+      !tune.includes('data-t2'));
 
 console.log('\n=== 2. 仪表盘该有的控件');
 for (const id of ['pose', 'h_ver', 'btn_arm', 'btn_estop',
@@ -118,9 +121,11 @@ console.log('\n=== 4c. 按钮规范（用户："每个按钮都是独特的，�
   check('定义了四类角色 primary/success/danger + 按钮网格 .btnrow',
         dash.includes('button.primary{') && dash.includes('button.success{') &&
         dash.includes('button.danger{') && dash.includes('.btnrow{'));
-  check('三个环的按钮数量与顺序一致（应用 → 回读 → 启动 → 停止）',
-        /id="apply_spd"[\s\S]{0,200}id="read_spd"/.test(tune) &&
-        /id="apply_trk"[\s\S]{0,300}id="read_trk"[\s\S]{0,300}id="track_on"[\s\S]{0,300}id="track_off"/.test(tune) &&
+  /* 🔴 2026-10-07：每个环多了一个"应用附加参数"按钮（把 M F/I/R、M L/S/X/Y、M C/T/O/P
+     这些**本来就能改、只是页面没接出来**的参数搬上来）⇒ 放宽距离限制，顺序不变 */
+  check('三个环的按钮数量与顺序一致（应用 → 应用附加 → 回读 → 启动 → 停止）',
+        /id="apply_spd"[\s\S]{0,600}id="read_spd"/.test(tune) &&
+        /id="apply_trk"[\s\S]{0,900}id="read_trk"[\s\S]{0,300}id="track_on"[\s\S]{0,300}id="track_off"/.test(tune) &&
         /id="y_go"[\s\S]{0,300}id="y_read"/.test(tune));
   check('防撞/避障 是独立卡片（有自己的 h2 与回执行）',
         tune.includes('<h2>防撞 / 避障') && tune.includes('id="ack_wall"'));

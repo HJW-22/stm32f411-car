@@ -55,7 +55,7 @@ RX = {
     'trk':     grab(r"expectRb\('trk',\s*(/.+?/),", '巡迹 kp/kd'),
     'trkbase': grab(r"expectRb\('trkbase',\s*(/.+?/),", '巡迹基础速度'),
     'wall':    grab(r"expectRb\('wall',\s*(/.+?/),", '防撞阈值'),
-    'cruise':  grab(r"expectRb\('cruise',\s*(/.+?/),", '避障巡航速度'),
+    'cruise':  grab(r"expectRb\('cruise',\s*(/.+?/),", '避障绕行速度'),
     'odom':    grab(r"const odo = f\((/.+?/)\)", '里程 O P'),
     'bb':      grab(r"const BB_RE = (/.+?/);", '黑匣子'),
 }
@@ -111,7 +111,7 @@ print('\n  —— 巡迹/防撞没有纯查询，靠"原值回写看回显"；�
 for key, line, want in [('trk', 'OK  巡线 kp=0.130 kd=0.030', ('0.130', '0.030')),
                         ('trkbase', 'OK  巡线基础速度 = 0.20 m/s', ('0.20',)),
                         ('wall', 'OK  防撞阈值 = 250 mm', ('250',)),
-                        ('cruise', 'OK  巡航速度 = 0.30 m/s', ('0.30',))]:
+                        ('cruise', 'OK  避障绕行速度 = 0.30 m/s', ('0.30',))]:
     m = re.search(RX[key], line)
     check(f'{key} 回显解析', bool(m) and m.groups() == want,
           f'{line!r} -> {m.groups() if m else None}')

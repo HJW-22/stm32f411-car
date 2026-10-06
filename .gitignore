@@ -57,3 +57,7 @@ __pycache__/
 #    镜像里是 src/ 的副本 + 两个桩头文件 —— 不进版本库，避免和 src/ 漂移。
 stm32f411-car-firmware/tools/hosttest/_mirror/
 stm32f411-car-firmware/tools/hosttest/*.exe
+
+# 临时脚本 / 提交信息（AI 干活时用，不进仓库）
+.msg*.txt
+.*.py

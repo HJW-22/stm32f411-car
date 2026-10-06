@@ -79,6 +79,7 @@ static float    s_dist_mm = 0.0f;   /* 当前直行段已走距离 */
 static int8_t   s_dir = 1;          /* +1 往左绕 / −1 往右绕（`A X 1/0`）*/
 static uint8_t  s_turn_seen = 0U;   /* 本段**真的**进过 turn_busy 吗（防"瞬时跳过转向"）*/
 static uint8_t  s_redo = 0U;        /* 连续绕行次数 */
+static uint8_t  s_redo_max = AUTO_REDO_MAX;   /* 🔴 2026-10-07：护栏次数运行时可调（`A R <n>`，0 = 关）*/
 static uint32_t s_end_ms = 0U;      /* 上一次绕行结束的时刻 */
 static uint32_t s_warn_ms = 0U;     /* 警告限频用 */
 
@@ -124,6 +125,10 @@ void     auto_set_para_mm(float mm) { if (mm < 50.0f) mm = 50.0f;
                                       s_para = mm; }
 float    auto_para_mm(void)         { return s_para; }
 void     auto_set_dir(uint8_t right){ s_dir = right ? -1 : 1; }
+/* 🔴 2026-10-07：连续绕行护栏次数运行时可调（`A R <n>`；0 = 关护栏 = 无限绕）。
+ *   默认 3（实测"左边柜子 + 右边电阻包"时会无限来回绕，所以必须有这道护栏）。*/
+void     auto_set_redo_max(uint8_t n){ if (n > 20U) n = 20U; s_redo_max = n; }
+uint8_t  auto_redo_max(void)        { return s_redo_max; }
 uint8_t  auto_dir_right(void)       { return (s_dir < 0) ? 1U : 0U; }
 
 /* 兼容旧接口：横向避让量（本版不用了，绕行是"转向+直行"七段）⇒ 恒 0 */
@@ -196,7 +201,7 @@ void auto_tick(void)
         } else {
           s_redo = 1U;
         }
-        if (s_redo > AUTO_REDO_MAX) {
+        if ((s_redo_max != 0U) && (s_redo > s_redo_max)) {
           printf("AUTO: 连续绕行 %u 次仍被堵 ⇒ 停车（障碍太宽或两边都堵）。要重开就发 A 1\r\n",
                  (unsigned)s_redo);
           auto_enable(0);                     /* 里面会 turn_stop()：停轮 + 关速度环 */

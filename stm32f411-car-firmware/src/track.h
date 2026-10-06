@@ -43,6 +43,10 @@ void   track_get_yaw(float *K, uint8_t *on);
 /* 🔴 2026-10-04 加：运行时可变（原来 TRK_STEER_MAX / SLEW / LOST_STOP 是宏）*/
 void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
 void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
+/* 🔴 2026-10-07：P4（脱线找回）参数运行时可调 + 找回/放弃计数（`M G` 改、`Q` 读）*/
+void   track_p4_set(float spin_mps, float spin_s1_mps, uint8_t damp_ticks, float max_deg);
+void   track_p4_get(float *spin_mps, float *spin_s1_mps, uint8_t *damp_ticks, float *max_deg);
+void   track_p4_stats(uint32_t *ok, uint32_t *fail);
 void   track_tick(void);                     /* 主循环里反复调用（内部 5 ms 自定时）*/
 float  track_last_error(void);
 float  track_last_steer(void);

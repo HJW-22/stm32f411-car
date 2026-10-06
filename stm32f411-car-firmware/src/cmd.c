@@ -224,7 +224,7 @@ static int parse_floats(const char *s, float *v, int n) {
  *      `Q B` 无参 → 不是查询，是把蓝牙波特率切成 9600（链路立刻失联）
  *      `A W` 无参 → 不是查询，是把防撞保护**关掉**
  *      `G K` 无参 → kp/kd 双双清零（历史上真发生过两次，调好的参数没了）
- *      `G S` / `A S` 无参 → 基础速度/巡航速度被写成 0.05 m/s
+ *      `G S` / `A S` 无参 → 基础速度/绕行速度被写成 0.05 m/s
  *      `A P` / `A T` 无参 → 阈值被写成 50 mm
  *  ⇒ 有了它，上面这些无参形式才能安全地变成**真查询**。
  *
@@ -273,7 +273,7 @@ static void cmd_help(void) {
   printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
   printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
   printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
-  printf("  A S <m/s> / A T <mm>   设巡航速度 / 障碍阈值\r\n");
+  printf("  A S <m/s> / A T <mm>   设避障绕行速度 / 障碍阈值\r\n");
   printf("  ---- 8 路灰度巡线（依赖速度环）----\r\n");
   printf("  G       读一次 8 路灰度 + 偏差\r\n");
   printf("  G 1/0   开/关巡线；G S <m/s> 基础速度；G K <kp> <kd> 转向参数\r\n");
@@ -723,13 +723,23 @@ void cmd_handle(char *s, uint8_t src) {
       turn_get_cfg(&t_cps, &t_tol, &t_to, &t_pred);
       printf("    转向环 CPS=%.0f 容差=%.1f度 超时=%lums 预测=%.3f\r\n",
              (double)t_cps, (double)t_tol, (unsigned long)t_to, (double)t_pred);
-      printf("    防撞 %s 阈值=%umm | 避障 %s 巡航=%.2f 阈值=%umm | PWM=%luHz\r\n",
+      printf("    防撞 %s 阈值=%umm | 避障 %s 绕行=%.2f 阈值=%umm | PWM=%luHz\r\n",
              wall_guard_on() ? "ON" : "OFF", (unsigned)wall_guard_mm(),
              auto_enabled() ? "ON" : "OFF", (double)auto_speed(), (unsigned)auto_threshold(),
              (unsigned long)(100000000UL / (unsigned long)(g_pwm_arr + 1U)));
-      printf("    避障绕行 转 %.0f° · 斜行 %.0f mm · 平行 %.0f mm · 往%s · 状态 %s\r\n",
+      printf("    避障绕行 转 %.0f° · 斜行 %.0f mm · 平行 %.0f mm · 往%s · 护栏 %u 次 · 状态 %s\r\n",
              (double)auto_turn_deg(), (double)auto_diag_mm(), (double)auto_para_mm(),
-             auto_dir_right() ? "右" : "左", auto_state_name());
+             auto_dir_right() ? "右" : "左", (unsigned)auto_redo_max(), auto_state_name());
+      {
+        /* 🔴 2026-10-07：P4（脱线找回）以前**一行都没有** —— 参数改不了、找回次数也看不见。
+         *   这一行同时喂 `tools/laplog.py` 的 q_p4()（它要 `找到=` / `失败=`）。*/
+        float p4s, p4s1, p4deg; uint8_t p4n; uint32_t p4ok, p4fail;
+        track_p4_get(&p4s, &p4s1, &p4n, &p4deg);
+        track_p4_stats(&p4ok, &p4fail);
+        printf("    P4 脱线找回 找到=%lu 失败=%lu | 自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f°\r\n",
+               (unsigned long)p4ok, (unsigned long)p4fail,
+               (double)p4s, (double)p4s1, (unsigned)p4n, (double)p4deg);
+      }
       printf("    里程 %ld/%ldmm | 堵转 标志=%u 累计=%lu（清标志 Z C）\r\n",
              (long)odom_left_mm(), (long)odom_right_mm(),
              (unsigned)speed_stalled(), (unsigned long)speed_stall_count());
@@ -802,7 +812,7 @@ void cmd_handle(char *s, uint8_t src) {
           break;
         }
         auto_enable(1);
-        printf("OK  自动避障 ON（七段绕行）：巡航 %.2f m/s · 障碍阈值 %u mm · "
+        printf("OK  自动避障 ON（七段绕行）：绕行 %.2f m/s · 障碍阈值 %u mm · "
                "转 %.0f° · 斜行 %.0f mm · 平行 %.0f mm · 往%s\r\n",
                (double)auto_speed(), (unsigned)auto_threshold(),
                (double)auto_turn_deg(), (double)auto_diag_mm(), (double)auto_para_mm(),
@@ -817,7 +827,7 @@ void cmd_handle(char *s, uint8_t src) {
       /* 🔴 2026-10-04：无参 = 查询（原来无参会把巡航速度写成 0.05 m/s）*/
       if (parse_count(s + 1) != 0)
         auto_set_speed(val);
-      printf("OK  巡航速度 = %.2f m/s\r\n", (double)auto_speed());
+      printf("OK  避障绕行速度 = %.2f m/s\r\n", (double)auto_speed());
     } else if (sub == 'T') {
       if (parse_count(s + 1) != 0)
         auto_set_threshold((uint16_t)val);
@@ -838,6 +848,12 @@ void cmd_handle(char *s, uint8_t src) {
       if (parse_count(s + 1) != 0)
         auto_set_para_mm(val);
       printf("OK  避障平行过障段 = %.0f mm\r\n", (double)auto_para_mm());
+    } else if (sub == 'R') {
+      /* 🔴 2026-10-07：`A R <n>` = 连续绕行 n 次仍被堵 ⇒ 停车（0 = 关护栏 = 无限绕）。
+       *   ✅ 无参 = 查询 */
+      if (parse_count(s + 1) != 0)
+        auto_set_redo_max((uint8_t)val);
+      printf("OK  避障护栏：连续绕行 %u 次仍被堵就停车（0 = 关）\r\n", (unsigned)auto_redo_max());
     } else if (sub == 'X') {
       /* A X 1/0：绕行方向（1 = 往右绕 / 0 = 往左绕）。✅ 无参 = 查询 */
       if (parse_count(s + 1) != 0)
@@ -868,6 +884,7 @@ void cmd_handle(char *s, uint8_t src) {
              (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
       printf("  A F <mm>    平行过障段（当前 %.0f mm）\r\n", (double)auto_para_mm());
       printf("  A X 1/0     绕行方向（当前往%s）\r\n", auto_dir_right() ? "右" : "左");
+      printf("  A R <n>     连续绕行几次仍被堵就停车（当前 %u；0 = 关护栏）\r\n", (unsigned)auto_redo_max());
       printf("  A W 0/1     **防撞保护** 开/关（默认 ON，巡线时兜底停车）\r\n");
       printf("  A P <mm>    防撞阈值（默认 %u mm）\r\n", (unsigned)WALL_GUARD_MM);
       printf("  A C         清除防撞停车标志\r\n");
@@ -1128,13 +1145,26 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  速度环 FF=%.3f 积分限幅=%.3f 斜坡=%.0f 输出上限=%.2f\r\n",
              (double)ff, (double)imax, (double)ramp, (double)dmax);
     } else if ((sub == 'L') || (sub == 'S')) {
-      /* 循迹环限幅 / 斜率：M L <m/s> · M S <m/s²> */
-      float smax, slew;
+      /* 循迹环限幅 / 斜率 / **丢线停**：`M L <m/s> [m/s2] [丢线停ms]` · `M S <m/s2>`
+       *   🔴 2026-10-07（用户："现在网页可调参数挺少的 / 写死了吗"）：丢线停原来是**只读**的
+       *   （track_set_limits() 每次都把读回来的值原样传回去）⇒ 现在 `M L` 能带第三个数字一起设。*/
+      float smax, slew, v[3];
       uint32_t lost;
+      int ng;
       track_get_limits(&smax, &slew, &lost);
       if (parse_count(s + 1) != 0) {
-        if (sub == 'L') smax = val;
-        if (sub == 'S') slew = val;
+        /* ⚠️ 先跳过子命令字母再解析数字（parse_floats 会把字母当成一个数，见 M G 的教训）*/
+        const char *pnum = s + 1;
+        while ((*pnum == ' ') || (*pnum == '\t')) pnum++;
+        if (*pnum != '\0') pnum++;
+        ng = parse_floats(pnum, v, 3);
+        if (sub == 'L') {
+          if (ng >= 1) smax = v[0];
+          if (ng >= 2) slew = v[1];
+          if (ng >= 3) lost = (uint32_t)v[2];
+        } else {
+          if (ng >= 1) slew = v[0];
+        }
         track_set_limits(smax, slew, lost);
         track_get_limits(&smax, &slew, &lost);
       }
@@ -1161,6 +1191,36 @@ void cmd_handle(char *s, uint8_t src) {
       }
       printf("OK  跑完一圈的判据：数到第 %u 条黑横带就停（M X <n>；一圈实际 4 条）\r\n",
              (unsigned)track_cross_stop());
+    } else if (sub == 'G') {
+      /* 🔴 2026-10-07：`M G [自旋] [一级] [阻尼拍数] [上限度]` —— P4（脱线找回）参数。
+       *   为什么用 G：`M` 里 A/B/E/H/J/K/N/Q/U/V 都空着，G 与"巡线 G"不冲突（这是 M 的子命令）。
+       *   无参 = 只查询；给了几个就改几个（后面没给的不动）。*/
+      float spin, spin1, maxdeg, v[4];
+      uint8_t damp;
+      int ng;
+      track_p4_get(&spin, &spin1, &damp, &maxdeg);
+      /* ⚠️ 必须先用 parse_count() 判断"到底有没有给数字"：
+       *   parse_floats() 对 "M G" 这种**只有字母**的输入也会返回 1（atof("G") = 0）
+       *   ⇒ 会把自旋写成 0（被钳到 0.05）。实测当场踩过一次：发 `M G` 查询，回来 自旋=0.05。*/
+      if (parse_count(s + 1) != 0) {
+        /* ⚠️⚠️ 必须**跳过子命令字母**再解析数字：parse_floats() 是"见 token 就 atof"，
+         *   从 s+1（" G 0.13 …"）开始的话，会把字母 G 当成第一个数（atof("G")=0）
+         *   ⇒ 整体错位一格 ⇒ 四个值全变成钳位后的最小值（实测：发 0.13/0.11/3/100
+         *     回来是 0.05/0.05/1拍/30°）。*/
+        const char *pnum = s + 1;
+        while ((*pnum == ' ') || (*pnum == '\t')) pnum++;
+        if (*pnum != '\0') pnum++;              /* 跳过 'G' */
+        ng = parse_floats(pnum, v, 4);
+        if (ng >= 1) spin   = v[0];
+        if (ng >= 2) spin1  = v[1];
+        if (ng >= 3) damp   = (uint8_t)v[2];
+        if (ng >= 4) maxdeg = v[3];
+        track_p4_set(spin, spin1, damp, maxdeg);
+        track_p4_get(&spin, &spin1, &damp, &maxdeg);
+      }
+      printf("OK  P4 脱线找回：自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f°"
+             "（M G <自旋> <一级> <阻尼拍> <上限>）\r\n",
+             (double)spin, (double)spin1, (unsigned)damp, (double)maxdeg);
     } else if ((sub == 'C') || (sub == 'T') || (sub == 'O') || (sub == 'P')) {
       /* 转向环：M C <CPS> · M T <容差度> · M O <超时ms> · M P <预测系数> */
       float cps, tol, pred;
@@ -1188,6 +1248,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  M I <int>   速度环积分限幅（默认 0.85）\r\n");
       printf("  M R <ramp>  速度环目标斜坡 counts/s2（默认 20000）\r\n");
       printf("  M L <m/s>   巡线转向限幅（默认 0.18；提速前应改成 0.9xbase）\r\n");
+      printf("  M G [自旋][一级][阻尼拍][上限度]  P4 脱线找回（默认 0.13 / 0.11 / 3 拍 / 100°）\r\n");
       printf("  M S <m/s2>  巡线转向斜率（默认 2.0）\r\n");
       printf("  M C <cps>   转向环轮速（默认 1200）\r\n");
       printf("  M T <deg>   转向环到位容差（默认 2.0）\r\n");

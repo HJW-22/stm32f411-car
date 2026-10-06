@@ -144,6 +144,11 @@ void    auto_set_dir(uint8_t right) { (void)right; }
 uint8_t auto_dir_right(void) { return 1U; }
 float   auto_drive_mps(void) { return 0.0f; }
 uint8_t auto_owns_wheels(void) { return 0U; }
+void    track_p4_set(float a, float b, uint8_t c, float d) { (void)a; (void)b; (void)c; (void)d; }
+void    track_p4_get(float *a, float *b, uint8_t *c, float *d) { if (a) *a = 0.13f; if (b) *b = 0.11f; if (c) *c = 3U; if (d) *d = 100.0f; }
+void    track_p4_stats(uint32_t *a, uint32_t *b) { if (a) *a = 0U; if (b) *b = 0U; }
+void    auto_set_redo_max(uint8_t n) { (void)n; }
+uint8_t auto_redo_max(void) { return 3U; }
 int32_t odom_left_mm(void) { return 0; }
 int32_t odom_right_mm(void) { return 0; }
 void odom_reset(void) {}

@@ -214,6 +214,7 @@ table.t th{color:var(--dim);font-weight:400}
         <button class="active" data-ltab="spd">速度环</button>
         <button data-ltab="trk">巡迹环</button>
         <button data-ltab="turn">转向环</button>
+        <button data-ltab="p4">脱线找回</button>
       </div>
 
       <div class="panel active" data-lpanel="spd">
@@ -224,7 +225,13 @@ table.t th{color:var(--dim);font-weight:400}
           <div class="ledrow" title="kd（微分增益）"><label class="small dim">kd</label><input type="number" id="skd" value="0" step="0.001" min="0"></div>
         </div>
         <div class="btnrow" style="margin-top:8px">
-          <button id="apply_spd" class="primary" title="发 P &lt;kp&gt; &lt;ki&gt; &lt;kd&gt;（顺序 kp/ki/kd）">应用</button>
+          <div class="ledrow" title="速度环前馈占空比（默认 0.41，取在死区 0.42 略下方）"><label class="small dim">前馈</label><input type="number" id="ffd" value="0.41" step="0.01" min="0" max="1"></div>
+          <div class="ledrow" title="速度环积分限幅（默认 0.85）"><label class="small dim">积分限幅</label><input type="number" id="imn" value="0.85" step="0.05" min="0" max="1"></div>
+          <div class="ledrow" title="速度环目标斜坡 counts/s²（默认 20000）"><label class="small dim">斜坡</label><input type="number" id="rmp" value="20000" step="1000" min="1000" max="100000"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="apply_spd" class="primary" title="发 P &lt;kp&gt; &lt;ki&gt; &lt;kd&gt;（顺序 kp/ki/kd）">应用 PID</button>
+          <button id="apply_spd2" class="primary" title="依次发 M F &lt;前馈&gt; · M I &lt;积分限幅&gt; · M R &lt;斜坡&gt;（都是运行时变量，不用重烧）">应用前馈/限幅/斜坡</button>
           <button id="read_spd" title="发 Q 回读固件真实值">回读</button>
         </div>
         <div class="ack" id="ack_spd">—</div>
@@ -238,8 +245,16 @@ table.t th{color:var(--dim);font-weight:400}
           <div class="ledrow" title="巡线基础速度（m/s）"><label class="small dim">基础速度</label><input type="number" id="tbase" value="0.20" step="0.01" min="0.05" max="1.2"></div>
         </div>
         <div class="btnrow" style="margin-top:8px">
-          <button id="apply_trk" class="primary" title="发 G K &lt;kp&gt; &lt;kd&gt; + G S &lt;m/s&gt;">应用</button>
-          <button id="read_trk" title="把页面上这三个值原样写回一次，再看回显">回读</button>
+          <div class="ledrow" title="巡线转向限幅 m/s。默认**自动**跟基础速度成比例（0.9 × base），一旦手动改过就不再自动"><label class="small dim">限幅</label><input type="number" id="mlm" value="0.405" step="0.005" min="0.02" max="1"></div>
+          <div class="ledrow" title="巡线转向斜率 m/s²。默认**自动**跟基础速度成比例（36 × base）"><label class="small dim">斜率</label><input type="number" id="msl" value="16.2" step="0.5" min="0.5" max="120"></div>
+          <div class="ledrow" title="数到第几条黑横带就停（一圈实际 4 条；停在起始线是 3）"><label class="small dim">数到第几条停</label><input type="number" id="mxs" value="3" step="1" min="1" max="9"></div>
+          <div class="ledrow" title="陀螺领弯 K：舵(m/s) per 横摆率(°/s)。0 = 关（默认 0.0007）"><label class="small dim">陀螺领弯K</label><input type="number" id="myk" value="0.0007" step="0.0001" min="0" max="0.01"></div>
+          <div class="ledrow" title="丢线超过这么久还没找回来就停车（ms，默认 1500）"><label class="small dim">丢线停</label><input type="number" id="mls" value="1500" step="100" min="100" max="5000"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="apply_trk" class="primary" title="发 G K &lt;kp&gt; &lt;kd&gt; + G S &lt;m/s&gt;">应用 PID·速度</button>
+          <button id="apply_trk2" class="primary" title="依次发 M L &lt;限幅&gt; · M S &lt;斜率&gt; · M X &lt;n&gt; · M Y &lt;K&gt;">应用限幅/判据</button>
+          <button id="read_trk" title="把页面值写回一次 + 发 Q 拿真实值">回读</button>
           <button id="track_on" class="success" aria-label="G 1 开始巡线" title="发 G 1（车会立刻跑）">开始巡线</button>
           <button id="track_off" class="danger" aria-label="G 0 停巡线" title="发 G 0">停止巡线</button>
         </div>
@@ -249,45 +264,93 @@ table.t th{color:var(--dim);font-weight:400}
       <div class="panel" data-lpanel="turn">
         <div class="rb unknown" id="rb_turn">固件当前值：未回读</div>
         <div class="btnrow">
+          <div class="ledrow" title="原地转的轮速 counts/s（默认 1200 ≈ 155°/s）"><label class="small dim">CPS</label><input type="number" id="tcps" value="1200" step="50" min="200" max="6000"></div>
+          <div class="ledrow" title="到位容差（度，默认 2.0）"><label class="small dim">容差</label><input type="number" id="ttol" value="2" step="0.5" min="0.3" max="20"></div>
+          <div class="ledrow" title="超时（ms，默认 6000）"><label class="small dim">超时</label><input type="number" id="tout" value="6000" step="500" min="500" max="30000"></div>
+          <div class="ledrow" title="预测系数（默认 0.15，越大越早收油）"><label class="small dim">预测</label><input type="number" id="tpred" value="0.15" step="0.05" min="0" max="0.6"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
           <div class="ledrow" title="目标角度（正=左转）"><label class="small dim">角度</label><input type="number" id="ydeg" value="90" step="5" min="-360" max="360"></div>
           <button id="y_go" class="primary" aria-label="Y 转弯" title="发 Y &lt;度&gt;（正=左转，必须落地+原地净空）">应用并转弯</button>
           <button id="y_read" aria-label="Y 读航向" title="发 Y">回读</button>
           <button id="y_cal" aria-label="J C 零偏标定" title="发 J C（车要静止）">零偏标定</button>
           <button id="y_zero" aria-label="J R 航向清零" title="发 J R">航向清零</button>
+          <button id="apply_turn2" class="primary" aria-label="应用转向环参数" title="依次发 M C &lt;CPS&gt; · M T &lt;容差&gt; · M O &lt;超时&gt; · M P &lt;预测&gt;">应用转向参数</button>
         </div>
         <div class="ack" id="ack_turn">—</div>
+      </div>
+
+      <div class="panel" data-lpanel="p4">
+        <div class="rb unknown" id="rb_p4">固件当前值：未回读</div>
+        <div class="btnrow">
+          <div class="ledrow" title="自旋差速（m/s，默认 0.13）。下限是电机死区 ~0.10"><label class="small dim">自旋</label><input type="number" id="p4s" value="0.13" step="0.01" min="0.05" max="0.6"></div>
+          <div class="ledrow" title="一级：外侧 X1/X8 触线后蠕动进线的速度（m/s，默认 0.11）"><label class="small dim">一级</label><input type="number" id="p4s1" value="0.11" step="0.01" min="0.05" max="0.6"></div>
+          <div class="ledrow" title="捕获确认后对称阻尼几拍（默认 3 ⇒ 前 2 拍真阻尼 = 20 ms）"><label class="small dim">阻尼拍</label><input type="number" id="p4n" value="3" step="1" min="1" max="10"></div>
+          <div class="ledrow" title="转过这么多度还没找到线就放弃停车（默认 100）"><label class="small dim">上限°</label><input type="number" id="p4d" value="100" step="10" min="30" max="720"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="p4_set" class="primary" aria-label="应用 P4 参数" title="发 M G &lt;自旋&gt; &lt;一级&gt; &lt;阻尼拍&gt; &lt;上限°&gt;">应用 P4 参数</button>
+          <button id="p4_read" aria-label="回读 P4" title="发 Q，读「脱线找回 P4」那一行（含找回/放弃次数）">回读</button>
+        </div>
+        <div class="ack" id="ack_p4">—</div>
       </div>
     </section>
 
     <section class="card">
-      <h2>防撞 / 避障 <span class="cmd">阈值 · 巡航 · 绕行几何（七段）</span></h2>
-      <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
-      <div class="btnrow">
-        <div class="ledrow" title="防撞阈值（mm）"><label class="small dim">阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000"></div>
-        <div class="ledrow" title="避障巡航速度（m/s）"><label class="small dim">巡航</label><input type="number" id="acr" value="0.30" step="0.05" min="0.05" max="1.2"></div>
+      <h2>防撞 / 避障 <span class="cmd">防撞 · 避障 · 绕行几何（七段）</span></h2>
+      <div class="tabs">
+        <button class="active" data-ltab="wall">防撞</button>
+        <button data-ltab="avoid">避障</button>
+        <button data-ltab="geo">绕行几何</button>
       </div>
-      <div class="btnrow" style="margin-top:8px">
-        <div class="ledrow" title="②④⑥ 绕行转角（度）"><label class="small dim">转角</label><input type="number" id="adg" value="45" step="5" min="5" max="90"></div>
-        <div class="ledrow" title="③⑦ 斜行段长度（mm）；横移 = 斜行 × sin 转角"><label class="small dim">斜行</label><input type="number" id="adi" value="283" step="10" min="50" max="2000"></div>
-        <div class="ledrow" title="⑤ 平行过障段长度（mm）；整车过障要往前约 61 cm"><label class="small dim">过障</label><input type="number" id="apa" value="420" step="10" min="50" max="2000"></div>
-        <div class="ledrow" title="绕行方向：往右 = 从障碍右边绕过去"><label class="small dim">方向</label><select id="axd"><option value="1">往右</option><option value="0">往左</option></select></div>
+
+      <div class="panel active" data-lpanel="wall">
+        <div class="rb unknown" id="rb_wall">固件当前值：未回读</div>
+        <div class="btnrow">
+          <div class="ledrow" title="防撞阈值（mm，默认 250）"><label class="small dim">阈值</label><input type="number" id="wmm" value="250" step="10" min="50" max="3000"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="w_set" class="primary" aria-label="A P 应用防撞阈值" title="发 A P &lt;mm&gt;">应用阈值</button>
+          <button id="w_read" aria-label="A W 回读" title="把页面上的阈值原样写回一次，再看回显">回读</button>
+          <button id="w_clr" aria-label="A C 清防撞标志" title="发 A C">清除防撞标志</button>
+          <button id="w_on" class="success" aria-label="A W 开防撞" title="发 A W 1">防撞 开</button>
+          <button id="w_off" class="danger" aria-label="A W 关防撞" title="发 A W 0">防撞 关</button>
+        </div>
+        <div class="ack" id="ack_wall">—</div>
       </div>
-      <div class="btnrow" style="margin-top:8px">
-        <button id="a_geo_set" class="primary" aria-label="应用绕行几何" title="依次发 A D &lt;deg&gt; · A E &lt;mm&gt; · A F &lt;mm&gt; · A X 1|0">应用绕行几何</button>
-        <button id="a_geo_read" aria-label="回读绕行几何" title="发 A D / A E / A F / A X 四条查询">回读绕行几何</button>
+
+      <div class="panel" data-lpanel="avoid">
+        <div class="rb unknown" id="rb_avoid">固件当前值：未回读</div>
+        <div class="btnrow">
+          <div class="ledrow" title="绕行时三个直行段的速度（m/s，默认 0.15）"><label class="small dim">绕行速度</label><input type="number" id="acr" value="0.15" step="0.05" min="0.05" max="1.2"></div>
+          <div class="ledrow" title="避障的障碍阈值（mm，默认 400；TOF 量程内才可靠）"><label class="small dim">障碍阈值</label><input type="number" id="aat" value="400" step="10" min="50" max="3000"></div>
+          <div class="ledrow" title="连续绕行几次仍被堵就停车（默认 3；0 = 关护栏 = 无限绕）"><label class="small dim">护栏</label><input type="number" id="ard" value="3" step="1" min="0" max="20"></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="a_set" class="primary" aria-label="A S 应用绕行速度" title="发 A S &lt;m/s&gt;">应用速度</button>
+          <button id="a_t_set" class="primary" aria-label="A T 应用障碍阈值" title="发 A T &lt;mm&gt;">应用阈值</button>
+          <button id="a_r_set" class="primary" aria-label="A R 应用护栏次数" title="发 A R &lt;n&gt;（0 = 关护栏）">应用护栏</button>
+          <button id="a_read" aria-label="回读避障参数" title="发 A S / A T 两条纯查询">回读</button>
+          <button id="a_on" class="success" aria-label="A 1 开避障" title="发 A 1">避障 开</button>
+          <button id="a_off" class="danger" aria-label="A 0 关避障" title="发 A 0">避障 关</button>
+        </div>
+        <div class="ack" id="ack_avoid">—</div>
       </div>
-      <div class="rb unknown" id="rb_geo">绕行几何：未回读（横移 = 斜行 × sin 转角）</div>
-      <div class="btnrow" style="margin-top:8px">
-        <button id="w_set" class="primary" aria-label="A P 应用防撞阈值" title="发 A P &lt;mm&gt;">应用阈值</button>
-        <button id="a_set" class="primary" aria-label="A S 应用巡航速度" title="发 A S &lt;m/s&gt;">应用巡航速度</button>
-        <button id="w_read" aria-label="A W 回读" title="把页面上这两个值原样写回一次，再看回显">回读</button>
-        <button id="w_clr" aria-label="A C 清防撞标志" title="发 A C">清除防撞标志</button>
-        <button id="w_on" class="success" aria-label="A W 开防撞" title="发 A W 1">防撞 开</button>
-        <button id="w_off" class="danger" aria-label="A W 关防撞" title="发 A W 0">防撞 关</button>
-        <button id="a_on" class="success" aria-label="A 1 开避障" title="发 A 1">避障 开</button>
-        <button id="a_off" class="danger" aria-label="A 0 关避障" title="发 A 0">避障 关</button>
+
+      <div class="panel" data-lpanel="geo">
+        <div class="rb unknown" id="rb_geo">绕行几何：未回读（横移 = 斜行 × sin 转角）</div>
+        <div class="btnrow">
+          <div class="ledrow" title="②④⑥ 绕行转角（度）"><label class="small dim">转角</label><input type="number" id="adg" value="45" step="5" min="5" max="90"></div>
+          <div class="ledrow" title="③⑦ 斜行段长度（mm）；横移 = 斜行 × sin 转角"><label class="small dim">斜行</label><input type="number" id="adi" value="283" step="10" min="50" max="2000"></div>
+          <div class="ledrow" title="⑤ 平行过障段长度（mm）；整车过障要往前约 61 cm"><label class="small dim">过障</label><input type="number" id="apa" value="420" step="10" min="50" max="2000"></div>
+          <div class="ledrow" title="绕行方向：往右 = 从障碍右边绕过去"><label class="small dim">方向</label><select id="axd"><option value="1">往右</option><option value="0">往左</option></select></div>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button id="a_geo_set" class="primary" aria-label="应用绕行几何" title="依次发 A D &lt;deg&gt; · A E &lt;mm&gt; · A F &lt;mm&gt; · A X 1|0">应用绕行几何</button>
+          <button id="a_geo_read" aria-label="回读绕行几何" title="发 A D / A E / A F / A X 四条查询">回读绕行几何</button>
+        </div>
+        <div class="ack" id="ack_geo">—</div>
       </div>
-      <div class="ack" id="ack_wall">—</div>
     </section>
 
 
@@ -333,7 +396,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-07a">
+<script data-ver="2026-10-07e">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -545,9 +608,18 @@ $('read_spd').onclick = () => {
   });
   // Q 的第二、三行还带目标/实测/输出 + 转弯状态 + 蓝牙波特率（实测格式见下）
   expectRb('spdturn', /转弯[:：]\s*([^\s|]+)/, (m) => {
-    rbText('rb_turn', `固件状态：转弯 ${m[1]}　（CPS/容差/超时/预测系数是编译期宏，读不到也改不了）`, true);
+    window.__rbTurn = m[1];
+    rbText('rb_turn', `固件状态：转弯 ${m[1]}　·　CPS/容差/超时/预测见 Q 的'转向环'行（M C/T/O/P 可改）`, true);
   });
   expectRb('spdbaud', /蓝牙\s*(\d+)\s*bps/, (m) => { $('t_key').title = '蓝牙 ' + m[1] + ' bps'; });
+  /* 🔴 2026-10-07：Q 里其实什么都有，把'固件可调但页面没暴露'的几个也一起读回来 */
+  expectRb('spdlim', /速度环 FF=([\d.]+)\s+积分限幅=([\d.]+)\s+斜坡=([\d.]+)/, (m) => {
+    $('ffd').value = (+m[1]); $('imn').value = (+m[2]); $('rmp').value = (+m[3]);
+  });
+  expectRb('turncfg', /转向环 CPS=([\d.]+)\s+容差=([\d.]+)度\s+超时=(\d+)ms\s+预测=([\d.]+)/, (m) => {
+    $('tcps').value = (+m[1]); $('ttol').value = (+m[2]); $('tout').value = (+m[3]); $('tpred').value = (+m[4]);
+    rbText('rb_turn', `固件当前值：转弯 ${window.__rbTurn ?? '?'}　·　CPS=${m[1]} 容差=${m[2]}° 超时=${m[3]}ms 预测=${m[4]}（M C/T/O/P 可改）`, true);
+  });
   send('Q', 'ack_spd');
 };
 $('apply_spd').onclick = () => {
@@ -556,15 +628,37 @@ $('apply_spd').onclick = () => {
   expectRb('spd', /kp=([\d.\-]+)\s+ki=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
     rbText('rb_spd', `固件当前值：kp=${m[1]}  ki=${m[2]}  kd=${m[3]}`, true);
   });
-  setTimeout(() => send('Q'), 250);   // P 的回执是"请求值"，再发 Q 拿真实值
+  setTimeout(() => send('Q'), 250);   // P 的回执是「请求值」，再发 Q 拿真实值
+};
+/* 🔴 2026-10-07：速度环那几个「原本是宏」的前馈/积分限幅/斜坡（M F/I/R）也搬上来 */
+$('apply_spd2').onclick = () => {
+  const cmds = [`M F ${pv('ffd')}`, `M I ${pv('imn')}`, `M R ${pv('rmp')}`];
+  if (!send(cmds[0], 'ack_spd')) return;
+  for (const c of cmds.slice(1)) send(c);
+  expectRb('spdlim2', /速度环 FF=([\d.]+)\s+积分限幅=([\d.]+)\s+斜坡=([\d.]+)/, (m) => {
+    rbText('rb_spd', `固件当前值：FF=${m[1]} · 积分限幅=${m[2]} · 斜坡=${m[3]}（M F/I/R 可改）`, true);
+  });
+  logLine('sys', `已下发：${cmds.join(' · ')}`);
 };
 
 // ---- 巡迹环：没有纯查询 ⇒ 原值回写一次，读回显
 function readTrack(){
   const kp = pv('tkp'), kd = pv('tkd'), v = pv('tbase');
   window.__rbKp = window.__rbKp || null; window.__rbKd = window.__rbKd || null;
-  const paint = () => rbText('rb_trk',
-    `固件当前值：kp=${window.__rbKp ?? '?'}  kd=${window.__rbKd ?? '?'}  基础速度=${window.__rbBase ?? '?'} m/s`, true);
+  const paint = () => {
+    /* 🔴 2026-10-07（丁）：把**自动派生**的那两个值算出来给用户看 ——
+       限幅/斜率不填任何东西时是"跟着基础速度走"的（0.9× / 36×），
+       以前只能靠 Q 里那一行自己反推，很容易以为"写死了"。*/
+    const b = parseFloat(window.__rbBase);
+    const auto = isFinite(b)
+      ? `　·　自动值（跟 base 走）：限幅=${(0.9 * b).toFixed(3)} m/s · 斜率=${(36 * b).toFixed(1)} m/s²`
+      : '';
+    rbText('rb_trk',
+      `固件当前值：kp=${window.__rbKp ?? '?'}  kd=${window.__rbKd ?? '?'}  基础速度=${window.__rbBase ?? '?'} m/s`
+      + (window.__rbLost ? `　·　丢线停=${window.__rbLost} ms` : '')
+      + auto
+      + '　·　⚠️ 手动改过限幅/斜率之后就不再自动跟 base', true);
+  };
   expectRb('trk', /kp=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
     window.__rbKp = m[1]; window.__rbKd = m[2];
     $('tkp').value = (+m[1]); $('tkd').value = (+m[2]);
@@ -575,12 +669,30 @@ function readTrack(){
   });
   send(`G K ${kp} ${kd}`, 'ack_trk');
   setTimeout(() => send(`G S ${v}`), 200);
+  /* 🔴 2026-10-07：限幅/斜率/丢线停/判据/领弯只有 Q 一行能读全（那几条命令的回显不带全量）*/
+  expectRb('trklim', /限幅=([\d.]+)\s+斜率=([\d.]+)\s+丢线停=(\d+)ms/, (m) => {
+    $('mlm').value = (+m[1]); $('msl').value = (+m[2]); $('mls').value = (+m[3]);
+    window.__rbLost = m[3]; paint();
+  });
+  expectRb('trkx', /数到第\s*(\d+)\s*条停/, (m) => { $('mxs').value = (+m[1]); });
+  expectRb('trkyaw', /陀螺领弯\s+(\S+)\s+K=([\d.]+)/, (m) => { $('myk').value = (+m[2]); });
+  setTimeout(() => send('Q'), 450);
 }
 $('read_trk').onclick = () => {
   if (!confirm('回读＝把页面上这三个值原样写回车上一次，只为拿固件的回显。\n\n若页面上的值和车上实际不一致，会以页面为准（等于改参数）。继续？')) return;
   readTrack();
 };
 $('apply_trk').onclick = readTrack;      // "应用"就是明确要写，不再确认
+/* 🔴 2026-10-07：限幅/斜率/数到第几条/陀螺领弯 —— 全是运行时变量（M L/S/X/Y）*/
+$('apply_trk2').onclick = () => {
+  const cmds = [`M L ${pv('mlm')} ${pv('msl')} ${pv('mls')}`, `M X ${pv('mxs')}`, `M Y ${pv('myk')}`];
+  if (!send(cmds[0], 'ack_trk')) return;
+  for (const c of cmds.slice(1)) send(c);
+  expectRb('trklim2', /限幅=([\d.]+)\s+斜率=([\d.]+)/, (m) => {
+    rbText('rb_trk', `固件当前值：限幅=${m[1]} m/s · 斜率=${m[2]} m/s²（M L/S 可改；改过之后就不再自动跟 base）`, true);
+  });
+  logLine('sys', `已下发：${cmds.join(' · ')}`);
+};
 $('track_on').onclick = () => { if (confirm(`开始巡线：基础速度 ${pv('tbase')} m/s。车会立刻跑！`)) send('G 1', 'ack_trk'); };
 $('track_off').onclick = () => send('G 0', 'ack_trk');
 
@@ -601,14 +713,34 @@ $('w_on').onclick  = () => send('A W 1', 'ack_wall');
 $('w_off').onclick = () => send('A W 0', 'ack_wall');
 $('w_clr').onclick = () => send('A C', 'ack_wall');
 $('a_set').onclick = () => {
-  expectRb('cruise', /巡航速度\s*=\s*([\d.]+)/, (m) => { $('acr').value = (+m[1]); });
+  expectRb('cruise', /避障绕行速度\s*=\s*([\d.]+)/, (m) => { $('acr').value = (+m[1]); });
   send(`A S ${$('acr').value}`, 'ack_wall');
 };
-$('a_on').onclick  = () => { if (confirm('开自动避障（七段绕行）：遇障先制动 → 转出 → 斜行 → 转回 → 平行过障 → 拐回 → 斜行回线 → 交回巡线。继续？')) send('A 1', 'ack_wall'); };
-$('a_off').onclick = () => send('A 0', 'ack_wall');
+$('a_on').onclick  = () => { if (confirm('开自动避障（七段绕行）：遇障先制动 → 转出 → 斜行 → 转回 → 平行过障 → 拐回 → 斜行回线 → 交回巡线。继续？')) send('A 1', 'ack_avoid'); };
+$('a_off').onclick = () => send('A 0', 'ack_avoid');
 
-/* ---- 避障绕行几何（2026-10-07 加）：七段绕行的三个物理量 + 方向，全部**运行时**可改。
-   为什么要做进页面：这三个数只能现场试出来（障碍多宽、车要让开多少），
+/* ---- 避障：开关 / 绕行速度 A S / 障碍阈值 A T（本来都是运行时变量，2026-10-07 搬上页面）*/
+function rbAvoid(){
+  rbText('rb_avoid', `固件当前值：绕行速度 ${$('acr').value} m/s · 障碍阈值 ${$('aat').value} mm`
+    + ` · 护栏 ${$('ard').value} 次`, true);
+}
+$('a_t_set').onclick = () => {
+  expectRb('avoidthr', /障碍阈值\s*=\s*(\d+)\s*mm/, (m) => { $('aat').value = (+m[1]); rbAvoid(); });
+  send(`A T ${pv('aat')}`, 'ack_avoid');
+};
+$('a_r_set').onclick = () => {
+  expectRb('redo', /避障护栏：连续绕行 (\d+) 次/, (m) => { $('ard').value = (+m[1]); rbAvoid(); });
+  send(`A R ${pv('ard')}`, 'ack_avoid');
+};
+$('a_read').onclick = () => {
+  expectRb('cruise2', /避障绕行速度\s*=\s*([\d.]+)/, (m) => { $('acr').value = (+m[1]); rbAvoid(); });
+  expectRb('avoidthr2', /障碍阈值\s*=\s*(\d+)\s*mm/, (m) => { $('aat').value = (+m[1]); rbAvoid(); });
+  send('A S', 'ack_avoid');
+  send('A T', 'ack_avoid');
+};
+
+/* ---- 避障绕行几何（七段绕行的三个物理量 + 方向，全部**运行时**可改）。
+   为什么做进页面：这三个数只能现场试出来（障碍多宽、车要让开多少），
    以前每动一次都得重烧固件 —— 用户点破过"你写死了"。
    固件端对应：`A D <deg>` 转角 · `A E <mm>` 斜行段 · `A F <mm>` 平行过障段 · `A X 1/0` 方向。 */
 const GEO = { deg: null, diag: null, para: null, dir: null };
@@ -624,12 +756,16 @@ expectRb('ageo_e', /避障斜行段\s*=\s*([\d.]+)\s*mm/, (m) => { GEO.diag = m[
 expectRb('ageo_f', /避障平行过障段\s*=\s*([\d.]+)\s*mm/, (m) => { GEO.para = m[1]; $('apa').value = m[1]; geoShow(); });
 expectRb('ageo_x', /避障绕行方向\s*=\s*往(\S)/, (m) => { GEO.dir = m[1]; $('axd').value = (m[1] === '右') ? '1' : '0'; geoShow(); });
 $('a_geo_set').onclick = () => {
-  send(`A D ${$('adg').value}`, 'ack_wall');
-  send(`A E ${$('adi').value}`, 'ack_wall');
-  send(`A F ${$('apa').value}`, 'ack_wall');
-  send(`A X ${$('axd').value}`, 'ack_wall');
+  send(`A D ${$('adg').value}`, 'ack_geo');
+  send(`A E ${$('adi').value}`, 'ack_geo');
+  send(`A F ${$('apa').value}`, 'ack_geo');
+  send(`A X ${$('axd').value}`, 'ack_geo');
   logLine('sys', `绕行几何下发：转角 ${$('adg').value}° · 斜行 ${$('adi').value} mm · `
     + `过障 ${$('apa').value} mm · 往${$('axd').value === '1' ? '右' : '左'}`);
+};
+$('a_geo_read').onclick = () => {
+  GEO.deg = GEO.diag = GEO.para = GEO.dir = null;
+  for (const c of ['A D', 'A E', 'A F', 'A X']) send(c, 'ack_geo');
 };
 $('a_geo_read').onclick = () => {
   GEO.deg = GEO.diag = GEO.para = GEO.dir = null;
@@ -646,12 +782,41 @@ $('y_read').onclick = () => {
   // 实测回显：`OK  航向 -1.1°  转弯空闲`（注意 Y 用的是"转弯空闲"，Q 用的是"转弯: 空闲"）
   expectRb('yturn', /航向\s*([+-]?[\d.]+)°\s*转弯(\S+)/, (m) => {
     rbText('rb_turn', `固件当前值：航向 ${m[1]}°，转弯 ${m[2]}` +
-      '（CPS/容差/超时/预测系数是编译期宏，读不到也改不了）', true);
+      '（转向环参数可用 M C/T/O/P 改、Q 可读 —— 上面那张表就是当前值）', true);
   });
   send('Y', 'ack_turn');
 };
 $('y_cal').onclick  = () => { if (confirm('零偏标定 J C：车必须静止 1 s，会阻塞 500 ms')) send('J C', 'ack_turn'); };
 $('y_zero').onclick = () => send('J R', 'ack_turn');
+/* 🔴 2026-10-07：转向环四个参数本来就能改（M C/T/O/P），只是页面没接出来 */
+$('apply_turn2').onclick = () => {
+  const cmds = [`M C ${pv('tcps')}`, `M T ${pv('ttol')}`, `M O ${pv('tout')}`, `M P ${pv('tpred')}`];
+  if (!send(cmds[0], 'ack_turn')) return;
+  for (const c of cmds.slice(1)) send(c);
+  expectRb('turncfg2', /转向环 CPS=([\d.]+)\s+容差=([\d.]+)度\s+超时=(\d+)ms\s+预测=([\d.]+)/, (m) => {
+    rbText('rb_turn', `固件当前值：CPS=${m[1]} 容差=${m[2]}° 超时=${m[3]}ms 预测=${m[4]}`, true);
+  });
+  logLine('sys', `已下发：${cmds.join(' · ')}`);
+};
+
+/* ---- 脱线找回 P4（2026-10-07：原来这四个值是**编译期宏**，Q 里连一行都没有
+   ⇒ 既读不到也改不了。用户点破"写死了吗"之后改成运行时可调 + 计数。 */
+$('p4_set').onclick = () => {
+  const c = `M G ${pv('p4s')} ${pv('p4s1')} ${pv('p4n')} ${pv('p4d')}`;
+  if (!send(c, 'ack_p4')) return;
+  expectRb('p4cfg', /P4 脱线找回：自旋=([\d.]+)\s+一级=([\d.]+)\s+阻尼=(\d+)拍\s+上限=([\d.]+)°/, (m) => {
+    rbText('rb_p4', `固件当前值：自旋 ${m[1]} m/s · 一级 ${m[2]} m/s · 阻尼 ${m[3]} 拍 · 上限 ${m[4]}°`, true);
+  });
+  logLine('sys', `P4 参数下发：${c}`);
+};
+$('p4_read').onclick = () => {
+  expectRb('p4line', /P4 脱线找回 找到=(\d+) 失败=(\d+) \| 自旋=([\d.]+) 一级=([\d.]+) 阻尼=(\d+)拍 上限=([\d.]+)°/, (m) => {
+    $('p4s').value = (+m[3]); $('p4s1').value = (+m[4]); $('p4n').value = (+m[5]); $('p4d').value = (+m[6]);
+    rbText('rb_p4', `固件当前值：自旋 ${m[3]} · 一级 ${m[4]} · 阻尼 ${m[5]} 拍 · 上限 ${m[6]}°`
+      + `　·　找回成功 ${m[1]} 次 / 放弃 ${m[2]} 次`, true);
+  });
+  send('Q', 'ack_p4');
+};
 
 // ---- 闭环 / 里程
 $('btn_go').onclick = () => send(`V ${$('mps').value}`, 'ack_close');
@@ -681,7 +846,7 @@ function renderAudit(){
   html += auditRow('巡迹基础速度', pv('tbase'), bas?.[1], ' m/s');
   html += auditRow('防撞阈值', pv('wmm'), wal?.[1], ' mm');
   html += '</table>';
-  html += `<div class="hint">里程回读：${odo ? `L=${odo[1]} mm / R=${odo[2]} mm` : '（没拿到 O P 回执）'}　·　转向环参数是不可读的编译期宏</div>`;
+  html += `<div class="hint">里程回读：${odo ? `L=${odo[1]} mm / R=${odo[2]} mm` : '（没拿到 O P 回执）'}　·　转向环参数可用 M C/T/O/P 改、Q 可读</div>`;
   $('audit_box').innerHTML = html;
   if (spd) rbText('rb_spd', `固件当前值：kp=${spd[1]}  ki=${spd[2]}  kd=${spd[3]}`, true);
   if (trk || bas) rbText('rb_trk', `固件当前值：kp=${trk?.[1] ?? '?'}  kd=${trk?.[2] ?? '?'}  基础速度=${bas?.[1] ?? '?'} m/s`, true);
@@ -693,7 +858,7 @@ function renderAudit(){
      输入框有值 → 用它；没输入框 → 用调参台存在 localStorage 的值；都没有 → 写死的默认值。
    ⚠️ localStorage 可能被浏览器禁用（file:// 或隐私模式）⇒ 全部包在 try 里。*/
 const LS = (() => { try { return window.localStorage; } catch (_) { return null; } })();
-const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.30', adg: '45', adi: '283', apa: '420', axd: '1' };
+const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.15', adg: '45', adi: '283', apa: '420', axd: '1', ffd: '0.41', imn: '0.85', rmp: '20000', mlm: '0.405', msl: '16.2', mxs: '3', myk: '0.0007', tcps: '1200', ttol: '2', tout: '6000', tpred: '0.15', aat: '400', ard: '3', p4s: '0.13', p4s1: '0.11', p4n: '3', p4d: '100', mls: '1500' };
 const TUNE_IDS = Object.keys(TUNE_DEF);
 function pv(id){
   const e = $(id), v = e ? e.value : '';
