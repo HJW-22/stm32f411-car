@@ -66,12 +66,38 @@ static float    s_last_err = 0.0f;
 static int8_t   s_last_dir = 1;
 static uint8_t  s_lost = 0;
 static uint8_t  s_pressed = 0;
+
+/* ---------------------------------------------------------------- 跑完一圈：数黑色横带
+ *  闭环赛道上，一圈会遇到 4 条"黑横带"（8 路全黑）：
+ *      起始线（起跑时就在它上面，**不算**）、十字 A、十字 B、回到起始线 = 终点。
+ *  ⇒ **只数"从白变黑"的边沿**，数到第 3 条就停车（十字 A → 十字 B → 终点线）。
+ *
+ *  ⚠️ 为什么不用里程：
+ *      · 脱线找回要后退 + 转向，轮子里程 ≠ 赛道位置；
+ *      · 避障要绕路，同样会让里程对不上；
+ *      · 里程判据还依赖"一圈多长"，换赛道就要重新标 —— 事件计数与位置无关。
+ *  ⚠️ 边沿计数 + 迟滞：一条带子只算一次（不然压在上面 100 Hz 会数成几十次）。
+ *     真黑带读数 ≈ 4030、"压线"门槛 395 ⇒ 迟滞用 7/4 路，抗单路抖动。*/
+#define TRK_CROSS_ON   7U      /* 压 ≥7 路 = 黑横带（P2 判据，留一路容错）*/
+#define TRK_CROSS_OFF  4U      /* 掉到 ≤4 路才算"离开带子"（迟滞）*/
+#define TRK_CROSS_DEBOUNCE 5U  /* 连续几拍 ≥ON 才认（5 拍 = 50 ms 去抖，用户定）*/
+#define TRK_CROSS_STOP 3       /* 数到第 3 条黑横带 ⇒ 到终点，停车 */
+static int8_t   s_cross;       /* 已数过几条黑横带 */
+static uint8_t  s_black_prev;  /* 上一拍是否已在黑带上（边沿检测用）*/
+static uint8_t  s_black_cnt;   /* 连续 ≥ON 的拍数（去抖用）*/
+static uint8_t  s_seen_white;  /* 是否见过"白"（离开过黑带）—— 起跑压在起始线上时的保护 */
 static uint32_t s_lost_ms = 0;
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
 #define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— 之前 0.35 太猛，一侧直接归零打转 */
 #define TRK_STEER_SLEW_DEF  2.0f     /* 转向量变化率上限（m/s²）—— 治画龙 */
-#define TRK_LOST_STOP_DEF   700U     /* 丢线超过这么久还找不回来 → 停车 */
+#define TRK_LOST_STOP_DEF   1500U    /* 丢线超过这么久还找不回来 → 停车
+                                      * 🔴 2026-10-06：700 → 1500。
+                                      *    实测（木地板、椭圆 R≈16.5、0.2 m/s）：
+                                      *    转弯上丢线时 700 ms 不够找回来，车在 4.4 m 的弯上
+                                      *    被判"丢线超时"停车（日志 2.8/3.4 m 两次丢线后失手）。
+                                      *    直道上 700 ms 够用，所以这个时限是"为直道调的"。
+                                      *    代价：真脱轨时多跑 ~0.3 m 才停。*/
 
 /* 🔴 2026-10-04 起，这三个是**运行时变量**（`M L` / `M S` 可改、`Q` 可读）*/
 static float    s_steer_max = TRK_STEER_MAX_DEF;
@@ -153,6 +179,14 @@ void track_follow(uint8_t on)
     s_steer_prev = 0.0f;
     s_lost_ms = 0;
     s_t_last = bsp_millis();
+    /* 🔴 跑圈结束时重新起跑 ⇒ 计数清零（见 s_cross）。
+     *    ⚠️ 故意**不用里程**判"跑完一圈"：脱线找回要后退/转向、避障要绕路，
+     *       轮子转过的距离 ≠ 赛道上的位置 ⇒ 里程判据会被这两件事毁掉，
+     *       而且它依赖"一圈多长"，换赛道就废。数"黑色横带"次数则与位置无关。*/
+    s_cross = 0;
+    s_black_prev = 0;
+    s_black_cnt  = 0;
+    s_seen_white = 0;      /* 起跑时可能正压在起始线上 ⇒ 先见过白才开始计数 */
   } else {
     speed_set_both(0.0f);
     speed_enable(0);
@@ -326,6 +360,40 @@ void track_tick(void)
       /* 一阶低通（EMA）把数字量的台阶抹平成连续量 */
       s_err_f = 0.55f * s_err_f + 0.45f * err;
       err = s_err_f;
+
+      /* 🔴 跑完一圈的判据：数"黑色横带"的**上升沿**（从白变黑才开始数）。
+       *    起跑时车就在起始线上 ⇒ 那一条永远不会产生上升沿 ⇒ 自动被忽略。
+       *    数到第 3 条（十字 A → 十字 B → 回到起始线）就停车。
+       *    ⚠️ **20 ms 去抖**：必须连续 2 拍（2×10 ms）都 ≥TRK_CROSS_ON 才认。
+       *       真带子有 9~18 拍，不怕这点延迟；单拍毛刺（地板缝/光照/抖动）被挡掉。*/
+      {
+        uint8_t n = track_channel_count();
+        if (n >= TRK_CROSS_ON) {
+          if (s_black_cnt < 255U) s_black_cnt++;
+          /* ⚠️ 去抖与边沿必须分开写（我第一版把它们挤在一起，结果**永远数不到**）：
+           *    第一版写法是"先 s_black_prev=1，再判 !s_black_prev" ⇒ 第 1 拍就把上升沿
+           *    吃掉了，第 2 拍 cnt 够了但 prev 已是 1 ⇒ 条件永不成立。
+           *    现在：`s_black_prev` 只在**去抖确认之后**才置 1，边沿判的是"上一条带子"。*/
+          if (s_seen_white && !s_black_prev) {
+            if (s_black_cnt >= TRK_CROSS_DEBOUNCE) {      /* 连续 2 拍 ≥7 ⇒ 确认是新的一条 */
+              s_black_prev = 1U;                          /* 这条带子已计过，等它离开再复位 */
+              s_cross++;
+              printf("TRK: 第 %d 条黑横带（%u 路，偏差 %+.3f）\r\n",
+                     (int)s_cross, (unsigned)n, (double)track_error(s_v));
+              if (s_cross >= TRK_CROSS_STOP) {
+                track_follow(0);                          /* 关巡线 + 停轮（里面清计数）*/
+                printf("TRK: 回到起始线 → 已跑完一圈，停车\r\n");
+                return;
+              }
+            }
+          }
+        } else if (n <= TRK_CROSS_OFF) {
+          s_black_cnt  = 0U;                /* 离开带子，准备数下一条 */
+          s_black_prev = 0U;
+          s_seen_white = 1U;                /* ★ 见过白了，从现在起才开始计数 */
+        }
+        /* 中间 5~6 路：迟滞区，什么都不做 */
+      }
     }
 
     /* 🔴 微分项：**丢线时必须置 0**。
