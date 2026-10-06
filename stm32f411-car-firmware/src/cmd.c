@@ -708,8 +708,9 @@ void cmd_handle(char *s, uint8_t src) {
       track_get_gains(&kp, &kd);
       base = track_speed();
       track_get_limits(&smax, &slew, &lost);
-      printf("    巡线 kp=%.3f kd=%.3f base=%.2f | 限幅=%.3f 斜率=%.2f 丢线停=%lums\r\n",
-             (double)kp, (double)kd, (double)base, (double)smax, (double)slew, (unsigned long)lost);
+      printf("    巡线 kp=%.3f kd=%.3f base=%.2f | 限幅=%.3f 斜率=%.2f 丢线停=%lums | 数到第 %u 条停\r\n",
+             (double)kp, (double)kd, (double)base, (double)smax, (double)slew,
+             (unsigned long)lost, (unsigned)track_cross_stop());
       {
         float yk; uint8_t yon;
         track_get_yaw(&yk, &yon);
@@ -1111,6 +1112,16 @@ void cmd_handle(char *s, uint8_t src) {
       }
       printf("OK  陀螺领弯 %s K=%.5f（0 = 关；调大＝压得更狠）\r\n",
              on ? "ON" : "OFF", (double)K);
+    } else if (sub == 'X') {
+      /* 🔴 2026-10-06：`M X <n>` = **数到第几条黑横带停车**（默认 3）。
+       *   为什么需要可变：一圈实际有 **4 条**（起始线 / 十字A / 十字B / 起始线），
+       *   数 3 条会停在"十字B"、数 4 条才停在起始线 —— 得在车上试出来。
+       *  ⚠️ 用 `X`：`M W` 是看门狗、`M Z` 是停车斜坡、`M L/S` 是巡线，都被占了。*/
+      if (parse_count(s + 1) != 0) {
+        track_set_cross_stop((uint8_t)val);
+      }
+      printf("OK  跑完一圈的判据：数到第 %u 条黑横带就停（M X <n>；一圈实际 4 条）\r\n",
+             (unsigned)track_cross_stop());
     } else if ((sub == 'C') || (sub == 'T') || (sub == 'O') || (sub == 'P')) {
       /* 转向环：M C <CPS> · M T <容差度> · M O <超时ms> · M P <预测系数> */
       float cps, tol, pred;

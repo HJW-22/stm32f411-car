@@ -53,5 +53,9 @@ void    track_sweep_tick(void);
 uint8_t track_sweep_busy(void);               /* 上一次的转向量（m/s）—— 黑匣子/自动调参用 */
 uint8_t track_line_lost(void);               /* 8 路全白 = 丢线 */
 uint8_t track_channel_count(void);           /* 上一次读数里"压线"的通道数 */
+/* 🔴 2026-10-06：数到第几条黑横带停车（`M X <n>`）。
+ *   一圈实际有 4 条（起始线/十字A/十字B/起始线）⇒ 数 4 才停在起始线。*/
+void    track_set_cross_stop(uint8_t n);
+uint8_t track_cross_stop(void);
 
 #endif /* __TRACK_H */
