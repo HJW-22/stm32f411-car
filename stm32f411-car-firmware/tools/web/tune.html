@@ -290,13 +290,27 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
 
       <div class="panel" data-lpanel="preset">
-        <div class="rb unknown" id="rb_preset">一键回到**实测验证过**的整套配置（不是拍脑袋的值）</div>
+        <div class="rb unknown" id="rb_preset">整车参数预设：一键下发实车验证过的整套参数（四个环全部覆盖）</div>
         <div class="btnrow" style="margin-top:8px">
-          <button id="preset_25" class="primary" aria-label="0.25 保底 整套配置" title="0.25 m/s 保底版（tag v0.25-保底）：最稳，椭圆急弯也跑得动">全套 · 0.25 保底</button>
-          <button id="preset_45" class="primary" aria-label="0.45 工作点 整套配置" title="0.45 m/s 工作点（tag v0.45-顺滑）：一圈 23 s，最可靠">全套 · 0.45 工作点</button>
-          <button id="preset_58" class="primary" aria-label="0.58 极限 整套配置" title="0.58 m/s 极限（tag v0.58-顺滑）：一圈 16~20 s，余量小">全套 · 0.58 极限</button>
+          <button id="preset_25" class="primary" aria-label="0.25 m/s 预设" title="0.25 m/s 档（tag v0.25-保底）：最稳，小半径弯道也能循迹">预设 A · 0.25 m/s</button>
+          <button id="preset_45" class="primary" aria-label="0.45 m/s 预设" title="0.45 m/s 档（tag v0.45-顺滑）：单圈约 23 s，可靠性最高">预设 B · 0.45 m/s</button>
+          <button id="preset_58" class="primary" aria-label="0.58 m/s 预设" title="0.58 m/s 档（tag v0.58-顺滑）：单圈 16~20 s，余量较小">预设 C · 0.58 m/s</button>
         </div>
-        <div class="hint small dim" style="margin-top:8px">这些是 2026-10-06~07 **实车一次次跑出来的组合**（见 <code>交接/现状.md</code> 的参数表 + tag）：巡线 kp/kd 0.16/0.03 · 数到第 3 条停 · 丢线停 1500 · P4 0.13/0.11/3拍/100° · 绕行 45°/283/420/往右/0.15 · 障碍阈值 400 · 防撞 250 · 护栏 3 次。<br>0.65 实测"必飞"（侧向抓地不够），所以没做成预设。</div>
+        <!-- 🔴 2026-10-07：这一整段说明原来直接铺在面板里 ⇒ 一行行把回执行顶出卡片外（截图才发现）
+             ⇒ 改成 <details> 折叠：默认只占一行，要用时点开看明细。 -->
+        <details class="small dim" style="margin-top:8px">
+          <summary style="cursor:pointer">预设内容明细（三档共用，只有基础速度不同）</summary>
+          <div style="margin-top:6px;line-height:1.7">
+            速度环 kp/ki/kd = 0.00012 / 0.002 / 0　·　前馈 0.41 · 积分限幅 0.85 · 斜坡 20000<br>
+            巡线环 kp/kd = 0.16 / 0.03　·　限幅/斜率 = 0.9×base / 36×base（自动跟随）<br>
+            　·　数到第 3 条黑横带停车　·　丢线停车 1500 ms<br>
+            转向环 CPS 1200 · 容差 2.0° · 超时 6000 ms · 预测 0.15　·　陀螺领弯关闭<br>
+            保护 防撞阈值 250 mm · 障碍阈值 400 mm · 绕行 45°/283/420 mm/向右/0.15 m/s · 护栏 3 次<br>
+            脱线找回 P4 自旋 0.13 · 一级 0.11 · 阻尼 3 拍 · 上限 100°<br>
+            来源 2026-10-06~07 实车验证（见 <code>交接/现状.md</code>；tag v0.25-保底 / v0.45-顺滑 / v0.58-顺滑）<br>
+            0.65 m/s 档经实测无法稳定循迹（侧向抓地力不足），未列为预设
+          </div>
+        </details>
         <div class="ack" id="ack_preset">—</div>
       </div>
     </section>
@@ -434,7 +448,7 @@ table.t th{color:var(--dim);font-weight:400}
   <span id="t_odom" style="display:none"></span>
 </main>
 
-<script data-ver="2026-10-07j">
+<script data-ver="2026-10-07k">
 // =====================================================================
 // 小车控制台 · 重做版（2026-10-04）
 //   与 pc_web.py 的协议没变：GET /events(SSE) / POST /cmd / GET /ver / GET /state
@@ -879,38 +893,92 @@ $('judge_read').onclick = () => {
   send('Q', 'ack_judge');
 };
 
-/* ---- 预设：一键回到**实测验证过的整套配置** ----------------------------------
-   🔴 2026-10-07（用户："不能加几个固定的参数吗，现在是默认 0.20，我们不是测的是 0.25 和 0.45 和 0.65 吗，
-   一晚上测的数没了，那岂不是白测了"）：这些值是**一晚上一次次跑出来的**，散在十几条命令里、手抄必错
-   ⇒ 把每种速度的完整组合固化成一个按钮（参数表见 交接/现状.md + 三个 tag）。
-   ⚠️ 0.65 实测是"必飞"（过弯要 0.26 g 侧向抓地，车给不出来）⇒ 不做预设。 */
+/* ---- 整车参数预设：一键下发实车验证过的整套参数 ---------------------------------
+   🔴 2026-10-07（用户："一晚上测的数没了，那岂不是白测了" → "点了预设，实际其它环都没变，还是默认值"）：
+   这些值是实车一次次跑出来的，散在二十多条命令里、手抄必错 ⇒ 固化成按钮。
+   ⚠️ 第一版只发了巡迹环 + 保护（速度环 / 转向环没动）⇒ 现在**四个环全部下发**，
+      下发完再发一条 Q，把每个环的"固件当前值"就地刷新（Q 一行里四个环的参数都有）。
+   参数表见 交接/现状.md + tag v0.25-保底 / v0.45-顺滑 / v0.58-顺滑。 */
+const PRESET_COMMON = [
+  'P 0.00012 0.002 0',                     /* 速度环 kp/ki/kd（出厂值，实测跑的就是它）*/
+  'M F 0.41', 'M I 0.85', 'M R 20000',     /* 速度环 前馈 / 积分限幅 / 斜坡 */
+  'M C 1200', 'M T 2', 'M O 6000', 'M P 0.15',  /* 转向环 CPS / 容差 / 超时 / 预测 */
+  'G K 0.16 0.03',                         /* 巡线环 kp/kd */
+  'M X 3', 'M Y 0',                        /* 数到第 3 条黑横带停 · 陀螺领弯关 */
+  'M G 0.13 0.11 3 100',                   /* 脱线找回 P4：自旋/一级/阻尼拍/上限 */
+  'A S 0.15', 'A T 400',                   /* 避障 绕行速度 / 障碍阈值 */
+  'A D 45', 'A E 283', 'A F 420', 'A X 1', /* 绕行几何：45° / 283 / 420 / 向右 */
+  'A R 3', 'A P 250',                      /* 避障护栏 3 次 · 防撞阈值 250 */
+];
 const PRESETS = {
-  25: { v: '0.25', lim: '0.225', slew: '9.0',   name: '0.25 保底' },
-  45: { v: '0.45', lim: '0.405', slew: '16.2',  name: '0.45 工作点' },
-  58: { v: '0.58', lim: '0.522', slew: '20.88', name: '0.58 极限' },
+  25: { v: '0.25', lim: '0.225', slew: '9.0',   name: '预设 A · 0.25 m/s' },
+  45: { v: '0.45', lim: '0.405', slew: '16.2',  name: '预设 B · 0.45 m/s' },
+  58: { v: '0.58', lim: '0.522', slew: '20.88', name: '预设 C · 0.58 m/s' },
 };
+/* 下发后：把四个环的"固件当前值"按 Q 的回显就地刷新（页面值也一起同步）*/
+function presetReadBack(){
+  const put = (id, v) => { const e = $(id); if (e) e.value = v; };
+  expectRb('ps_spd', /kp=([\d.\-]+)\s+ki=([\d.\-]+)\s+kd=([\d.\-]+)/, (m) => {
+    put('skp', m[1]); put('ski', m[2]); put('skd', m[3]);
+    rbText('rb_spd', `固件当前值：kp=${m[1]}  ki=${m[2]}  kd=${m[3]}`
+      + `　·　前馈=${$('ffd').value} 积分限幅=${$('imn').value} 斜坡=${$('rmp').value}`, true);
+  });
+  expectRb('ps_spdx', /FF=([\d.]+)\s+积分限幅=([\d.]+)\s+斜坡=([\d.]+)/, (m) => {
+    put('ffd', m[1]); put('imn', m[2]); put('rmp', m[3]);
+  });
+  expectRb('ps_trk', /巡线 kp=([\d.]+)\s+kd=([\d.]+)\s+base=([\d.]+)/, (m) => {
+    put('tkp', m[1]); put('tkd', m[2]); put('tbase', m[3]);
+    window.__rbKp = m[1]; window.__rbKd = m[2]; window.__rbBase = m[3];
+  });
+  expectRb('ps_trk2', /限幅=([\d.]+)\s+斜率=([\d.]+)\s+丢线停=(\d+)ms/, (m) => {
+    put('mlm', m[1]); put('msl', m[2]); put('mls', m[3]);
+    rbText('rb_trk', `固件当前值：kp=${$('tkp').value}  kd=${$('tkd').value}  基础速度=${$('tbase').value} m/s`
+      + `　·　限幅=${m[1]} m/s 斜率=${m[2]} 丢线停=${m[3]} ms`, true);
+  });
+  expectRb('ps_mxs', /数到第\s*(\d+)\s*条停/, (m) => { put('mxs', m[1]); });
+  expectRb('ps_turn', /转向环 CPS=(\d+)\s+容差=([\d.]+)度\s+超时=(\d+)ms\s+预测=([\d.]+)/, (m) => {
+    put('tcps', m[1]); put('ttol', m[2]); put('tout', m[3]); put('tpred', m[4]);
+    rbText('rb_turn', `固件当前值：CPS=${m[1]} · 容差=${m[2]}° · 超时=${m[3]} ms · 预测=${m[4]}`, true);
+  });
+  expectRb('ps_p4', /P4 脱线找回 找到=(\d+)\s+失败=(\d+)\s+\|\s+自旋=([\d.]+)\s+一级=([\d.]+)\s+阻尼=(\d+)拍\s+上限=([\d.]+)/, (m) => {
+    put('p4s', m[3]); put('p4s1', m[4]); put('p4n', m[5]); put('p4d', m[6]);
+    rbText('rb_p4', `固件当前值：自旋=${m[3]} 一级=${m[4]} 阻尼=${m[5]}拍 上限=${m[6]}°`
+      + `　·　找回 ${m[1]} 次 / 放弃 ${m[2]} 次`, true);
+  });
+  expectRb('ps_wall', /防撞\s+(\S+)\s+阈值=(\d+)mm\s+\|\s+避障\s+(\S+)\s+绕行=([\d.]+)\s+阈值=(\d+)mm/, (m) => {
+    put('wmm', m[2]); put('acr', m[4]); put('aat', m[5]);
+    rbText('rb_wall', `固件当前值：防撞 ${m[1]} · 阈值 ${m[2]} mm`, true);
+    rbText('rb_avoid', `固件当前值：避障 ${m[3]} · 绕行 ${m[4]} m/s · 障碍阈值 ${m[5]} mm`, true);
+  });
+  expectRb('ps_geo', /避障绕行 转\s*([\d.]+)°\s*·\s*斜行\s*(\d+)\s*mm\s*·\s*平行\s*(\d+)\s*mm\s*·\s*往(\S)\s*·\s*护栏\s*(\d+)\s*次/, (m) => {
+    put('adg', m[1]); put('adi', m[2]); put('apa', m[3]);
+    put('axd', m[4] === '右' ? '1' : '0'); put('ard', m[5]);
+    rbText('rb_geo', `固件当前值：转角 ${m[1]}° · 斜行 ${m[2]} mm · 平行 ${m[3]} mm · 往${m[4]} · 护栏 ${m[5]} 次`, true);
+  });
+  expectRb('ps_judge', /陀螺领弯\s+(\S+)\s+K=([\d.]+)/, (m) => {
+    put('myk', m[2]);
+    rbText('rb_judge', `固件当前值：数到第 ${$('mxs').value} 条停 · 丢线停 ${$('mls').value} ms`
+      + ` · 陀螺领弯 ${m[1]} K=${m[2]}`, true);
+  });
+  send('Q', 'ack_preset');
+}
 function applyPreset(k){
   const p = PRESETS[k];
-  const cmds = [
-    'G K 0.16 0.03',                 /* 巡线 kp/kd（0.45/0.58 实测用的就是这对）*/
-    `G S ${p.v}`,                    /* 基础速度 */
-    `M L ${p.lim} ${p.slew} 1500`,   /* 限幅/斜率：正好等于自动值(0.9×/36×base) ⇒ 交还给自动 */
-    'M X 3',                         /* 数到第 3 条黑横带停（回到起始线）*/
-    'M Y 0',                         /* 陀螺领弯关（默认）*/
-    'M G 0.13 0.11 3 100',           /* P4：自旋 0.13 / 一级 0.11 / 阻尼 3 拍 / 上限 100° */
-    'A S 0.15',                      /* 避障绕行速度 */
-    'A T 400',                       /* 障碍阈值（TOF 量程内）*/
-    'A D 45', 'A E 283', 'A F 420', 'A X 1',   /* 绕行几何：45°/283/420/往右 */
-    'A R 3',                         /* 避障护栏 3 次 */
-    'A P 250',                       /* 防撞阈值 */
-  ];
-  if (!confirm(`一键回到「${p.name}」的整套实测配置？\n\n` +
-               `巡线 kp/kd 0.16/0.03 · 基础速度 ${p.v} · 限幅/斜率 ${p.lim}/${p.slew}（交还给自动）\n` +
-               `数到第 3 条停 · 丢线停 1500 · 陀螺领弯关 · P4 0.13/0.11/3拍/100°\n` +
-               `绕行 45°/283/420/往右/0.15 · 障碍阈值 400 · 防撞 250 · 护栏 3 次\n\n` +
-               `⚠️ 会覆盖车上现在这些参数（共 ${cmds.length} 条命令）。`)) return;
+  /* ⚠️ 顺序：先设基础速度，再把限幅/斜率写成"正好等于自动值"(0.9×/36×base) ⇒ 重新交还给自动 */
+  const cmds = [`G S ${p.v}`, `M L ${p.lim} ${p.slew} 1500`, ...PRESET_COMMON];
+  if (!confirm(`下发「${p.name}」整套参数？\n\n` +
+               `速度环 kp/ki/kd 0.00012/0.002/0 · 前馈 0.41 · 积分限幅 0.85 · 斜坡 20000\n` +
+               `巡线环 kp/kd 0.16/0.03 · 基础速度 ${p.v} m/s · 限幅/斜率 ${p.lim}/${p.slew}（交还自动）\n` +
+               `数到第 3 条停 · 丢线停 1500 ms · 陀螺领弯关\n` +
+               `转向环 CPS 1200 · 容差 2.0° · 超时 6000 ms · 预测 0.15\n` +
+               `P4 自旋 0.13 / 一级 0.11 / 阻尼 3 拍 / 上限 100°\n` +
+               `避障 0.15 m/s · 障碍阈值 400 mm · 绕行 45°/283/420/向右 · 护栏 3 次 · 防撞 250 mm\n\n` +
+               `共 ${cmds.length} 条命令，会覆盖车上现有的这些参数。`)) return;
   for (const c of cmds) send(c, 'ack_preset');
-  /* 页面输入框同步，免得下次点"应用"又把旧值写回去 */
+  /* 页面输入框全部同步（四个环），免得下次点各环的"应用"又把旧值写回去 */
+  $('skp').value = 0.00012; $('ski').value = 0.002; $('skd').value = 0;
+  $('ffd').value = 0.41; $('imn').value = 0.85; $('rmp').value = 20000;
+  $('tcps').value = 1200; $('ttol').value = 2; $('tout').value = 6000; $('tpred').value = 0.15;
   $('tkp').value = 0.16; $('tkd').value = 0.03; $('tbase').value = p.v;
   $('mlm').value = p.lim; $('msl').value = p.slew; $('mls').value = 1500;
   $('mxs').value = 3; $('myk').value = 0;
@@ -918,9 +986,10 @@ function applyPreset(k){
   $('acr').value = 0.15; $('aat').value = 400; $('ard').value = 3;
   $('adg').value = 45; $('adi').value = 283; $('apa').value = 420; $('axd').value = '1';
   $('wmm').value = 250;
-  rbText('rb_preset', `已下发 ${cmds.length} 条：${p.name} 整套配置`
-    + `（基础速度 ${p.v} m/s · 限幅/斜率 ${p.lim}/${p.slew} · 回读一次 Q 核一下）`, true);
-  logLine('ok', `预设「${p.name}」整套配置已下发（${cmds.length} 条）`);
+  rbText('rb_preset', `已下发「${p.name}」整套参数（${cmds.length} 条：速度环 / 巡线环 / 转向环 / 保护）`
+    + `　·　正在逐环回读核对…`, true);
+  logLine('ok', `预设「${p.name}」整套参数已下发（${cmds.length} 条）`);
+  presetReadBack();
 }
 $('preset_25').onclick = () => applyPreset(25);
 $('preset_45').onclick = () => applyPreset(45);
