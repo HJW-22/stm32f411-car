@@ -566,27 +566,24 @@ void track_tick(void)
      *   ⚠️ 没开避障时 `auto_enabled()` = 0 ⇒ 完全不影响巡线（逐字不变）。*/
     if (auto_enabled() && auto_avoid_active() &&
         (s_p4_on == 0U) && (s_p4_damp == 0U) && (s_p4_preb == 0U)) {
-      float off = auto_avoid_offset();
-      float base_cps = s_base * SPD_COUNTS_PER_MPS;
-      float lt, rt;
-      /* ⚠️⚠️ 2026-10-06 晚踩过的坑：这里**不能**清 `s_lost_ms`！
-       *   当时为了"不让丢线反复误停"而清零，结果连**丢线保护/自旋找回**一起废掉了 ——
-       *   绕完障碍后车离黑线 20 cm，8 路全白 ⇒ `track_error()` 恒为 0 ⇒ 车以为"在线上"
-       *   ⇒ **一路直行 2.2 m 回不来**（实测日志：TRK=0x00 持续 6 秒、L=R=+0.46）。
-       *   ⇒ 只冻结"横向控制"，**丢线检测照常**（`auto_avoid_active()` 在回线阶段返回 0，
-       *     所以回线阶段连横向控制也交回巡线）。*/
-      s_err_f    = 0.0f;                  /* 只清滤波历史，不动丢线计时 */
-      s_prev_err = 0.0f;
-      if (off >  s_steer_max) off =  s_steer_max;
-      if (off < -s_steer_max) off = -s_steer_max;
-      s_steer_prev = off;
-      lt = base_cps + off * SPD_COUNTS_PER_MPS;
-      rt = base_cps - off * SPD_COUNTS_PER_MPS;
-      if (lt < 0.0f) lt = 0.0f;
-      if (rt < 0.0f) rt = 0.0f;
-      speed_set_target(SPD_WHEEL_L, lt);
-      speed_set_target(SPD_WHEEL_R, rt);
-      s_last_err = off;
+      /* 🔴🔴 2026-10-06 深夜：**绕行期间的目标速度只认避障模块**。
+       *   原来这里写的是 `s_base`（巡线基础速度，0.45），而避障要的是 `A S` 的巡航速度
+       *   （默认 0.15）⇒ steer(10ms) 与 auto(20ms) 两个任务各写一次目标、谁后跑谁生效
+       *   ⇒ 现场看着就是"绕行时车按巡线的速度冲出去、250 mm 的横移几何全乱（转多了）"。
+       *   ⇒ 统一口径：只写 `auto_drive_mps()`（①③ 转向段为 0，②④ 为巡航速度）。*/
+      s_err_f      = 0.0f;
+      s_prev_err   = 0.0f;
+      s_steer_prev = 0.0f;
+      /* 🔴 避障处于 ① 制动时**不许别人写目标**：这里每 10 ms 写一次 0，
+       *   会把 speed_brake_hold() 给的反向目标覆盖掉 ⇒ 现象就是"制动没作用"。*/
+      if (auto_owns_wheels()) return;
+      {
+        float cps = auto_drive_mps() * SPD_COUNTS_PER_MPS;
+        if (cps < 0.0f) cps = 0.0f;
+        speed_set_target(SPD_WHEEL_L, cps);
+        speed_set_target(SPD_WHEEL_R, cps);
+      }
+      s_last_err = 0.0f;
       return;
     }
 

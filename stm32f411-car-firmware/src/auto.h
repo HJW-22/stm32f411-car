@@ -29,4 +29,16 @@ const char *auto_state_name(void);            /* "关"/"守候"/"避让"/"回线
 float       auto_avoid_offset(void);          /* 🔴 给巡线的横向避让量（m/s，带符号，正=往左）*/
 uint8_t    auto_avoid_active(void);          /* 🔴 1 = 正在转向/直行段（巡线需冻结横向控制）*/
 
+/* 🔴 2026-10-06 深夜：绕行几何**运行时可改**（原来全是编译期宏 ⇒ 改一次要重烧一次）*/
+void        auto_set_turn_deg(float deg);    /* ②④⑥ 转角（`A D <deg>`）；正 = 左转，往右由方向定 */
+float       auto_turn_deg(void);
+void        auto_set_diag_mm(float mm);      /* ③⑦ 斜行段长度（`A E <mm>`，横移 = 斜行 × sinθ）*/
+float       auto_diag_mm(void);
+void        auto_set_para_mm(float mm);      /* ⑤ 平行过障段长度（`A F <mm>`，整车过障那一段）*/
+float       auto_para_mm(void);
+void        auto_set_dir(uint8_t right);     /* 绕行方向：1 = 往右绕（`A X 1/0`）*/
+uint8_t     auto_dir_right(void);
+float       auto_drive_mps(void);            /* 🔴 绕行直行段的目标速度：**巡线 freeze 分支必须用它** */
+uint8_t     auto_owns_wheels(void);          /* 🔴 1 = 正在制动，别写轮子目标（会把制动盖掉）*/
+
 #endif /* __AUTO_H */

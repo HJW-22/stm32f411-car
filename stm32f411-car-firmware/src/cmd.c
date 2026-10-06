@@ -727,6 +727,9 @@ void cmd_handle(char *s, uint8_t src) {
              wall_guard_on() ? "ON" : "OFF", (unsigned)wall_guard_mm(),
              auto_enabled() ? "ON" : "OFF", (double)auto_speed(), (unsigned)auto_threshold(),
              (unsigned long)(100000000UL / (unsigned long)(g_pwm_arr + 1U)));
+      printf("    避障绕行 转 %.0f° · 斜行 %.0f mm · 平行 %.0f mm · 往%s · 状态 %s\r\n",
+             (double)auto_turn_deg(), (double)auto_diag_mm(), (double)auto_para_mm(),
+             auto_dir_right() ? "右" : "左", auto_state_name());
       printf("    里程 %ld/%ldmm | 堵转 标志=%u 累计=%lu（清标志 Z C）\r\n",
              (long)odom_left_mm(), (long)odom_right_mm(),
              (unsigned)speed_stalled(), (unsigned long)speed_stall_count());
@@ -799,8 +802,11 @@ void cmd_handle(char *s, uint8_t src) {
           break;
         }
         auto_enable(1);
-        printf("OK  自动避障 ON：巡航 %.2f m/s，障碍阈值 %u mm（前进→后退→转向，左右交替）\r\n",
-               (double)auto_speed(), (unsigned)auto_threshold());
+        printf("OK  自动避障 ON（七段绕行）：巡航 %.2f m/s · 障碍阈值 %u mm · "
+               "转 %.0f° · 斜行 %.0f mm · 平行 %.0f mm · 往%s\r\n",
+               (double)auto_speed(), (unsigned)auto_threshold(),
+               (double)auto_turn_deg(), (double)auto_diag_mm(), (double)auto_para_mm(),
+               auto_dir_right() ? "右" : "左");
         /* 🔴 执行后喂狗：`A 1` 的内部会 speed_enable(1)，命令执行**前**看不出来 */
         wd_feed_after(1U);
       } else {
@@ -816,6 +822,27 @@ void cmd_handle(char *s, uint8_t src) {
       if (parse_count(s + 1) != 0)
         auto_set_threshold((uint16_t)val);
       printf("OK  避障状态机的障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+    } else if (sub == 'D') {
+      /* A D <deg>：绕行转角（①转出 / ③转回）。✅ 无参 = 查询 */
+      if (parse_count(s + 1) != 0)
+        auto_set_turn_deg(val);
+      printf("OK  避障绕行转角 = %.0f°（②转出 / ④⑥转回）\r\n", (double)auto_turn_deg());
+    } else if (sub == 'E') {
+      /* A E <mm>：③⑦ 斜行段长度（横移 = 斜行 × sinθ）。✅ 无参 = 查询 */
+      if (parse_count(s + 1) != 0)
+        auto_set_diag_mm(val);
+      printf("OK  避障斜行段 = %.0f mm（横移 %.0f mm）\r\n",
+             (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
+    } else if (sub == 'F') {
+      /* A F <mm>：⑤ 平行过障段长度（这一段决定"整车过障"）。✅ 无参 = 查询 */
+      if (parse_count(s + 1) != 0)
+        auto_set_para_mm(val);
+      printf("OK  避障平行过障段 = %.0f mm\r\n", (double)auto_para_mm());
+    } else if (sub == 'X') {
+      /* A X 1/0：绕行方向（1 = 往右绕 / 0 = 往左绕）。✅ 无参 = 查询 */
+      if (parse_count(s + 1) != 0)
+        auto_set_dir((val >= 0.5f) ? 1U : 0U);
+      printf("OK  避障绕行方向 = 往%s\r\n", auto_dir_right() ? "右" : "左");
     } else if (sub == 'C') {
       /* A C：清除防撞停车标志（被防撞停住之后靠它复位）*/
       wall_clear();
@@ -833,9 +860,14 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  防撞阈值 = %u mm\r\n", (unsigned)wall_guard_mm());
     } else {
       printf("---- A 命令 ----\r\n");
-      printf("  A 1 / A 0   自动避障状态机 开/关（后退+转180°，独立于巡线）\r\n");
-      printf("  A S <m/s>   避障巡航速度\r\n");
-      printf("  A T <mm>    避障状态机的障碍阈值\r\n");
+      printf("  A 1 / A 0   自动避障 开/关（七段：制动→转出→斜行→转回→过障→拐回→斜行→交回）\r\n");
+      printf("  A S <m/s>   绕行直行速度（当前 %.2f）\r\n", (double)auto_speed());
+      printf("  A T <mm>    障碍阈值（当前 %u）\r\n", (unsigned)auto_threshold());
+      printf("  A D <deg>   绕行转角（当前 %.0f°）\r\n", (double)auto_turn_deg());
+      printf("  A E <mm>    斜行段长度（当前 %.0f mm ⇒ 横移 %.0f mm）\r\n",
+             (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
+      printf("  A F <mm>    平行过障段（当前 %.0f mm）\r\n", (double)auto_para_mm());
+      printf("  A X 1/0     绕行方向（当前往%s）\r\n", auto_dir_right() ? "右" : "左");
       printf("  A W 0/1     **防撞保护** 开/关（默认 ON，巡线时兜底停车）\r\n");
       printf("  A P <mm>    防撞阈值（默认 %u mm）\r\n", (unsigned)WALL_GUARD_MM);
       printf("  A C         清除防撞停车标志\r\n");

@@ -134,6 +134,16 @@ void auto_set_speed(float v) { (void)v; }
 uint16_t auto_threshold(void) { return 300U; }
 void auto_set_threshold(uint16_t v) { (void)v; }
 const char *auto_state_name(void) { return "IDLE"; }
+void    auto_set_turn_deg(float d) { (void)d; }
+float   auto_turn_deg(void) { return 45.0f; }
+void    auto_set_diag_mm(float mm) { (void)mm; }
+float   auto_diag_mm(void) { return 283.0f; }
+void    auto_set_para_mm(float mm) { (void)mm; }
+float   auto_para_mm(void) { return 420.0f; }
+void    auto_set_dir(uint8_t right) { (void)right; }
+uint8_t auto_dir_right(void) { return 1U; }
+float   auto_drive_mps(void) { return 0.0f; }
+uint8_t auto_owns_wheels(void) { return 0U; }
 int32_t odom_left_mm(void) { return 0; }
 int32_t odom_right_mm(void) { return 0; }
 void odom_reset(void) {}
