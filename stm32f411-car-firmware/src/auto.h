@@ -27,5 +27,6 @@ uint16_t    auto_threshold(void);
 void        auto_tick(void);                  /* 主循环里反复调用（`auto` 任务 20 ms）*/
 const char *auto_state_name(void);            /* "关"/"守候"/"避让"/"回线" */
 float       auto_avoid_offset(void);          /* 🔴 给巡线的横向避让量（m/s，带符号，正=往左）*/
+uint8_t    auto_avoid_active(void);          /* 🔴 1 = 正在转向/直行段（巡线需冻结横向控制）*/
 
 #endif /* __AUTO_H */
