@@ -100,6 +100,20 @@ static float       s_ki = 0.00200f;    /* 单位：占空比/(counts/s·s) */
 static float       s_kd = 0.0f;        /* 速度环一般不用 D（编码器噪声会被放大）*/
 /* 🔴 2026-10-04 起可运行时调（默认值 = 原来的宏值，见上面的 *_DEF）*/
 static float       s_ff_duty   = SPD_FF_DUTY_DEF;
+/* 🔴 2026-10-06：**动态制动**（`speed_brake()`）—— 目标写 0 时不是"断电滑行"，
+ *   而是用 P 项**反向出力**把动能吃掉（用户实测："目标 0、占空比 0，轮子还在 4800 counts/s 转"）。
+ *   默认关，只有 P4 的制动阶段会打开。*/
+#define SPD_BRAKE_KP     0.00040f   /* 占空比 per (counts/s)：4800 counts/s ⇒ 反向 1.0 */
+#define SPD_BRAKE_MAX    0.60f      /* 反向出力上限 */
+#define SPD_BRAKE_DEAD   60.0f      /* 低于这个转速不出力（避免静止时抖）*/
+#define SPD_BRAKE_MIN_CPS 1100.0f   /* 反向目标的**最小幅度**（counts/s ≈ 0.154 m/s）
+                                     *   —— 保证反向力矩足够跨过电机死区（死区 ~0.1 m/s）。*/
+#define SPD_BRAKE_DUTY_MAX 0.50f    /* 🔴 制动**反向占空比上限**（默认打满会到 0.86）。
+                                     *   为什么限制：反接制动的电流冲击很大（实测电池 11.3 V
+                                     *   瞬间掉到 10.58 V = 电流尖峰的指纹），长期满舵反接会
+                                     *   啃齿轮、烧碳刷。0.50 已经足够把 0.65 m/s 快速吃掉
+                                     *   （车轮惯性小，不需要满舵反接）。*/
+static uint8_t     s_brake_on = 0U;
 static float       s_duty_max  = SPD_DUTY_MAX_DEF;
 static float       s_int_max   = SPD_INT_MAX_DEF;
 static float       s_int_rate  = SPD_INT_RATE_DEF;
@@ -202,7 +216,29 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
   (void)idx;
   w->pv = pv;
 
-  if (fabsf(w->sp) < 1.0f) {          /* 目标为 0：不驱动、清状态 */
+  if (fabsf(w->sp) < 1.0f) {          /* 目标为 0 */
+    /* 🔴🔴 2026-10-06 用户点破"还是刹不住" —— 因为**这里原本根本不是刹车**。
+     *   原行为：目标写 0 ⇒ out=0、积分清零 ⇒ 电机**断电、自由滑行**
+     *   （实测遥测：`tgt=+0/+0  act=+4800/+4400  d=+0.00/+0.00`
+     *    —— 目标是 0、占空比是 0，可轮子还在 4800 counts/s 转 ⇒ 车是"溜"出去的）。
+     *   ⇒ 现在：**刹车模式**开着时，用 P 项**主动反向出力**把动能吃掉：
+     *        out = −Kp_brake × 实测转速
+     *      实测还在正转 ⇒ 给负占空比（反向力矩）⇒ 真刹车。
+     *      只在 |实测| > 死区时出力，避免静止时抖。*/
+    if (s_brake_on != 0U) {
+      float bo = 0.0f;
+      if (fabsf(pv) > SPD_BRAKE_DEAD) {
+        bo = -SPD_BRAKE_KP * pv;
+        if (bo >  SPD_BRAKE_MAX) bo =  SPD_BRAKE_MAX;
+        if (bo < -SPD_BRAKE_MAX) bo = -SPD_BRAKE_MAX;
+      }
+      w->integ    = 0.0f;
+      w->sp_ramp  = 0.0f;
+      w->prev_pv  = pv;
+      w->out      = bo;
+      w->stall_ms = 0;
+      return;
+    }
     w->integ = 0.0f;
     w->sp_ramp = 0.0f;
     w->prev_pv = pv;
@@ -277,6 +313,11 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
   out = ff + s_kp * err + w->integ - s_kd * d;
   if (out >  s_duty_max) out =  s_duty_max;
   if (out < -s_duty_max) out = -s_duty_max;
+  /* 🔴 保护②：制动期间**限制反向占空比**（默认 0.86 太狠 —— 电流尖峰、啃齿轮）。
+   *   车轮惯性很小，0.50 的反向力矩足够快速吃动能。*/
+  if ((s_brake_on != 0U) && (fabsf(out) > SPD_BRAKE_DUTY_MAX)) {
+    out = (out > 0.0f) ? SPD_BRAKE_DUTY_MAX : -SPD_BRAKE_DUTY_MAX;
+  }
 
   /* 堵转 / 顶死保护 */
   if ((fabsf(w->sp) > SPD_STALL_SP) &&
@@ -329,6 +370,49 @@ float speed_output(int wheel) { return (wheel >= 0 && wheel <= 1) ? s_w[wheel].o
 uint8_t  speed_stalled(void)      { return s_stall; }
 void     speed_stall_clear(void)  { s_stall = 0; }
 uint32_t speed_stall_count(void)  { return s_stall_cnt; }
+
+/* 🔴 2026-10-06：**动态制动开关**（真刹车，不是断电溜车）。
+ *   用户实测证据：目标写 0 时 `tgt=+0/+0 act=+4800/+4400 d=+0.00/+0.00`
+ *   —— 目标 0、占空比 0，可轮子还在 4800 counts/s 转 ⇒ 那是"滑行"，不是"刹车"。
+ *   ⇒ 打开后 run_wheel 会用 `out = −Kp×实测转速` 反向出力，把动能吃掉。
+ *   用法：`speed_enable(1); speed_set_both(0); speed_brake(1); …等 N ms…; speed_brake(0);`
+ *   ⚠️ 用完必须关，否则"正常停车"会变成"猛地一顶"。*/
+void    speed_brake(uint8_t on) { s_brake_on = on ? 1U : 0U; }
+uint8_t speed_braking(void)     { return s_brake_on; }
+
+/* 🔴🔴 2026-10-06 用户点破"70 ms 根本没起作用" ⇒ 真正的刹法：
+ *   不要"轻轻反向点一下"（上一版的错：−0.0004×转速 ⇒ 4700 counts/s 只给 0.19 占空比），
+ *   而是**让速度环反向去追一个反向目标**（等于挂倒挡顶住）：
+ *      · 目标 = −sgn(实测转速) × max(|实测|, 最小反向速度)
+ *      · 实测 +4700 ⇒ 目标 −4700 ⇒ 误差 −9400 ⇒ Kp(0.00012) 就给 −1.0 占空比（打满反向）
+ *      · 转速降下来 ⇒ 误差自己变小 ⇒ 输出自己松掉（不会一直倒着冲）
+ *   ⚠️ 用完必须 `speed_brake_hold(0)`，并把目标恢复（调用方负责）。*/
+void speed_brake_hold(uint8_t on)
+{
+  if (on) {
+    uint8_t i;
+    for (i = 0; i < 2U; i++) {
+      float pv = s_w[i].pv;
+      float mag = fabsf(pv);
+      /* 🔴 保护①：**轮子已经反向转了就别再反接**（否则等于堵转、啃齿轮）。
+       *   只对"还在正转"的轮子施加反向力矩；已经停下/反了的，目标给 0 放开。*/
+      if (mag < SPD_BRAKE_MIN_CPS) {
+        s_w[i].sp      = 0.0f;
+        s_w[i].sp_ramp = 0.0f;
+        s_w[i].integ   = 0.0f;
+        continue;
+      }
+      s_w[i].sp = (pv > 0.0f) ? -mag : mag;
+      /* 🔴 关键：**把斜坡状态一起设过去**，否则目标斜坡（20000 counts/s²）
+       *   要以每拍 200 counts/s 的速度爬 9200 ⇒ **460 ms 才反向**，
+       *   这 460 ms 里速度环还在往前推 ⇒ 现象就是"完全没刹车"（用户实测）。
+       *   急刹不能有爬升 ⇒ 直接把 sp_ramp 设成目标值。*/
+      s_w[i].sp_ramp = s_w[i].sp;
+      s_w[i].integ   = 0.0f;
+    }
+  }
+  s_brake_on = on ? 1U : 0U;
+}
 
 /* 🔴 2026-10-04 加：前馈 / 积分幅度限幅 / 积分变化率 / 目标斜坡 / 输出上限
    —— 运行时可变（原来全是宏，改一次要重烧一次）。默认值与宏值逐字相同。*/

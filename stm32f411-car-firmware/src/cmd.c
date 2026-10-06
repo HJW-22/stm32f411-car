@@ -739,6 +739,13 @@ void cmd_handle(char *s, uint8_t src) {
              failsafe_locked() ? "ON（只认中位：X 或 L0+R0）" : "OFF",
              (unsigned long)g_wd_ms, (unsigned)g_wd_tripped,
              (unsigned long)g_ramp_stop_ms, (unsigned long)g_cmd_count);
+      /* 🔴 2026-10-06 加的**版本指纹**（B 标识 = 倒挡式真刹车 speed_brake_hold）。
+       *   为什么必须加：今晚反复出现"改了代码、烧了、现象一模一样"——
+       *   而**看不到车上到底跑的哪一版**，只能猜。有了这行，发一条 Q 就知道：
+       *     有 `B=hold` ⇒ 车上是我最新的（含倒挡式刹车）
+       *     没有      ⇒ 烧进去的是旧固件（编译缓存/EIDE 产物不一致）
+       *   ⚠️ 以后每次"改了却看不出区别"，先读这一行。*/
+      printf("    版本指纹 B=hold（倒挡式真刹车 speed_brake_hold；没有这三个字=旧固件）\r\n");
     }
     break;
   }

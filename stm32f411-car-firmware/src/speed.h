@@ -43,6 +43,17 @@ uint8_t  speed_stalled(void);               /* 堵转标志（**读不清零**�
 void     speed_stall_clear(void);           /* 清堵转标志（`Z C`）*/
 uint32_t speed_stall_count(void);           /* 堵转累计次数（只增）*/
 
+/* 🔴 2026-10-06：**动态制动**（真刹车，不是断电溜车）。
+ *   实测依据：目标写 0 时 `tgt=+0/+0 act=+4800/+4400 d=+0.00/+0.00`
+ *   —— 占空比 0、轮子还在 4800 counts/s 转 ⇒ 那是"滑行"。
+ *   用法：speed_enable(1) → speed_set_both(0) → speed_brake(1) → 等 N ms → speed_brake(0)。*/
+void    speed_brake(uint8_t on);
+uint8_t speed_braking(void);
+/* 🔴 2026-10-06：**真刹车**——把两轮目标改成"反向追一个反向速度"，等于挂倒挡顶住。
+ *   比 speed_brake() 有力得多（后者只是 −0.0004×转速 的轻点）。
+ *   用法：speed_enable(1) → speed_brake_hold(1) → 等 N ms → speed_brake_hold(0)。*/
+void    speed_brake_hold(uint8_t on);
+
 /* 🔴 2026-10-04 加：运行时调参（原来这些是编译期宏；默认值见 speed.c 的 *_DEF）*/
 void    speed_set_limits(float ff_duty, float int_max, float ramp_cps, float duty_max);
 void    speed_get_limits(float *ff_duty, float *int_max, float *ramp_cps, float *duty_max);
