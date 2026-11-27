@@ -7,7 +7,6 @@
  *      task.c —— 全部调度任务（控制环 / 遥测 / 诊断）+ 任务表 g_tasks[]
  *      main.c —— 本文件：运行时状态 / PWM+电机 / 链路守护 / ADC / main()
  *      app.h  —— 三者共享的内部符号（占空比命令、遥测开关、PWM 重载值……）
- *      👉 想读代码：`手册/代码导读.md`（推荐阅读顺序 + 十条最容易看错的地方）
  *
  *  硬件 : WeAct MiniSTM32F4x1 (STM32F411CEU6 @100MHz) + 扩展板
  *  工具 : VS Code + EIDE + arm-none-eabi-gcc + OpenOCD
