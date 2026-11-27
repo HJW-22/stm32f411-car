@@ -14,6 +14,12 @@
 为什么单独做：P4 的验收要在**真跑**里看（离线摆车验证被用户否决：
 地面有纵横地板缝 + 地面不平，自旋必然扫到假黑线）。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import io
 import json
 import sys

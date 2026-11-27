@@ -16,6 +16,12 @@
   · 差动换向次数 = 一次顿挫（"转着转着又往另一边转"）。
   · 差动 <0.02 的占比 = "没在转向"的时间——**这个数字高，就说明车在"转-停-转"**。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import io
 import re
 import sys

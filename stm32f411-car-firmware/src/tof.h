@@ -23,7 +23,8 @@ uint8_t  tof_online(void);           /* 1 = 初始化成功 */
 /* 🔴 2026-10-04 拆分：poll 走 I2C（由 50 ms 的 `tof` 任务调），read 只读缓存 */
 void     tof_poll(void);
 uint16_t tof_read_mm(void);          /* 取最近一次有效距离（mm）；无效返回 TOF_MM_INVALID */
-uint16_t tof_read_mm_force(void);    /* 立刻 poll 一次再取（D 命令/排查用）*/
+uint16_t tof_read_mm_force(void);    /* 立刻 poll 一次再取。⚠️ 2026-10-10：**本项目里没有调用点**
+                                      *    —— `D` 命令读的是 tof_read_mm() 的缓存，不是这个。留着备用。*/
 uint8_t  tof_range_status(void);     /* 最近一次的 RangeStatus（0 = 有效）*/
 void     tof_dump_bus(void);         /* 扫 I2C1 总线并打印发现的地址（排查接线用）*/
 uint8_t  tof_read_model_id(uint16_t *id); /* 🔴 `D T`：读模块 ID（正常 0xEACC）*/

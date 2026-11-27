@@ -15,6 +15,9 @@ stm32f411-car-firmware/Debug/
 stm32f411-car-firmware/.eide/
 stm32f411-car-firmware/.vscode/
 
+# 本机 Wi‑Fi 调试配置（含热点密码）
+/stm32f411-car-firmware/src/wifi_config.h
+
 # ============================================================ 运行日志（调试产物）
 stm32f411-car-firmware/tools/*.log
 stm32f411-car-firmware/tools/tcp_cmd.txt

@@ -17,6 +17,12 @@ bt_probe.py —— 找出"JDY-31 蓝牙是哪个 COM 口 + 哪个波特率能通
 
 ⚠️ 只读不写固件，不会让轮子转（只发 AT / Q / E 这种查询命令）。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import sys
 import time
 

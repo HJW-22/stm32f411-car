@@ -25,6 +25,12 @@ latency.py —— 量"网页发命令 → 车收到并回执"的真实往返延�
 ⚠️ 会让轮子每次转约 0.25 秒。**车要架空，或确认周围有净空。**
 ⚠️ 中途用 Ctrl+C 可以停；脚本结束前会发 X 停车。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import json
 import statistics
 import sys

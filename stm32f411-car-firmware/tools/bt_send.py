@@ -14,6 +14,12 @@
 ⚠️ WiFi 在线时车的 printf 全走 TCP ⇒ 蓝牙这边**看不到回执**，这是正常的；
    要确认收到没有，看 tools/web_debug.log 里有没有出现这条命令的回显。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import sys
 import time
 

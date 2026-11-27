@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 # -*- coding: utf-8 -*-
 """P8 连续绕圈（发夹弯验收，按 `赛道/赛道说明.md` §7）
 

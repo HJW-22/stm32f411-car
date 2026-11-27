@@ -429,7 +429,9 @@ int main(void) {
   /* WiFi 调试通道：只初始化，真正的连接在 esp_task() 里做（失败不影响行车）*/
   esp_hw_init(WIFI_UART_BAUD);
 
-  dwt_init();   /* 微秒计时（调度器用）*/
+  /* 🔴 2026-10-10 删掉了这里的一次 `dwt_init()`：`bsp_init()` 里已经调过一次
+   *    （bsp.c 的 `bsp_init()` 末尾），再调一次只会把 `DWT->CYCCNT` **清零**、
+   *    没有任何好处。（调度器量各环耗时已改用 SysTick 毫秒，不受影响。）*/
   sched_init(); /* 把周期表挂上去 */
 
   char line[64];

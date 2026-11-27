@@ -19,6 +19,12 @@ pc_tcp.py —— 电脑侧 TCP 服务器，对接小车的 WiFi 调试通道（E
 v2: 用 select 同时盯着「监听口」和「当前连接」——
     旧连接半死（小车复位没发 FIN）时，新连接照样能被接进来。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import os
 import select
 import socket

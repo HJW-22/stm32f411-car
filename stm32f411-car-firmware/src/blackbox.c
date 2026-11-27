@@ -41,7 +41,17 @@
 #include <stdio.h>
 
 /* 2000 条 × 10 ms = 完整 20 秒 @100 Hz。
- * 每条 16 字节 ⇒ 静态占用 32 KB（RAM 有 128 KB，够）*/
+ * 每条 **36 字节**（`sizeof(bb_sample_t)`）⇒ 静态 **70 KB**（RAM 128 KB，够；
+ * 但这是最大的一块，见 TFT 资源账）。
+ * ⚠️ 这个数被算错过两次，记在这里免得再来一次：
+ *    字段是 `uint32_t t_ms` + **15** 个 `int16_t`（tgt/act/out/err/act_r/out_r/heading/
+ *    yawrate/turn/trk_err/trk_steer/trk_bits/tag/odom_l_cm/odom_r_cm）
+ *    ⇒ 字段累加 = 4 + 30 = **34 B**，但因为 uint32 要求 4 字节对齐，
+ *      **编译器实际的 `sizeof` = 36 B**（尾部补 2 B padding）。
+ *    ✅ **对外一律用 36 B / 70 KB**（那是 `sizeof` 的口径，也是 RAM 账的口径）；
+ *       34 B 只是"字段累加"，**不要**拿它算内存。
+ *    📌 别再手数：`tools/snapshot.py` 会按**对齐规则**自动算出 36 B 并写进
+ *       `交接/现状-自动.md`。*/
 #define BB_CAP   2000U
 
 typedef struct {

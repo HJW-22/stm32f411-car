@@ -224,7 +224,10 @@ uint8_t tof_online(void) { return s_online; }
  *  ⇒ 拆开：
  *      `tof_poll()`    —— 真正走 I2C，由**独立的 50 ms `tof` 任务**调用；
  *      `tof_read_mm()` —— **纯取缓存**，不碰 I2C（wall_guard / fin_tick / 遥测都调它）；
- *      `tof_read_mm_force()` —— 立刻 poll 一次再取（`D` 命令用）。
+ *      `tof_read_mm_force()` —— 立刻 poll 一次再取。⚠️ **2026-10-10 更正：目前没有任何调用点**
+ *          —— `D` 命令读的是**缓存**（`cmd.c` 的 `D` 分支调 `tof_read_mm()`），
+ *          所以"发 `D` 会立刻重新测一次"是**错的**，它给你的是最近一次 50 ms 轮询的结果。
+ *          留着这个函数是为了以后要"按需立刻测"时用（要用就显式接上）。
  *    这样：控制环只花几个周期读一个变量；ToF 的 2.6 ms 记在它自己头上（预算 3000 µs）。
  *    传感器周期本来就是 100 ms，50 ms 轮询仍是它的 2 倍，不漏帧。*/
 void tof_poll(void)

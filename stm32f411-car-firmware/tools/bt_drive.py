@@ -53,6 +53,12 @@
    固件侧还有 CMD_DUTY_MAX（wifi_config.h）兜底，现在是 1.0f（**不要再提"落地跑之前应改成 0.5"**：
 那会把本工具的前进 0.60 压到 0.50、Shift 的 0.96 也压到 0.50 —— 2026-10-05 用户决定保持 1.0）。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import argparse
 import ctypes
 import sys

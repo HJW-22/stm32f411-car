@@ -6,6 +6,12 @@
     python tools/bbraw.py [从第几拍开始] [打多少拍]
 默认：找最后一段"丢线（bits=0）超过 10 拍"的地方开始打 60 拍。
 """
+import sys as _sys
+try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji 会 UnicodeEncodeError 直接崩；不能再依赖 PYTHONUTF8 环境变量（本机没设）
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 import io
 import re
 import sys

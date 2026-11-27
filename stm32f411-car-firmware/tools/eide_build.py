@@ -36,6 +36,17 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+# 🔴 2026-10-10：本机（台式机）Python 3.12 的 stdout 编码是 **GBK（cp936）**，
+#   而本脚本要打 ✅ / ❌ / ➜ 这些字符 ⇒ 直接 `UnicodeEncodeError` 崩掉（不是乱码，是崩）。
+#   原来靠用户级环境变量 `PYTHONUTF8=1`，但那**在这台机器上没有设**（实测 `$env:PYTHONUTF8` 为空），
+#   而且 DSH 每次起 python 都是新进程，指望外部变量不可靠 ⇒ 在脚本里自己兜住。
+#   为什么必须放最前面：错误信息本身也要能打出来，否则"崩了还看不到原因"。
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                      # stm32f411-car-firmware
 DBG = os.path.join(ROOT, 'build', 'Debug')
@@ -44,6 +55,47 @@ LNP = os.path.join(DBG, 'stm32f411-car-firmware.lnp')
 
 
 SRC = os.path.join(ROOT, 'src')
+
+
+# ---------------------------------------------------------------- 找编译器
+# 🔴 2026-10-10 修：原来这里**写死** `~/.eide/tools/gcc_arm/bin/arm-none-eabi-gcc.exe`，
+#   而换到这台台式机之后那个目录**不存在**（`~/.eide/tools` 是空的）⇒
+#   命令行构建直接 `❌ 找不到 EIDE 的 gcc` 退出。用户侧的体感就是
+#   "命令行构建是坏的，只能回到 EIDE 点两下"，而 EIDE 自己一直是好的
+#   —— 因为 EIDE 有它自己的工具链设置，压根不看这个路径。
+#   实测这台机器上 EIDE 真正用的是：
+#       %USERPROFILE%\.embedded\tools\xpack-arm-none-eabi-gcc-15.2.1-1.1
+#   （证据：build/Debug/compiler.log 第 3 行 "GCC 15.2.1 20251203"，
+#     且链接命令里的路径就是它。）
+#   ⇒ 改成"按顺序找第一个存在的"，并把旧路径留着兼容别的机器。
+GCC_CANDIDATES = [
+    # ① EIDE 自带工具链（老机器上 ~/.eide/tools/gcc_arm 是指向 ② 的 junction）
+    os.path.join(os.path.expanduser('~'), '.eide', 'tools', 'gcc_arm', 'bin',
+                 'arm-none-eabi-gcc.exe'),
+    # ② xpack 装法（本机就是走这条）
+    os.path.join(os.path.expanduser('~'), '.embedded', 'tools',
+                 'xpack-arm-none-eabi-gcc-15.2.1-1.1', 'bin', 'arm-none-eabi-gcc.exe'),
+]
+
+
+def _glob_embedded_gcc():
+    """兜底：~/.embedded/tools/ 下不管装的哪个 xpack 版本，都扫出来。"""
+    pat = os.path.join(os.path.expanduser('~'), '.embedded', 'tools',
+                       'xpack-arm-none-eabi-gcc-*', 'bin', 'arm-none-eabi-gcc.exe')
+    return sorted(glob.glob(pat))
+
+
+def find_gcc():
+    """返回第一个存在的 arm-none-eabi-gcc；找不到返回 None。
+
+    ⚠️ 这里**不自己决定用哪个编译器** —— 真正的编译命令是从 EIDE 生成的
+    `compile_commands.json` 里逐条读出来的（见 load_cmds），链接命令来自 `.lnp`。
+    本函数只负责"把链接器那份 exe 找出来"，不参与参数拼装。
+    """
+    for p in GCC_CANDIDATES + _glob_embedded_gcc():
+        if os.path.isfile(p):
+            return p
+    return None
 
 
 def load_cmds():
@@ -291,10 +343,13 @@ def main():
     with open(LNP, encoding='utf-8', errors='replace') as f:
         link_args = f.read().split()
 
-    gcc = os.path.join(os.path.expanduser('~'), '.eide', 'tools', 'gcc_arm', 'bin',
-                       'arm-none-eabi-gcc.exe')
-    if not os.path.isfile(gcc):
-        print(f'❌ 找不到 EIDE 的 gcc: {gcc}')
+    gcc = find_gcc()
+    if not gcc:
+        print('❌ 找不到 arm-none-eabi-gcc。找过这些地方：')
+        for p in GCC_CANDIDATES:
+            print(f'     {p}')
+        print('   ⇒ 在 EIDE 里点一次"构建"，它会重新生成 compile_commands.json；')
+        print('     若 EIDE 用的是别处的工具链，把那个路径加进本脚本的 GCC_CANDIDATES。')
         return 1
     t1 = time.time()
     r = subprocess.run([gcc] + link_args, cwd=ROOT, capture_output=True,

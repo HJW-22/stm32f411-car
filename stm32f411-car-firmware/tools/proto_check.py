@@ -18,6 +18,16 @@ import re
 import sys
 from pathlib import Path
 
+# 🔴 2026-10-10：本机（台式机）Python 3.12 的 stdout 是 **GBK（cp936）**，
+#   而本脚本要打 🔴/✅ 这些字符 ⇒ 直接 `UnicodeEncodeError` **崩掉**（不是乱码，是终止）。
+#   原来靠用户级 `PYTHONUTF8=1`，但**这台机器上没设**，且 DSH 每次起 python 都是新进程
+#   ⇒ 在脚本里自己兜住，别指望外部环境变量。
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
 PAGE = Path(__file__).resolve().parent / 'web' / 'index.html'
 js = PAGE.read_text(encoding='utf-8')
 
