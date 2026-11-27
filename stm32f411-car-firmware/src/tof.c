@@ -223,7 +223,7 @@ uint8_t tof_online(void) { return s_online; }
  *
  *  ⇒ 拆开：
  *      `tof_poll()`    —— 真正走 I2C，由**独立的 50 ms `tof` 任务**调用；
- *      `tof_read_mm()` —— **纯取缓存**，不碰 I2C（wall_guard / fin_tick / 遥测都调它）；
+ *      `tof_read_mm()` —— **纯取缓存**，不碰 I2C（防撞和遥测都调它）；
  *      `tof_read_mm_force()` —— 立刻 poll 一次再取。⚠️ **2026-10-10 更正：目前没有任何调用点**
  *          —— `D` 命令读的是**缓存**（`cmd.c` 的 `D` 分支调 `tof_read_mm()`），
  *          所以"发 `D` 会立刻重新测一次"是**错的**，它给你的是最近一次 50 ms 轮询的结果。

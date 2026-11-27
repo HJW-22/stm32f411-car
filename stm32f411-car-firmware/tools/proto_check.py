@@ -141,7 +141,6 @@ print('\n=== 3. 危险命令拦截表 / 运动命令判定')
 danger = [d[1:d.rfind('/')] for d in re.findall(r"\[(/\^.*?/i),\s*'", js)]
 # 🔴 2026-10-05 重写：这张表原来有 8 条，其中 7 条**早就不是危险了** ——
 #    2026-10-04 加了 parse_count() 之后，无参形式一律变成**纯查询**（不改任何参数），
-#    而 `F P`（PWM 频率）整个分支也已删除 ⇒ 留着它们只会让人不敢用最安全的查询。
 #    现在唯一真正会改变行为的只有 `Q B <n>`（切 USART1 波特率，切错就断链）。
 check(f'危险规则只剩 1 条（Q B 带参数）', len(danger) == 1, str(danger))
 check('  那一条拦的是「Q B <n>」而不是裸 Q B',
@@ -151,14 +150,12 @@ for c in ['Q B 0', 'Q B 1', 'Q B 2']:
 # 这些现在都是**纯查询**，必须放行 —— 拦了就是"把最安全的命令锁在门外"
 for c in ['Q B', 'A W', 'G K', 'G S', 'A P', 'A S', 'A T']:
     check(f'放行 「{c}」（无参=纯查询）', not any(re.match(d, c, re.I) for d in danger))
-check('不再有已删命令 F P 的规则',
-      not any(re.match(d, 'F P', re.I) for d in danger))
-for c in ['F P 20', 'G K 0.13 0.03', 'G S 0.20', 'A P 250', 'A S 0.30',
+for c in ['G K 0.13 0.03', 'G S 0.20', 'A P 250', 'A S 0.30',
           'A T 300', 'X', 'Q', 'O P', 'J C']:
     check(f'放行 「{c}」', not any(re.match(d, c, re.I) for d in danger))
 
 MOTION_CASES = [('L 0.6', True), ('R -0.8', True), ('V 0.2', True), ('U B 3000', True),
-                ('Y 90', True), ('N L', True), ('G 1', True), ('A 1', True), ('F 1', True),
+                ('Y 90', True), ('N L', True), ('G 1', True), ('A 1', True),
                 ('M D', True), ('Q', False), ('G', False), ('O P', False), ('E', False),
                 ('A P 250', False), ('G K 0.13 0.03', False), ('P 0.00012 0.002', False),
                 ('J C', False), ('T', False), ('X', False),
@@ -171,7 +168,7 @@ MOTION_CASES = [('L 0.6', True), ('R -0.8', True), ('V 0.2', True), ('U B 3000',
 def motion(c):
     """与 index.html 里 MOTION 的语义保持一致（页面用的是同一组判定）"""
     return (bool(re.match(r'(L|R|V|U|Y|N)\b', c, re.I)) or bool(re.match(r'G\s+1\b', c, re.I))
-            or bool(re.match(r'A\s+1\b', c, re.I)) or bool(re.match(r'F\s+1\b', c, re.I))
+            or bool(re.match(r'A\s+1\b', c, re.I))
             or bool(re.match(r'M\s+D\b', c, re.I))
             or bool(re.match(r'D\s+[+-]?[\d.]+\s+[+-]?[\d.]+\s*$', c, re.I)))
 

@@ -85,9 +85,6 @@ void hmi_tft_test(void) {}
 uint16_t hmi_key_raw(void) { return 0; }
 uint8_t hmi_key_from_adc(uint16_t r) { (void)r; return 0; }
 uint8_t hmi_key_poll(void) { return 0; }
-void finish_cmd(char sub, float val) { (void)sub; (void)val; }
-int fin_enabled(void) { return 0; }
-int fin_tick(void) { return 0; }
 void sched_reset(void) {}
 void sched_dump(void) {}
 void blackbox_cmd(char sub, float val) { (void)sub; (void)val; }

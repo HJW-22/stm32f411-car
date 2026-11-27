@@ -13,7 +13,6 @@
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
-#include "finish.h"   /* 终点检测 + 自动掉头（自动调参时不用人手搬车）*/
 #include "hmi.h"
 #include "imu.h"
 #include "speed.h"
@@ -124,21 +123,6 @@ static uint8_t wall_guard_tick(void) {
   if (!s_wall_on)
     return 0U;
 
-  /* 🔴 自动往返开着时，**终点检测优先**，防撞让位。
-   *
-   *  为什么（实测踩到的冲突）：
-   *    两者阈值都是 250 mm，而防撞在 task_steer 里排得更前，
-   *    于是"到头"那一瞬防撞先动手 —— 停车 + 关巡线，
-   *    而它的设计是"不自动恢复"，结果 **终点掉头永远没机会执行**，
-   *    车就停在墙边变成死锁（实测：TOF 243mm → 防撞停车，没掉头）。
-   *
-   *  为什么让位是安全的：
-   *    终点模块会立刻调 turn_to(180°) 掉头，转弯自带"后退脱困"，
-   *    离墙越转越远，比"钉死不动"更合理。
-   *  ⚠️ 只在自动往返**开着**时让位；关着时防撞照旧兜底。*/
-  if (fin_enabled())
-    return 0U;
-
   if (s_wall_stop) { /* 已停：保持停住，等人清标志 */
     motor_drive(0.0f, 0.0f);
     return 1U;
@@ -174,12 +158,6 @@ static uint8_t wall_guard_tick(void) {
 static void task_steer(void) {
   if (wall_guard_tick())
     return; /* 防撞优先（最高优先级）*/
-
-  /* 终点检测 + 自动掉头。它**自己在管速度**，所以一旦它说"我在接管"，
-   * 这一拍就不用再跑巡线/转弯了（否则两个模块抢着写左右轮目标）。
-   * 顺序放在防撞之后、巡线之前：防撞 > 终点掉头 > 巡线。*/
-  if (fin_tick())
-    return;
 
   if (turn_busy())
     turn_tick(); /* 定角转弯优先（它是一次性动作）*/

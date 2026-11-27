@@ -110,7 +110,6 @@ def main():
     th.start()
     time.sleep(1.0)                     # 等 SSE 连上
 
-    post('F 0'); time.sleep(0.4)        # 关自动往返
     post('A C'); time.sleep(0.2)        # 解防撞锁
     post('X');   time.sleep(0.4)
 

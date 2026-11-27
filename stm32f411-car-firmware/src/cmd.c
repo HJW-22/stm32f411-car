@@ -14,7 +14,6 @@
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
-#include "finish.h"   /* 终点检测 + 自动掉头（自动调参时不用人手搬车）*/
 #include "hmi.h"
 #include "imu.h"
 #include "speed.h"
@@ -66,7 +65,7 @@ static uint8_t lock_gate(const char *what) {
   if (s_cmd_src == CMD_SRC_WIFI)
     return 0U;                                  /* ← WiFi 不受上锁限制 */
   printf("ERR 已上锁（%s）—— 保护停车后必须先回中位：发 `X`，或 `L 0` + `R 0`\r\n", what);
-  printf("    （上锁期间**串口**的 L/R/D/V/U/G 1/G W/A 1/F 1/N 一律拒绝；Y 与 M D 保留）\r\n");
+  printf("    （上锁期间**串口**的 L/R/D/V/U/G 1/G W/A 1/N 一律拒绝；Y 与 M D 保留）\r\n");
   return 1U;
 }
 
@@ -522,25 +521,6 @@ void cmd_handle(char *s, uint8_t src) {
     hmi_tft_test();
     printf("OK  TFT 测试完成\r\n");
     break;
-
-  case 'F': /* F 1/0 自动往返 · F T <mm> 终点距离 */
-            /* 🔴 2026-10-04：`F P <kHz>`（PWM 频率）已删除 —— PWM **固定 20 kHz**，
-             *    见 main.c 的 g_pwm_arr 与 board.h 的 MOT_PWM_ARR（要改就改它后重烧）。
-             *    20/30 kHz 切换只在排查电机啸叫时用过，而 A4950 的 I_BB 规格是 f_PWM < 30 kHz。
-             *    现在 `F P …` 会落到 finish_cmd()，回一条 F 命令的用法提示。*/
-  {
-    char sub;
-    float val = 0.0f;
-    sub = parse_sub(s + 1, &val, 0);
-
-    /* 🔴 2026-10-05（审计发现）：`F 1` 会让车自己开跑（`finish_cmd` → `track_follow(1)`），
-     *    但原来**没走 lock_gate** ⇒ 上锁之后照样能发。补上（和 `G 1` 同类）。*/
-    if (sub == '1' && lock_gate("F 1 自动往返"))
-      break;
-
-    finish_cmd(sub, val); /* 1/0/T/? 由 finish.c 处理 */
-    break;
-  }
 
   case 'B': /* B          → **读电池电压**（无参 = 纯查询）
              *           B <ms>     → 蜂鸣器响一下

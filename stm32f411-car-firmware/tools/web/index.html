@@ -447,7 +447,7 @@ const DANGER = [
 const STOP_CMD = (c) => /^X$/i.test(c) || /^L\s*0*(\.0+)?$/i.test(c) ||
                        /^R\s*0*(\.0+)?$/i.test(c) || /^D\s*0*(\.0+)?\s+0*(\.0+)?$/i.test(c);
 const MOTION = (c) => /^(L|R|V|U|Y|N)\b/i.test(c) || /^G\s+1\b/i.test(c) ||
-                      /^A\s+1\b/i.test(c) || /^F\s+1\b/i.test(c) || /^M\s+D\b/i.test(c) ||
+                      /^A\s+1\b/i.test(c) || /^M\s+D\b/i.test(c) ||
                       /* `D <l> <r>` 是运动命令；裸 `D`（测距）/ `D R`（重扫 I2C）不是。*/
                       /^D\s+[+-]?[\d.]+\s+[+-]?[\d.]+\s*$/i.test(c);
 

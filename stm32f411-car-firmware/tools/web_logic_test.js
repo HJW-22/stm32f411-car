@@ -157,9 +157,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   typeFree('L 0.6');
   check('锁定时运动命令被拦', posts.length === 0, JSON.stringify(posts));
   check('日志说明了原因', $('log').childNodes.some(c => c.textContent.includes('已锁定')));
-  // 🔴 2026-10-05 重写：原来这里要求拦 6 条无参命令（F P / Q B / G K / G S / A W / A P）。
-  //    它们**现在都是纯查询**（2026-10-04 加了 parse_count()），`F P` 分支更是整个删了。
-  //    继续拦它们 = 把最安全的命令锁在门外。真正危险的只剩 `Q B <n>`（切波特率 ⇒ 断链）。
+  // `Q B` 查询波特率，带参数时会切换波特率并断开链路。
   for (const [cmd, why] of [['Q B 0', '9600'], ['Q B 1', '115200']]) {
     posts.length = 0;
     typeFree(cmd);
@@ -175,8 +173,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   posts.length = 0;
   typeFree('O P');
   check('只读的 O P 放行', lastPost() === 'O P', JSON.stringify(posts));
-  typeFree('F P 20');
-  check('F P 20 放行（F P 分支已删除，落到 F 用法提示）', lastPost() === 'F P 20', JSON.stringify(posts));
 
   // --------------------------------------------------------------- 3. 解锁
   console.log('\n=== 3. 解锁后能真正下发');

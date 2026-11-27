@@ -21,7 +21,6 @@
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
-#include "finish.h"   /* 终点检测 + 自动掉头（自动调参时不用人手搬车）*/
 #include "hmi.h"
 #include "imu.h"
 #include "speed.h"

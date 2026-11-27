@@ -41,7 +41,7 @@ def main() -> int:
     # 只放行查询类命令（防止手滑把车开起来）
     for c in cmds:
         head = c.strip().upper()[:1]
-        if head in ('L', 'R', 'V', 'G', 'A', 'F', 'Y', 'N') or c.strip().upper().startswith('D '):
+        if head in ('L', 'R', 'V', 'G', 'A', 'Y', 'N') or c.strip().upper().startswith('D '):
             print(f'⛔ 拒绝发送运动命令「{c}」（这个脚本只用来验证链路）')
             return 2
 
