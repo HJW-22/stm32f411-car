@@ -53,8 +53,15 @@ void   track_get_yaw(float *K, uint8_t *on);
 void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
 void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
 /* 🔴 2026-10-07：P4（脱线找回）参数运行时可调 + 找回/放弃计数（`M G` 改、`Q` 读）*/
-void   track_p4_enable(uint8_t on);
-uint8_t track_p4_enabled(void);
+typedef enum {
+  TRK_LOSS_STOP = 0,
+  TRK_LOSS_SPIN = 1,
+  TRK_LOSS_SWAY = 2
+} track_loss_mode_t;
+void   track_set_loss_mode(track_loss_mode_t mode);
+track_loss_mode_t track_loss_mode(void);
+void   track_set_sway(float angle_deg, float speed_ratio);
+void   track_get_sway(float *angle_deg, float *speed_ratio);
 void   track_p4_set(float spin_mps, float spin_s1_mps, uint8_t damp_ticks, float max_deg);
 void   track_p4_get(float *spin_mps, float *spin_s1_mps, uint8_t *damp_ticks, float *max_deg);
 void   track_p4_stats(uint32_t *ok, uint32_t *fail);

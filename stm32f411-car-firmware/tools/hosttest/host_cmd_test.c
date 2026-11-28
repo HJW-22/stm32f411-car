@@ -157,9 +157,12 @@ void    auto_set_dir(uint8_t right) { (void)right; }
 uint8_t auto_dir_right(void) { return 1U; }
 float   auto_drive_mps(void) { return 0.0f; }
 uint8_t auto_owns_wheels(void) { return 0U; }
-static uint8_t s_track_p4_enabled;
-void    track_p4_enable(uint8_t on) { s_track_p4_enabled = on != 0U; }
-uint8_t track_p4_enabled(void) { return s_track_p4_enabled; }
+static track_loss_mode_t s_test_loss_mode = TRK_LOSS_SWAY;
+static float s_test_sway_angle = 12.0f, s_test_sway_ratio = 0.50f;
+void track_set_loss_mode(track_loss_mode_t mode) { s_test_loss_mode = mode; }
+track_loss_mode_t track_loss_mode(void) { return s_test_loss_mode; }
+void track_set_sway(float angle, float ratio) { s_test_sway_angle = angle; s_test_sway_ratio = ratio; }
+void track_get_sway(float *angle, float *ratio) { *angle = s_test_sway_angle; *ratio = s_test_sway_ratio; }
 void    track_p4_set(float a, float b, uint8_t c, float d) { (void)a; (void)b; (void)c; (void)d; }
 void    track_p4_get(float *a, float *b, uint8_t *c, float *d) { if (a) *a = 0.13f; if (b) *b = 0.11f; if (c) *c = 3U; if (d) *d = 100.0f; }
 void    track_p4_stats(uint32_t *a, uint32_t *b) { if (a) *a = 0U; if (b) *b = 0U; }
@@ -559,16 +562,27 @@ int main(void) {
 
   printf("\n=== 11. P4 自旋开关\n");
   cmd("M N 1");
-  ck("M N 1 开启自旋找线", track_p4_enabled());
+  ck("M N 1 开启自旋找线", track_loss_mode() == TRK_LOSS_SPIN);
   cmd("M N");
-  cmd("M N 2");
-  ck("查询和无效参数保留开关状态", track_p4_enabled());
+  cmd("M N 3");
+  ck("查询和无效参数保留开关状态", track_loss_mode() == TRK_LOSS_SPIN);
   track_follow(1U);
   cmd("M N 0");
-  ck("巡线中拒绝切换", track_p4_enabled());
+  ck("巡线中拒绝切换", track_loss_mode() == TRK_LOSS_SPIN);
   track_follow(0U);
   cmd("M N 0");
-  ck("停车后 M N 0 关闭自旋找线", !track_p4_enabled());
+  ck("停车后 M N 0 关闭自旋找线", track_loss_mode() == TRK_LOSS_STOP);
+
+  cmd("M N 2");
+  ck("M N 2 开启摆动找线", track_loss_mode() == TRK_LOSS_SWAY);
+  cmd("M H 15 0.60");
+  ck("M H 设置摆角及速度比例", s_test_sway_angle == 15.0f && s_test_sway_ratio == 0.60f);
+  cmd("M H 18");
+  ck("只设置摆角时保留速度比例", s_test_sway_angle == 18.0f && s_test_sway_ratio == 0.60f);
+  track_follow(1U);
+  cmd("M H 20 0.75");
+  ck("巡线中拒绝修改摆动参数", s_test_sway_angle == 18.0f && s_test_sway_ratio == 0.60f);
+  track_follow(0U);
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;

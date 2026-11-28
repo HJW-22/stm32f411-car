@@ -745,10 +745,10 @@ void cmd_handle(char *s, uint8_t src) {
         float p4s, p4s1, p4deg; uint8_t p4n; uint32_t p4ok, p4fail;
         track_p4_get(&p4s, &p4s1, &p4n, &p4deg);
         track_p4_stats(&p4ok, &p4fail);
-        printf("    P4 脱线找回 找到=%lu 失败=%lu | 自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f° | 自旋找线=%s\r\n",
+        printf("    P4 脱线找回 找到=%lu 失败=%lu | 自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f° | 自旋找线=%s | 丢线策略=%u\r\n",
                (unsigned long)p4ok, (unsigned long)p4fail,
                (double)p4s, (double)p4s1, (unsigned)p4n, (double)p4deg,
-               track_p4_enabled() ? "ON" : "OFF");
+               track_loss_mode() == TRK_LOSS_SPIN ? "ON" : "OFF", (unsigned)track_loss_mode());
       }
       printf("    里程 %ld/%ldmm | 堵转 标志=%u 累计=%lu（清标志 Z C）\r\n",
              (long)odom_left_mm(), (long)odom_right_mm(),
@@ -1236,18 +1236,32 @@ void cmd_handle(char *s, uint8_t src) {
              (unsigned)track_cross_stop());
     } else if (sub == 'N') {
       if (parse_count(s + 1) != 0) {
-        if (val != 0.0f && val != 1.0f) {
-          printf("ERR M N 参数须为 0 或 1\r\n");
+        if (val != 0.0f && val != 1.0f && val != 2.0f) {
+          printf("ERR M N 参数须为 0、1 或 2\r\n");
           break;
         }
         if (track_following()) {
-          printf("ERR 请先停止巡线，再切换自旋找线\r\n");
+          printf("ERR 请先停止巡线，再切换丢线策略\r\n");
           break;
         }
-        track_p4_enable(val == 1.0f);
+        track_set_loss_mode((track_loss_mode_t)val);
       }
-      printf("OK  P4 自旋找线 %s（关闭时连续 %u 拍全白停车）\r\n",
-             track_p4_enabled() ? "ON" : "OFF", (unsigned)TRK_NO_SPIN_LOST_TICKS);
+      printf("OK  丢线策略=%u（0 停车，1 自旋，2 摆动；全白确认 %u 拍）\r\n",
+             (unsigned)track_loss_mode(), (unsigned)TRK_NO_SPIN_LOST_TICKS);
+    } else if (sub == 'H') {
+      float angle, ratio, requested_ratio;
+      track_get_sway(&angle, &ratio);
+      int count = parse_count(s + 1);
+      if (count != 0) {
+        if (track_following()) {
+          printf("ERR 请先停止巡线，再调整摆动参数\r\n");
+          break;
+        }
+        parse_sub(s + 1, &angle, &requested_ratio);
+        track_set_sway(angle, count >= 2 ? requested_ratio : ratio);
+        track_get_sway(&angle, &ratio);
+      }
+      printf("OK  摆动找线：摆角 ±%.1f°，速度比例 %.2f\r\n", (double)angle, (double)ratio);
     } else if (sub == 'G') {
       /* 🔴 2026-10-07：`M G [自旋] [一级] [阻尼拍数] [上限度]` —— P4（脱线找回）参数。
        *   为什么用 G：`M` 里 A/B/E/H/J/K/N/Q/U/V 都空着，G 与"巡线 G"不冲突（这是 M 的子命令）。
@@ -1306,8 +1320,9 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  M R <ramp>  速度环目标斜坡 counts/s2（默认 20000）\r\n");
       printf("  M L <m/s>   巡线转向限幅（**默认自动 = 0.9xbase**；手设过才固定）\r\n");
       /* 🔴 2026-10-07 加：**P4 参数**这次一并进 M 的帮助，别让"看不见"的东西继续看不见。*/
-      printf("  M N [0|1]   查询或切换 P4 自旋找线，默认 0（连续 %u 拍全白即停车）\r\n",
+      printf("  M N [0|1|2] 丢线策略：停车 / 自旋 / 摆动（默认 2，全白确认 %u 拍）\r\n",
              (unsigned)TRK_NO_SPIN_LOST_TICKS);
+      printf("  M H [摆角] [速度比例]   查询或调整摆动找线参数\r\n");
       printf("  M G [自旋][一级][阻尼拍][上限度]  P4 脱线找回（默认 0.13 / 0.11 / 3 拍 / 100°）\r\n");
       printf("  M S <m/s2>  巡线转向斜率（**默认自动 = 36xbase**；手设过才固定）\r\n");
       printf("  M C <cps>   转向环轮速（默认 1200）\r\n");

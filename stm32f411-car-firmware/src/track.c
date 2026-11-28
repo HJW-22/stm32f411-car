@@ -205,8 +205,14 @@ static float    s_p4_maxdeg = TRK_P4_MAX_DEG;       /* 转过这么多度还没�
 static uint32_t s_p4_ok;                            /* 找回成功次数（累计；Q/工具用）*/
 static uint32_t s_p4_fail;                          /* 放弃次数（转到上限）*/
 static uint32_t s_lost_ms = 0;
-static uint8_t  s_p4_enabled;                    /* 默认关闭自旋找线，可用 M N 开启 */
-static uint8_t  s_white_ticks;                   /* 禁用自旋时连续全白的拍数 */
+static track_loss_mode_t s_loss_mode = TRK_LOSS_SWAY;
+static uint8_t  s_white_ticks;
+static float    s_sway_angle = 12.0f;              /* M H：相对丢线时航向的摆角 */
+static float    s_sway_speed_ratio = 0.50f;        /* 相对于当前巡线基础速度 */
+static uint32_t s_sway_start;
+static float    s_sway_heading;
+static int8_t   s_sway_dir;                       /* 0 = 未搜索，±1 = 目标所在侧 */
+static uint8_t  s_sway_hits;
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
 #define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— **现在默认跟基础速度成比例**，
@@ -344,6 +350,7 @@ float track_error(const uint16_t *v)
 void track_follow(uint8_t on)
 {
   s_on = on ? 1U : 0U;
+  s_sway_dir = 0;
   if (s_on) {
     speed_enable(1);
     speed_set_both(s_base * SPD_COUNTS_PER_MPS);
@@ -451,8 +458,20 @@ uint8_t track_cross_stop(void)          { return s_cross_stop; }
  *   为什么要能读：这几个值是"0.45 实跑完赛"实测定的，可信前**外部一行都看不见** ——
  *   `tools/laplog.py` 的 q_p4() 一直在等 Q 里的一行 `P4 脱线找回 找到=… 失败=…`，
  *   以前**永远等不到**（每次都报 None），那个解析器是死的。*/
-void track_p4_enable(uint8_t on) { s_p4_enabled = on != 0U; }
-uint8_t track_p4_enabled(void) { return s_p4_enabled; }
+void track_set_loss_mode(track_loss_mode_t mode) { s_loss_mode = mode; }
+track_loss_mode_t track_loss_mode(void) { return s_loss_mode; }
+
+void track_set_sway(float angle_deg, float speed_ratio)
+{
+  s_sway_angle = fmaxf(4.0f, fminf(angle_deg, 30.0f));
+  s_sway_speed_ratio = fmaxf(0.15f, fminf(speed_ratio, 1.0f));
+}
+
+void track_get_sway(float *angle_deg, float *speed_ratio)
+{
+  *angle_deg = s_sway_angle;
+  *speed_ratio = s_sway_speed_ratio;
+}
 
 void track_p4_set(float spin, float spin1, uint8_t damp_ticks, float max_deg)
 {
@@ -587,6 +606,41 @@ uint8_t track_bitmap(void)
   return bm;
 }
 
+static uint8_t sway_tick(uint32_t now, float err)
+{
+  s_last_err = err;
+  if (!s_lost && track_channel_count() < TRK_CROSS_ON && (track_bitmap() & TRK_P4_MID_MASK)) {
+    if (++s_sway_hits >= TRK_P4_HIT_N) {
+      s_sway_dir = 0;
+      s_p4_ok++;
+      track_resume_after_avoidance(s_steer_prev);
+      printf("TRK: 摆动找到线，交回巡线\r\n");
+      return 1U;
+    }
+  } else {
+    s_sway_hits = 0U;
+  }
+
+  float relative = imu_heading() - s_sway_heading;
+  if (!imu_online() || !imu_calibrated() || (uint32_t)(now - s_sway_start) >= s_lost_stop ||
+      fabsf(relative) > s_sway_angle + 5.0f) {
+    track_follow(0U);
+    s_p4_fail++;
+    printf("TRK: 摆动找线超时、越界或 IMU 不可用，已停车\r\n");
+    return 0U;
+  }
+  if ((float)s_sway_dir * relative >= s_sway_angle - 2.0f) s_sway_dir = -s_sway_dir;
+
+  /* 两侧目标航向都相对于丢线起点。两轮保持前转，用差速摆动车头。 */
+  float base = auto_track_speed(s_base, now) * s_sway_speed_ratio;
+  float ratio = (relative - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
+  float steer = base * fmaxf(-0.8f, fminf(0.8f, ratio));
+  s_steer_prev = steer;
+  speed_set_target(SPD_WHEEL_L, (base + steer) * SPD_COUNTS_PER_MPS);
+  speed_set_target(SPD_WHEEL_R, (base - steer) * SPD_COUNTS_PER_MPS);
+  return 0U;
+}
+
 void track_tick(void)
 {
   uint32_t now = bsp_millis();
@@ -614,6 +668,7 @@ void track_tick(void)
       s_lost_ms = 0U;
       s_seen_ok = 0U;
       s_white_ticks = 0U;
+      s_sway_dir = 0;
       s_p4_on = 0U;
       s_p4_damp = 0U;
       s_p4_preb = 0U;
@@ -621,13 +676,24 @@ void track_tick(void)
       return;
     }
 
-    if (!s_p4_enabled) {
-      if (s_lost) {
-        /* 短毛刺期间保留上一拍轮速，持续全白达到编译设定时停车。 */
+    if (s_loss_mode != TRK_LOSS_SPIN) {
+      if (s_sway_dir != 0) {
+        if (!sway_tick(now, err)) return;
+      } else if (s_lost) {
+        /* 零星全白保留上一拍目标，直到达到编译设定的连续拍数。 */
         if (++s_white_ticks >= TRK_NO_SPIN_LOST_TICKS) {
-          track_follow(0U);
-          printf("TRK: 连续 %u 拍全白，自旋找线关闭，已停车\r\n",
-                 (unsigned)TRK_NO_SPIN_LOST_TICKS);
+          if (s_loss_mode == TRK_LOSS_SWAY && imu_online() && imu_calibrated()) {
+            s_sway_start = now;
+            s_sway_heading = imu_heading();
+            s_sway_dir = -s_last_dir;  /* 灰度右侧为正，IMU 左转为正 */
+            s_sway_hits = 0U;
+            printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_angle,
+                   (double)(auto_track_speed(s_base, now) * s_sway_speed_ratio));
+            sway_tick(now, err);
+          } else {
+            track_follow(0U);
+            printf("TRK: 连续 %u 拍全白，已停车\r\n", (unsigned)TRK_NO_SPIN_LOST_TICKS);
+          }
         }
         return;
       }
