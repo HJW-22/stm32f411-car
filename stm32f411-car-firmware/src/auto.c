@@ -1,6 +1,6 @@
 /**
  * @file    auto.c
- * @brief   避障：**七段绕行** —— 先制动吃掉前冲，再"撇出去 → 平行走过 → 拐回来"
+ * @brief   避障：先制动吃掉前冲，再"撇出去 → 平行走过 → 拐回来"
  *
  *  🔴🔴 2026-10-06 晚第四轮（用户："撞飞了 / 30° 不够多 / 还要考虑车身"）：
  *    前一轮的五段（转出30°→直行250→转回30°→直行250→交回）**实测撞飞了**。
@@ -19,11 +19,11 @@
  *      → 平行走过 420 mm（整车过障）→ 再拐 45° / 斜行 283 mm 走回线上**，
  *    前面加一段**制动**（反向出力吃前冲，和 P4 出线前制动同款）。
  *
- *  七段（+- 表示这一段的航向）：
+ *  当前流程（+- 表示这一段的航向）：
  *      守候 ─障碍(连续两帧有效)─> ①制动(反向出力) ─停住─> ②转出 +45°(往右)
  *        ─到位─> ③斜行A 283mm(−45°) ─走够─> ④转回 45°(回到 0°，与赛道平行)
- *        ─到位─> ⑤直行B 420mm(0°，整车过障) ─走够─> ⑥拐回线 45°(+45°)
- *        ─到位─> ⑦斜行搜索 ─见线收角─> 跟线 ─跟稳─> ⑧交回巡线 ─> 守候
+ *        ─到位─> ⑤直行B(0°，整车过障) ─走够─> ⑦行进中拐回并搜线
+ *        ─见线收角─> 跟线 ─跟稳─> ⑧交回巡线 ─> 守候
  *
  *  · ①~⑦ 期间本模块独占控制（巡线横向控制被冻结，见 `track.c` 的 freeze 分支）；
  *  · ⑧ 之后完全交回巡线，车自己把航向拉回黑线上。
@@ -45,7 +45,7 @@
 
 /* ---------------------------------------------------------------- 参数（全是物理量）*/
 #define AUTO_THR_DEF_MM   400U     /* 障碍阈值（实测有效量程 ≥800 mm，取 400 留余量）*/
-#define AUTO_TURN_DEG_DEF 45.0f    /* ②④⑥ 的转角默认值（度，`A D` 可改）。
+#define AUTO_TURN_DEG_DEF 45.0f    /* 名义绕行转角（度，`A D` 可改）。
                                     *   为什么 45°（不是 30°）：横移 = L·sinθ，而"斜行段的前进量"
                                     *   = L·cosθ = 横移/tanθ 必须 ≤30 cm（否则车斜着就顶到障碍）。
                                     *   横移要 200 mm ⇒ tanθ ≥ 200/300 ⇒ **θ ≥ 34°，取 45° 最省事**。
@@ -85,7 +85,7 @@
 #define AUTO_REJOIN_STABLE_YAW_DPS 35.0f
 
 static uint8_t  s_on  = 0U;
-static uint8_t  s_st  = 0U;   /* 0=守候 1=制动 2=转出 3=斜行A 4=转回 5=直行B 6=拐回线 7=斜行C 8=交回 9=回线跟随 */
+static uint8_t  s_st  = 0U;   /* 0=守候 1=制动 2=转出 3=斜行A 4=转回 5=直行B 7=行进回线 8=交回 9=回线跟随 */
 static uint16_t s_thr = AUTO_THR_DEF_MM;
 static float    s_v   = AUTO_DRIVE_V_DEF;    /* `A S <m/s>` */
 static float    s_deg = AUTO_TURN_DEG_DEF;   /* `A D <deg>` */
@@ -195,7 +195,6 @@ float    auto_avoid_offset(void) { return 0.0f; }
 /* 🔴 巡线环要不要**冻结横向控制**：①~⑦ 要，⑧ 交回巡线。
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
 uint8_t  auto_avoid_active(void) { return s_on && s_st >= 1U && s_st <= 7U; }
-uint8_t  auto_rejoin_turn_active(void) { return s_on && s_st == 6U; }
 
 float auto_track_speed(float base_mps, uint32_t now)
 {
@@ -233,7 +232,6 @@ const char *auto_state_name(void)
   if (s_st == 3U) return "斜行A";
   if (s_st == 4U) return "转回";
   if (s_st == 5U) return "直行B";
-  if (s_st == 6U) return "拐回线";
   if (s_st == 7U) return "搜索回线";
   if (s_st == 8U) return "交回";
   if (s_st == 9U) return "巡线接管";
@@ -358,14 +356,13 @@ static uint8_t rejoin_center_confirmed(uint8_t bits)
 }
 
 /* 归一化差速随 A S 等比例变化。轮速到上限时等比缩放，保留转弯曲率。 */
-static float drive_rejoin(float ratio)
+static void drive_rejoin(float ratio)
 {
   ratio = fmaxf(-AUTO_REJOIN_MAX_STEER_RATIO, fminf(AUTO_REJOIN_MAX_STEER_RATIO, ratio));
   float base_cps = fminf(s_v * SPD_COUNTS_PER_MPS, SPD_COUNTS_MAX / (1.0f + fabsf(ratio)));
   float steer_cps = base_cps * ratio;
   speed_set_target(SPD_WHEEL_L, base_cps + steer_cps);
   speed_set_target(SPD_WHEEL_R, base_cps - steer_cps);
-  return steer_cps / SPD_COUNTS_PER_MPS;
 }
 
 static void search_line(uint32_t now, float moved_mm)
@@ -412,12 +409,9 @@ static void search_line(uint32_t now, float moved_mm)
   }
   float blend_step = fminf(1.0f, moved_mm / AUTO_REJOIN_BLEND_MM);
   s_rejoin_heading_blend += (desired_blend - s_rejoin_heading_blend) * blend_step;
-  if (s_rejoin_heading_blend > 0.0f) {
-    float target = s_target_heading + (s_entry_heading - s_target_heading) * s_rejoin_heading_blend;
-    drive_rejoin((imu_heading() - target) / s_route.angle_deg);
-  } else {
-    drive_heading();
-  }
+  float target = s_target_heading + (s_entry_heading - s_target_heading) * s_rejoin_heading_blend;
+  float predicted = imu_heading() + 0.10f * imu_yaw_rate();
+  drive_rejoin((predicted - target) / s_deg);
 }
 
 static void follow_rejoin_line(uint32_t now, float moved_mm)
@@ -570,30 +564,21 @@ void auto_tick(void)
     case 5U:   /* ⑤ 平行直行 */
       if (drive_done(al, ar, s_route.parallel_mm, now)) {
         bb_record_avoidance(BB_AVOID_PARALLEL_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
-        printf("AUTO: ⑤直行B 完成（走了 %.0f mm）⇒ ⑥拐回线\r\n", (double)s_dist_mm);
+        printf("AUTO: ⑤直行B 完成（走了 %.0f mm）⇒ ⑦行进中拐回并搜线（上限 %.0f mm）\r\n",
+               (double)s_dist_mm, (double)auto_rejoin_limit());
+        /* 转出时可能为避障增大角度，回线只用较小的名义角接近黑线。 */
+        s_target_heading = s_entry_heading - (float)s_route.dir * fminf(s_deg, s_route.angle_deg);
+        s_st = 7U;
+        s_t0 = now;
+        s_dist_mm = 0.0f;
+        s_rejoin_edge_ticks = 0U;
         s_rejoin_center_ticks = 0U;
-        start_turn(6U, s_entry_heading - (float)s_route.dir * s_route.angle_deg, now);
+        s_rejoin_heading_blend = 0.0f;
+        search_line(now, 0.0f);
       }
       break;
 
-    case 6U:   /* ⑥ 拐回时已连续见线，可以提前结束定角转向。 */
-      if (turn_busy() && (uint32_t)(now - s_t0) < AUTO_PHASE_MAX_MS) {
-        if (!rejoin_center_confirmed(rejoin_bitmap())) break;
-        turn_stop();
-        s_target_heading = imu_heading();
-        printf("AUTO: 拐回途中见线，停转后确认\r\n");
-      } else if (!turn_ready(now)) {
-        break;
-      }
-      s_st = 7U; s_t0 = now; s_dist_mm = 0.0f;
-      s_rejoin_edge_ticks = 0U;
-      s_rejoin_center_ticks = 0U;
-      s_rejoin_heading_blend = 0.0f;
-      printf("AUTO: ⑦搜索回线（上限 %.0f mm）\r\n", (double)auto_rejoin_limit());
-      search_line(now, 0.0f);
-      break;
-
-    case 7U:   /* ⑦ 斜行回来，依灰度停止搜索 */
+    case 7U:   /* ⑦ 边走边拐，按灰度收角并确认回线 */
       search_line(now, travel_mm(al, ar));
       break;
 

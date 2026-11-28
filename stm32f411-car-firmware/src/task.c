@@ -150,7 +150,6 @@ static void task_steer(void) {
     return; /* 防撞优先（最高优先级）*/
 
   if (turn_busy()) {
-    if (auto_rejoin_turn_active()) track_tick(); /* 避障独占轮速时，巡线任务只采样。 */
     turn_tick(); /* 定角转弯优先（它是一次性动作）*/
   } else {
     track_tick(); /* 否则走巡线闭环 */
