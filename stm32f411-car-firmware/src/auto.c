@@ -78,6 +78,8 @@
 #define AUTO_REJOIN_EDGE_TICKS 2U
 #define AUTO_REJOIN_LINE_HOLD_MS 60U
 #define AUTO_REJOIN_MAX_STEER_RATIO 0.90f
+#define AUTO_REJOIN_HEADING_YAW_GAIN 3.0f /* 搜线航向偏差（度）→ 度/秒 */
+#define AUTO_REJOIN_APPROACH_YAW_DPS 60.0f
 #define AUTO_REJOIN_LINE_YAW_GAIN 50.0f   /* 归一化灰度偏差 → 度/秒 */
 #define AUTO_REJOIN_CAPTURE_YAW_DPS 40.0f
 #define AUTO_REJOIN_YAW_ERROR_FULL_DPS 90.0f
@@ -409,16 +411,18 @@ static void search_line(uint32_t now, float moved_mm)
   /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
   if (!settled || (!moving && (bits & AUTO_REJOIN_CENTER))) return;
   if (!moving) speed_enable(1U);
+  float target_yaw;
   /* 短暂看不见线时先收住转动；确认丢线后才恢复原搜线航向。 */
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
-    float target_yaw = bits ? -AUTO_REJOIN_LINE_YAW_GAIN * track_last_error() : 0.0f;
+    target_yaw = bits ? -AUTO_REJOIN_LINE_YAW_GAIN * track_last_error() : 0.0f;
     target_yaw = fmaxf(-AUTO_REJOIN_CAPTURE_YAW_DPS, fminf(AUTO_REJOIN_CAPTURE_YAW_DPS, target_yaw));
-    /* 左轮快会让车右转，偏航率为负。 */
-    drive_rejoin((yaw_rate - target_yaw) / AUTO_REJOIN_YAW_ERROR_FULL_DPS);
   } else {
-    float predicted = imu_heading() + 0.10f * yaw_rate;
-    drive_rejoin((predicted - s_target_heading) / s_deg);
+    /* 接近黑线前就控制偏航率，给轮速差调转方向留出时间。 */
+    target_yaw = AUTO_REJOIN_HEADING_YAW_GAIN * (s_target_heading - imu_heading());
+    target_yaw = fmaxf(-AUTO_REJOIN_APPROACH_YAW_DPS, fminf(AUTO_REJOIN_APPROACH_YAW_DPS, target_yaw));
   }
+  /* 左轮快会让车右转，偏航率为负。 */
+  drive_rejoin((yaw_rate - target_yaw) / AUTO_REJOIN_YAW_ERROR_FULL_DPS);
 }
 
 static void follow_rejoin_line(uint32_t now, float moved_mm)
