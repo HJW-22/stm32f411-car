@@ -4,10 +4,10 @@
  *
  *  初始化顺序照抄 ST 官方 SimpleRanging 例程：
  *    WaitDeviceBooted → DataInit → StaticInit → SetDistanceMode(LONG)
- *    → TimingBudget(50ms) → InterMeasurementPeriod(100ms) → StartMeasurement
+ *    → TimingBudget(33 ms) → InterMeasurementPeriod(40 ms) → StartMeasurement
  *
  *  ⚠️ 之后每次取完数据必须 ClearInterruptAndStartMeasurement()，否则不会出下一帧。
- *  ⚠️ 全部用**非阻塞**接口（GetMeasurementDataReady），不要把主循环卡 50 ms。
+ *  ⚠️ 全部用**非阻塞**接口（GetMeasurementDataReady），测距期间不阻塞主循环。
  */
 #include "tof.h"
 #include "blackbox.h"
@@ -20,6 +20,9 @@
 #define TOF_XSHUT_PORT      GPIOB
 #define TOF_XSHUT_L()       HAL_GPIO_WritePin(TOF_XSHUT_PORT, VL53_XSHUT_PIN, GPIO_PIN_RESET)
 #define TOF_XSHUT_H()       HAL_GPIO_WritePin(TOF_XSHUT_PORT, VL53_XSHUT_PIN, GPIO_PIN_SET)
+
+#define TOF_TIMING_BUDGET_US 33000U
+#define TOF_FRAME_PERIOD_MS  40U
 
 #define TOF_I2C_SCL_PIN     GPIO_PIN_8      /* PB8 */
 #define TOF_I2C_SDA_PIN     GPIO_PIN_9      /* PB9 */
@@ -198,8 +201,8 @@ void tof_init(void)
   st = VL53L1_DataInit(s_Dev);
   if (st == VL53L1_ERROR_NONE) st = VL53L1_StaticInit(s_Dev);
   if (st == VL53L1_ERROR_NONE) st = VL53L1_SetDistanceMode(s_Dev, VL53L1_DISTANCEMODE_LONG);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetMeasurementTimingBudgetMicroSeconds(s_Dev, 50000);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetInterMeasurementPeriodMilliSeconds(s_Dev, 100);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetMeasurementTimingBudgetMicroSeconds(s_Dev, TOF_TIMING_BUDGET_US);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetInterMeasurementPeriodMilliSeconds(s_Dev, TOF_FRAME_PERIOD_MS);
   if (st == VL53L1_ERROR_NONE) st = VL53L1_StartMeasurement(s_Dev);
 
   if (st != VL53L1_ERROR_NONE) {
@@ -209,28 +212,14 @@ void tof_init(void)
   }
 
   s_online = 1;
-  printf("TOF: VL53L1X 就绪（LONG 模式 / 50 ms 预算 / 100 ms 周期）\r\n");
+  printf("TOF: VL53L1X 就绪（LONG 模式 / %u ms 预算 / %u ms 周期）\r\n",
+         (unsigned)(TOF_TIMING_BUDGET_US / 1000U), (unsigned)TOF_FRAME_PERIOD_MS);
 }
 
 uint8_t tof_online(void) { return s_online; }
 
-/* ---------------------------------------------------------------- 读数
- * 🔴 2026-10-04 重构：**读数走 I2C，取数只读缓存**。
- *
- *  实测（`E R` → 静置 16 s → `E`）：一次 `tof_poll()` 要 **~2.6 ms**（ULD 的
- *  `GetMeasurementDataReady` + `GetRangingMeasurementData` + `ClearInterrupt`，
- *  每个都是好几条 I2C 事务）。而它原来被 `wall_guard_tick()` 放在 **10 ms 的 `steer` 任务**里，
- *  于是控制环的耗时曲线被这个 2.6 ms 的尖峰污染（avg 525 µs、165 次超预算）。
- *
- *  ⇒ 拆开：
- *      `tof_poll()`    —— 真正走 I2C，由**独立的 50 ms `tof` 任务**调用；
- *      `tof_read_mm()` —— **纯取缓存**，不碰 I2C（防撞和遥测都调它）；
- *      `tof_read_mm_force()` —— 立刻 poll 一次再取。⚠️ **2026-10-10 更正：目前没有任何调用点**
- *          —— `D` 命令读的是**缓存**（`cmd.c` 的 `D` 分支调 `tof_read_mm()`），
- *          所以"发 `D` 会立刻重新测一次"是**错的**，它给你的是最近一次 50 ms 轮询的结果。
- *          留着这个函数是为了以后要"按需立刻测"时用（要用就显式接上）。
- *    这样：控制环只花几个周期读一个变量；ToF 的 2.6 ms 记在它自己头上（预算 3000 µs）。
- *    传感器周期本来就是 100 ms，50 ms 轮询仍是它的 2 倍，不漏帧。*/
+/* 任务每 20 ms 检查一次就绪标志。只有传感器完成一帧才读结果，
+ * 控制环和 D 命令从缓存取最近一次结果。 */
 void tof_poll(void)
 {
   VL53L1_RangingMeasurementData_t d;

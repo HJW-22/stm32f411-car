@@ -54,7 +54,7 @@
  *    📌 别再手数：`tools/snapshot.py` 会按**对齐规则**自动算出 36 B 并写进
  *       `交接/现状-自动.md`。*/
 #define BB_CAP   2000U
-#define BB_EVENT_CAP 256U   /* 20 s 的 ToF 新帧和状态变化 */
+#define BB_EVENT_CAP 640U   /* 20 s 内约 500 帧 ToF，另留空间记录状态变化 */
 
 typedef struct {
   uint32_t t_ms;    /* 采样时刻（bsp_millis）*/
