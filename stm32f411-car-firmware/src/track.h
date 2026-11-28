@@ -26,7 +26,7 @@
 
 /* 关闭自旋找线时的全白停车确认。控制拍为 10 ms，可由编译器 -D 覆盖。 */
 #ifndef TRK_NO_SPIN_LOST_TICKS
-#define TRK_NO_SPIN_LOST_TICKS 10U
+#define TRK_NO_SPIN_LOST_TICKS 20U
 #endif
 #if TRK_NO_SPIN_LOST_TICKS < 1U || TRK_NO_SPIN_LOST_TICKS > 255U
 #error "TRK_NO_SPIN_LOST_TICKS must be between 1 and 255"

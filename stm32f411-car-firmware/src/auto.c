@@ -189,6 +189,25 @@ float auto_track_speed(float base_mps, uint32_t now)
   return start + (base_mps - start) * fraction;
 }
 
+float auto_track_steer(float steer, float line_error, float base_mps, uint32_t now)
+{
+  if (!s_on || (s_st != 9U && s_st != 8U)) return steer;
+
+  float speed = auto_track_speed(base_mps, now);
+  float weight = fmaxf(0.0f, 1.0f - fabsf(line_error) / 0.65f);
+  float fade = s_st == 9U ? 1.0f :
+               fmaxf(0.0f, 1.0f - (float)(now - s_t0) / (float)AUTO_HANDOFF_MS);
+  if (imu_online() && imu_calibrated()) {
+    /* 差速为正时车头右转，抵消相对于入障航向的正偏角。 */
+    float predicted = imu_heading() - s_entry_heading + 0.10f * imu_yaw_rate();
+    float ratio = fmaxf(-1.0f, fminf(1.0f, predicted / s_route.angle_deg));
+    steer += speed * ratio * weight * fade;
+  }
+  /* 接管时限制差速，保留两轮前进和 A S 设定的平均轮速。 */
+  float limit = speed * (1.0f - 0.10f * fade);
+  return fmaxf(-limit, fminf(limit, steer));
+}
+
 const char *auto_state_name(void)
 {
   if (!s_on)      return "关";
