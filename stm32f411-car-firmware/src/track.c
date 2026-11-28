@@ -623,10 +623,11 @@ void track_tick(void)
 
     if (!s_p4_enabled) {
       if (s_lost) {
-        /* 短毛刺期间保留上一拍轮速。全白连续 3 拍则结束巡线。 */
-        if (++s_white_ticks >= 3U) {
+        /* 短毛刺期间保留上一拍轮速，持续全白达到编译设定时停车。 */
+        if (++s_white_ticks >= TRK_NO_SPIN_LOST_TICKS) {
           track_follow(0U);
-          printf("TRK: 连续 3 拍全白，自旋找线关闭，已停车\r\n");
+          printf("TRK: 连续 %u 拍全白，自旋找线关闭，已停车\r\n",
+                 (unsigned)TRK_NO_SPIN_LOST_TICKS);
         }
         return;
       }

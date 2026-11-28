@@ -24,6 +24,14 @@
 
 #define TRK_CHANNELS    8
 
+/* 关闭自旋找线时的全白停车确认。控制拍为 10 ms，可由编译器 -D 覆盖。 */
+#ifndef TRK_NO_SPIN_LOST_TICKS
+#define TRK_NO_SPIN_LOST_TICKS 10U
+#endif
+#if TRK_NO_SPIN_LOST_TICKS < 1U || TRK_NO_SPIN_LOST_TICKS > 255U
+#error "TRK_NO_SPIN_LOST_TICKS must be between 1 and 255"
+#endif
+
 void   track_init(void);
 void   track_read_all(uint16_t *v);          /* v[0..7] = X1..X8 的 ADC 值 (0~4095) */
 uint16_t track_raw(uint8_t ch);              /* 上一次读数里第 ch 路的原始值（网页画图用）*/
