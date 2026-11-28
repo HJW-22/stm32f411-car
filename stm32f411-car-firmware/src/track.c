@@ -206,12 +206,18 @@ static uint32_t s_p4_ok;                            /* 找回成功次数（累�
 static uint32_t s_p4_fail;                          /* 放弃次数（转到上限）*/
 static uint32_t s_lost_ms = 0;
 static track_loss_mode_t s_loss_mode = TRK_LOSS_SWAY;
+static track_loss_mode_t s_loss_episode = TRK_LOSS_STOP;
+static float    s_track_yaw_dps;
+#define TRK_LOSS_TURN_YAW_DPS 60.0f
+#define TRK_SWAY_YAW_LOOKAHEAD_S 0.10f
+#define TRK_SWAY_YAW_EXTRA_DEG 15.0f
 static uint8_t  s_white_ticks;
 static uint8_t  s_spin_lost_ticks = 3U;  /* M N 1 [拍数] */
 static float    s_sway_angle = 12.0f;              /* M H：相对丢线时航向的摆角 */
 static float    s_sway_speed_ratio = 0.50f;        /* 相对于当前巡线基础速度 */
 static uint32_t s_sway_start;
 static float    s_sway_heading;
+static float    s_sway_base_mps;
 static int8_t   s_sway_dir;                       /* 0 = 未搜索，±1 = 目标所在侧 */
 static uint8_t  s_sway_hits;
 
@@ -352,6 +358,8 @@ void track_follow(uint8_t on)
 {
   s_on = on ? 1U : 0U;
   s_sway_dir = 0;
+  s_loss_episode = TRK_LOSS_STOP;
+  s_track_yaw_dps = 0.0f;
   if (s_on) {
     speed_enable(1);
     speed_set_both(s_base * SPD_COUNTS_PER_MPS);
@@ -625,23 +633,43 @@ static uint8_t sway_tick(uint32_t now, float err)
   }
 
   float relative = imu_heading() - s_sway_heading;
-  if (!imu_online() || !imu_calibrated() || (uint32_t)(now - s_sway_start) >= s_lost_stop ||
-      fabsf(relative) > s_sway_angle + 5.0f) {
+  const char *stop_reason = NULL;
+  if (!imu_online() || !imu_calibrated()) stop_reason = "IMU 不可用";
+  else if ((uint32_t)(now - s_sway_start) >= s_lost_stop) stop_reason = "超时";
+  else if (fabsf(relative) > s_sway_angle + TRK_SWAY_YAW_EXTRA_DEG) stop_reason = "航向越界";
+  if (stop_reason) {
     track_follow(0U);
     s_p4_fail++;
-    printf("TRK: 摆动找线超时、越界或 IMU 不可用，已停车\r\n");
+    printf("TRK: 摆动找线%s（相对航向 %+.1f°），已停车\r\n", stop_reason, (double)relative);
     return 0U;
   }
-  if ((float)s_sway_dir * relative >= s_sway_angle - 2.0f) s_sway_dir = -s_sway_dir;
+  float predicted = relative + imu_yaw_rate() * TRK_SWAY_YAW_LOOKAHEAD_S;
+  if ((float)s_sway_dir * predicted >= s_sway_angle) s_sway_dir = -s_sway_dir;
 
   /* 两侧目标航向都相对于丢线起点。两轮保持前转，用差速摆动车头。 */
-  float base = auto_track_speed(s_base, now) * s_sway_speed_ratio;
-  float ratio = (relative - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
+  float base = s_sway_base_mps;
+  float ratio = (predicted - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
   float steer = base * fmaxf(-0.8f, fminf(0.8f, ratio));
   s_steer_prev = steer;
   speed_set_target(SPD_WHEEL_L, (base + steer) * SPD_COUNTS_PER_MPS);
   speed_set_target(SPD_WHEEL_R, (base - steer) * SPD_COUNTS_PER_MPS);
   return 0U;
+}
+
+static track_loss_mode_t effective_loss_mode(void)
+{
+  if (s_loss_mode != TRK_LOSS_AUTO) return s_loss_mode;
+  if (s_p4_on || s_p4_damp || s_sway_dir) return s_loss_episode;
+
+  float yaw = imu_online() && imu_calibrated() ? fabsf(imu_yaw_rate()) : 0.0f;
+  if (!s_lost) {
+    s_track_yaw_dps += 0.25f * (yaw - s_track_yaw_dps);
+    s_loss_episode = TRK_LOSS_STOP;
+  } else if (s_loss_episode == TRK_LOSS_STOP) {
+    s_loss_episode = fmaxf(yaw, s_track_yaw_dps) >= TRK_LOSS_TURN_YAW_DPS
+      ? TRK_LOSS_SPIN : TRK_LOSS_SWAY;
+  }
+  return s_loss_episode;
 }
 
 void track_tick(void)
@@ -671,6 +699,8 @@ void track_tick(void)
       s_lost_ms = 0U;
       s_seen_ok = 0U;
       s_white_ticks = 0U;
+      s_loss_episode = TRK_LOSS_STOP;
+      s_track_yaw_dps = 0.0f;
       s_sway_dir = 0;
       s_p4_on = 0U;
       s_p4_damp = 0U;
@@ -679,23 +709,26 @@ void track_tick(void)
       return;
     }
 
-    if (s_loss_mode != TRK_LOSS_SPIN) {
+    track_loss_mode_t loss_mode = effective_loss_mode();
+    if (loss_mode != TRK_LOSS_SPIN) {
       if (s_sway_dir != 0) {
         if (!sway_tick(now, err)) return;
       } else if (s_lost) {
         /* 零星全白保留上一拍目标，直到达到编译设定的连续拍数。 */
-        if (++s_white_ticks >= TRK_NO_SPIN_LOST_TICKS) {
-          if (s_loss_mode == TRK_LOSS_SWAY && imu_online() && imu_calibrated()) {
+        uint8_t confirm = loss_mode == TRK_LOSS_SWAY ? TRK_SWAY_LOST_TICKS : TRK_NO_SPIN_LOST_TICKS;
+        if (++s_white_ticks >= confirm) {
+          if (loss_mode == TRK_LOSS_SWAY && imu_online() && imu_calibrated()) {
             s_sway_start = now;
             s_sway_heading = imu_heading();
+            s_sway_base_mps = auto_track_speed(s_base, now) * s_sway_speed_ratio;
             s_sway_dir = -s_last_dir;  /* 灰度右侧为正，IMU 左转为正 */
             s_sway_hits = 0U;
             printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_angle,
-                   (double)(auto_track_speed(s_base, now) * s_sway_speed_ratio));
+                   (double)s_sway_base_mps);
             sway_tick(now, err);
           } else {
             track_follow(0U);
-            printf("TRK: 连续 %u 拍全白，已停车\r\n", (unsigned)TRK_NO_SPIN_LOST_TICKS);
+            printf("TRK: 连续 %u 拍全白，已停车\r\n", (unsigned)confirm);
           }
         }
         return;
@@ -728,7 +761,7 @@ void track_tick(void)
       speed_brake(0);                /* 最后一拍：关制动，落下去交回巡线 */
     }
 
-    if (s_loss_mode == TRK_LOSS_SPIN && s_p4_on == 0U) {
+    if (loss_mode == TRK_LOSS_SPIN && s_p4_on == 0U) {
       if (!s_lost) {
         s_white_ticks = 0U;
       } else {
@@ -822,6 +855,7 @@ void track_tick(void)
        * （用户实测：100° 停在第二个直角、200° 停在第三个 ⇒ 跨弯累加）。*/
       if (!s_p4_on) {                   /* 本轮自旋：每次进入都清零预算 + 记下当前航向 */
         s_p4_on   = 1U;
+        if (s_loss_mode == TRK_LOSS_AUTO) printf("TRK: 转弯中丢线，选择自旋找线\r\n");
         /* 🔴 出线前制动：**跟速度成比例**（前冲动能 ∝ v²）。
          *   时长 = 基准 30 ms + 100 × (base − 0.25)，上限 120 ms
          *   0.25 → 30 ms · 0.45 → 50 ms · 0.65 → 70 ms。

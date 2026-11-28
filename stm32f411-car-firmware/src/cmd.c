@@ -748,12 +748,15 @@ void cmd_handle(char *s, uint8_t src) {
         /* 🔴 2026-10-07：P4（脱线找回）以前**一行都没有** —— 参数改不了、找回次数也看不见。
          *   这一行同时喂 `tools/laplog.py` 的 q_p4()（它要 `找到=` / `失败=`）。*/
         float p4s, p4s1, p4deg; uint8_t p4n; uint32_t p4ok, p4fail;
+        track_loss_mode_t loss_mode = track_loss_mode();
+        const char *spin_status = loss_mode == TRK_LOSS_SPIN ? "ON" : "OFF";
+        if (loss_mode == TRK_LOSS_AUTO) spin_status = "AUTO";
         track_p4_get(&p4s, &p4s1, &p4n, &p4deg);
         track_p4_stats(&p4ok, &p4fail);
         printf("    P4 脱线找回 找到=%lu 失败=%lu | 自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f° | 自旋找线=%s | 丢线策略=%u\r\n",
                (unsigned long)p4ok, (unsigned long)p4fail,
                (double)p4s, (double)p4s1, (unsigned)p4n, (double)p4deg,
-               track_loss_mode() == TRK_LOSS_SPIN ? "ON" : "OFF", (unsigned)track_loss_mode());
+               spin_status, (unsigned)loss_mode);
       }
       printf("    里程 %ld/%ldmm | 堵转 标志=%u 累计=%lu（清标志 Z C）\r\n",
              (long)odom_left_mm(), (long)odom_right_mm(),
@@ -1295,8 +1298,8 @@ void cmd_handle(char *s, uint8_t src) {
     } else if (sub == 'N') {
       int count = parse_count(s + 1);
       if (count != 0) {
-        if (val != 0.0f && val != 1.0f && val != 2.0f) {
-          printf("ERR M N 参数须为 0、1 或 2\r\n");
+        if (val != 0.0f && val != 1.0f && val != 2.0f && val != 3.0f) {
+          printf("ERR M N 参数须为 0、1、2 或 3\r\n");
           break;
         }
         if (track_following()) {
@@ -1314,9 +1317,9 @@ void cmd_handle(char *s, uint8_t src) {
         }
         track_set_loss_mode((track_loss_mode_t)val);
       }
-      printf("OK  丢线策略=%u（0 停车，1 自旋，2 摆动；自旋确认 %u 拍，停车/摆动确认 %u 拍）\r\n",
+      printf("OK  丢线策略=%u（0 停车，1 自旋，2 摆动，3 按场景；自旋确认 %u 拍，摆动 %u 拍，停车 %u 拍）\r\n",
              (unsigned)track_loss_mode(), (unsigned)track_spin_lost_ticks(),
-             (unsigned)TRK_NO_SPIN_LOST_TICKS);
+             (unsigned)TRK_SWAY_LOST_TICKS, (unsigned)TRK_NO_SPIN_LOST_TICKS);
     } else if (sub == 'H') {
       float angle, ratio, requested_ratio;
       track_get_sway(&angle, &ratio);
@@ -1389,8 +1392,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  M R <ramp>  速度环目标斜坡 counts/s2（默认 20000）\r\n");
       printf("  M L <m/s>   巡线转向限幅（**默认自动 = 0.9xbase**；手设过才固定）\r\n");
       /* 🔴 2026-10-07 加：**P4 参数**这次一并进 M 的帮助，别让"看不见"的东西继续看不见。*/
-      printf("  M N [0|1|2] 丢线策略：停车 / 自旋 / 摆动（默认 2，全白确认 %u 拍）\r\n",
-             (unsigned)TRK_NO_SPIN_LOST_TICKS);
+      printf("  M N [0|1|2|3] 丢线策略：停车 / 自旋 / 摆动 / 按场景（默认 2）\r\n");
       printf("  M N 1 [拍数]  设置 P4 自旋进入确认（当前 %u 拍）\r\n", (unsigned)track_spin_lost_ticks());
       printf("  M H [摆角] [速度比例]   查询或调整摆动找线参数\r\n");
       printf("  M G [自旋][一级][阻尼拍][上限度]  P4 脱线找回（默认 0.13 / 0.11 / 3 拍 / 100°）\r\n");

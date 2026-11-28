@@ -195,6 +195,7 @@ float    auto_avoid_offset(void) { return 0.0f; }
 /* 🔴 巡线环要不要**冻结横向控制**：①~⑦ 要，⑧ 交回巡线。
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
 uint8_t  auto_avoid_active(void) { return s_on && s_st >= 1U && s_st <= 7U; }
+uint8_t  auto_rejoin_turn_active(void) { return s_on && s_st == 6U; }
 
 float auto_track_speed(float base_mps, uint32_t now)
 {
@@ -269,13 +270,19 @@ static void drive_heading(void)
   speed_set_target(SPD_WHEEL_R, (s_v + correction) * SPD_COUNTS_PER_MPS);
 }
 
-static uint8_t start_drive(uint32_t now)
+static uint8_t turn_ready(uint32_t now)
 {
   if (turn_busy() && (uint32_t)(now - s_t0) < AUTO_PHASE_MAX_MS) return 0U;
   if (!turn_reached()) {
     abort_avoidance("转向未到位或已超时");
     return 0U;
   }
+  return 1U;
+}
+
+static uint8_t start_drive(uint32_t now)
+{
+  if (!turn_ready(now)) return 0U;
   speed_enable(1U);
   s_st++;
   s_t0 = now;
@@ -340,6 +347,16 @@ static uint8_t rejoin_bitmap(void)
   return track_channel_count() >= 7U ? 0U : track_bitmap();
 }
 
+static uint8_t rejoin_center_confirmed(uint8_t bits)
+{
+  if (!(bits & AUTO_REJOIN_CENTER)) {
+    s_rejoin_center_ticks = 0U;
+  } else if (s_rejoin_center_ticks < AUTO_REJOIN_CONFIRM_TICKS) {
+    s_rejoin_center_ticks++;
+  }
+  return s_rejoin_center_ticks >= AUTO_REJOIN_CONFIRM_TICKS;
+}
+
 /* 归一化差速随 A S 等比例变化。轮速到上限时等比缩放，保留转弯曲率。 */
 static float drive_rejoin(float ratio)
 {
@@ -353,20 +370,21 @@ static float drive_rejoin(float ratio)
 
 static void search_line(uint32_t now, float moved_mm)
 {
-  uint8_t bits = rejoin_bitmap();
-  s_dist_mm += moved_mm;
+  uint8_t moving = speed_enabled();
+  uint8_t settled = moving || fabsf(imu_yaw_rate()) <= AUTO_REJOIN_STABLE_YAW_DPS;
+  uint8_t bits = settled ? rejoin_bitmap() : 0U;
+  if (moving) s_dist_mm += moved_mm;
   if (!bits) s_rejoin_edge_ticks = 0U;
   else if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS) s_rejoin_edge_ticks++;
-  if (bits & AUTO_REJOIN_CENTER) s_rejoin_center_ticks++;
-  else s_rejoin_center_ticks = 0U;
 
-  if (s_rejoin_center_ticks >= AUTO_REJOIN_CONFIRM_TICKS) {
+  if (rejoin_center_confirmed(bits)) {
     if (!track_following()) {
       abort_avoidance("回线时巡线未开启");
       return;
     }
     s_handoff_speed = s_v;
     track_resume_after_avoidance(0.0f);
+    if (!moving) speed_enable(1U);
     printf("AUTO: 找到回线（%.0f mm）⇒ 巡线已接管转向\r\n", (double)s_dist_mm);
     s_st = 9U;
     s_t0 = now;
@@ -378,6 +396,9 @@ static void search_line(uint32_t now, float moved_mm)
     abort_avoidance("已达回线搜索上限，未确认黑线");
     return;
   }
+  /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
+  if (!settled || (!moving && (bits & AUTO_REJOIN_CENTER))) return;
+  if (!moving) speed_enable(1U);
   /* 外侧只收部分角度。丢线时，按走过的距离把参考航向拉回搜索方向。 */
   float desired_blend = 0.0f;
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
@@ -550,17 +571,26 @@ void auto_tick(void)
       if (drive_done(al, ar, s_route.parallel_mm, now)) {
         bb_record_avoidance(BB_AVOID_PARALLEL_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
         printf("AUTO: ⑤直行B 完成（走了 %.0f mm）⇒ ⑥拐回线\r\n", (double)s_dist_mm);
+        s_rejoin_center_ticks = 0U;
         start_turn(6U, s_entry_heading - (float)s_route.dir * s_route.angle_deg, now);
       }
       break;
 
-    case 6U:   /* ⑥ 拐回线 */
-      if (start_drive(now)) {
-        s_rejoin_edge_ticks = 0U;
-        s_rejoin_center_ticks = 0U;
-        s_rejoin_heading_blend = 0.0f;
-        printf("AUTO: ⑦搜索回线（上限 %.0f mm）\r\n", (double)auto_rejoin_limit());
+    case 6U:   /* ⑥ 拐回时已连续见线，可以提前结束定角转向。 */
+      if (turn_busy() && (uint32_t)(now - s_t0) < AUTO_PHASE_MAX_MS) {
+        if (!rejoin_center_confirmed(rejoin_bitmap())) break;
+        turn_stop();
+        s_target_heading = imu_heading();
+        printf("AUTO: 拐回途中见线，停转后确认\r\n");
+      } else if (!turn_ready(now)) {
+        break;
       }
+      s_st = 7U; s_t0 = now; s_dist_mm = 0.0f;
+      s_rejoin_edge_ticks = 0U;
+      s_rejoin_center_ticks = 0U;
+      s_rejoin_heading_blend = 0.0f;
+      printf("AUTO: ⑦搜索回线（上限 %.0f mm）\r\n", (double)auto_rejoin_limit());
+      search_line(now, 0.0f);
       break;
 
     case 7U:   /* ⑦ 斜行回来，依灰度停止搜索 */

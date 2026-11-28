@@ -609,7 +609,7 @@ int main(void) {
   cmd("M N 1");
   ck("M N 1 开启自旋找线", track_loss_mode() == TRK_LOSS_SPIN);
   cmd("M N");
-  cmd("M N 3");
+  cmd("M N 4");
   ck("查询和无效参数保留开关状态", track_loss_mode() == TRK_LOSS_SPIN);
   track_follow(1U);
   cmd("M N 0");
@@ -624,6 +624,10 @@ int main(void) {
   ck("拒绝非整数拍数", track_spin_lost_ticks() == 5U);
   cmd("M N 2");
   ck("M N 2 开启摆动找线", track_loss_mode() == TRK_LOSS_SWAY);
+  cmd("M N 3");
+  ck("M N 3 按场景选择找线", track_loss_mode() == TRK_LOSS_AUTO);
+  cmd("M N 3 5");
+  ck("M N 3 拒绝自旋拍数参数", track_loss_mode() == TRK_LOSS_AUTO && track_spin_lost_ticks() == 5U);
   cmd("M H 15 0.60");
   ck("M H 设置摆角及速度比例", s_test_sway_angle == 15.0f && s_test_sway_ratio == 0.60f);
   cmd("M H 18");

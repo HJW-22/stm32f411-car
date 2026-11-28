@@ -31,6 +31,7 @@ float       auto_avoid_offset(void);          /* 🔴 给巡线的横向避让�
 float      auto_track_speed(float base_mps, uint32_t now);
 float      auto_track_steer(float steer, float line_error, float base_mps, uint32_t now);
 uint8_t    auto_avoid_active(void);          /* 🔴 1 = 正在转向/直行段（巡线需冻结横向控制）*/
+uint8_t    auto_rejoin_turn_active(void);
 
 /* 🔴 2026-10-06 深夜：绕行几何**运行时可改**（原来全是编译期宏 ⇒ 改一次要重烧一次）*/
 void        auto_set_turn_deg(float deg);    /* ②④⑥ 转角（`A D <deg>`）；正 = 左转，往右由方向定 */

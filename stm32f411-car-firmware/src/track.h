@@ -28,6 +28,7 @@
 #ifndef TRK_NO_SPIN_LOST_TICKS
 #define TRK_NO_SPIN_LOST_TICKS 20U
 #endif
+#define TRK_SWAY_LOST_TICKS 5U
 #if TRK_NO_SPIN_LOST_TICKS < 1U || TRK_NO_SPIN_LOST_TICKS > 255U
 #error "TRK_NO_SPIN_LOST_TICKS must be between 1 and 255"
 #endif
@@ -56,7 +57,8 @@ void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
 typedef enum {
   TRK_LOSS_STOP = 0,
   TRK_LOSS_SPIN = 1,
-  TRK_LOSS_SWAY = 2
+  TRK_LOSS_SWAY = 2,
+  TRK_LOSS_AUTO = 3
 } track_loss_mode_t;
 void   track_set_loss_mode(track_loss_mode_t mode);
 track_loss_mode_t track_loss_mode(void);
