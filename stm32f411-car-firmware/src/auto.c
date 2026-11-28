@@ -74,12 +74,13 @@
 #define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
-#define AUTO_REJOIN_INNER  0x3CU   /* X3 至 X6 */
-#define AUTO_REJOIN_OUTER_BLEND_MAX 0.35f
-#define AUTO_REJOIN_BLEND_MM 12.0f  /* 按行驶距离平滑航向参考 */
 #define AUTO_REJOIN_CONFIRM_TICKS 3U
 #define AUTO_REJOIN_EDGE_TICKS 2U
 #define AUTO_REJOIN_MAX_STEER_RATIO 0.90f
+#define AUTO_REJOIN_LINE_YAW_GAIN 50.0f   /* 归一化灰度偏差 → 度/秒 */
+#define AUTO_REJOIN_CAPTURE_YAW_DPS 40.0f
+#define AUTO_REJOIN_YAW_ERROR_FULL_DPS 90.0f
+#define AUTO_REJOIN_HANDOFF_YAW_DPS 60.0f
 #define AUTO_REJOIN_CENTER_ERR 0.20f
 #define AUTO_REJOIN_STABLE_MM 15.0f
 #define AUTO_REJOIN_STABLE_YAW_DPS 35.0f
@@ -103,7 +104,6 @@ static float    s_entry_heading;   /* 避障起始航向 */
 static float    s_target_heading;  /* 当前转向或直行段的目标航向 */
 static float    s_rejoin_limit;    /* 0 时搜索上限沿用斜行段长度 */
 static float    s_rejoin_stable_mm;
-static float    s_rejoin_heading_blend;
 static uint8_t  s_rejoin_center_ticks;
 static float    s_handoff_speed;
 static uint32_t s_handoff_ramp_ms = AUTO_HANDOFF_RAMP_DEF_MS;
@@ -368,13 +368,19 @@ static void drive_rejoin(float ratio)
 static void search_line(uint32_t now, float moved_mm)
 {
   uint8_t moving = speed_enabled();
-  uint8_t settled = moving || fabsf(imu_yaw_rate()) <= AUTO_REJOIN_STABLE_YAW_DPS;
+  float yaw_rate = imu_yaw_rate();
+  uint8_t settled = moving || fabsf(yaw_rate) <= AUTO_REJOIN_STABLE_YAW_DPS;
   uint8_t bits = settled ? rejoin_bitmap() : 0U;
   if (moving) s_dist_mm += moved_mm;
   if (!bits) s_rejoin_edge_ticks = 0U;
-  else if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS) s_rejoin_edge_ticks++;
+  else if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS) {
+    if (++s_rejoin_edge_ticks == AUTO_REJOIN_EDGE_TICKS) {
+      printf("AUTO: 见线，按灰度收角（%.0f mm，偏航率 %+.0f°/s）\r\n",
+             (double)s_dist_mm, (double)yaw_rate);
+    }
+  }
 
-  if (rejoin_center_confirmed(bits)) {
+  if (rejoin_center_confirmed(fabsf(yaw_rate) <= AUTO_REJOIN_HANDOFF_YAW_DPS ? bits : 0U)) {
     if (!track_following()) {
       abort_avoidance("回线时巡线未开启");
       return;
@@ -396,22 +402,16 @@ static void search_line(uint32_t now, float moved_mm)
   /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
   if (!settled || (!moving && (bits & AUTO_REJOIN_CENTER))) return;
   if (!moving) speed_enable(1U);
-  /* 外侧只收部分角度。丢线时，按走过的距离把参考航向拉回搜索方向。 */
-  float desired_blend = 0.0f;
+  /* 连续见线后，按灰度给目标偏航率，提前抵消横扫黑线的转动。 */
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
-    desired_blend = fmaxf(0.0f, 1.0f - fabsf(track_last_error()));
-    if (!(bits & AUTO_REJOIN_INNER)) {
-      desired_blend = fminf(desired_blend, AUTO_REJOIN_OUTER_BLEND_MAX);
-    }
+    float target_yaw = -AUTO_REJOIN_LINE_YAW_GAIN * track_last_error();
+    target_yaw = fmaxf(-AUTO_REJOIN_CAPTURE_YAW_DPS, fminf(AUTO_REJOIN_CAPTURE_YAW_DPS, target_yaw));
+    /* 左轮快会让车右转，偏航率为负。 */
+    drive_rejoin((yaw_rate - target_yaw) / AUTO_REJOIN_YAW_ERROR_FULL_DPS);
+  } else {
+    float predicted = imu_heading() + 0.10f * yaw_rate;
+    drive_rejoin((predicted - s_target_heading) / s_deg);
   }
-  if (s_rejoin_heading_blend == 0.0f && desired_blend > 0.0f && moved_mm > 0.0f) {
-    printf("AUTO: 见线，按位置收角（%.0f mm）\r\n", (double)s_dist_mm);
-  }
-  float blend_step = fminf(1.0f, moved_mm / AUTO_REJOIN_BLEND_MM);
-  s_rejoin_heading_blend += (desired_blend - s_rejoin_heading_blend) * blend_step;
-  float target = s_target_heading + (s_entry_heading - s_target_heading) * s_rejoin_heading_blend;
-  float predicted = imu_heading() + 0.10f * imu_yaw_rate();
-  drive_rejoin((predicted - target) / s_deg);
 }
 
 static void follow_rejoin_line(uint32_t now, float moved_mm)
@@ -573,7 +573,6 @@ void auto_tick(void)
         s_dist_mm = 0.0f;
         s_rejoin_edge_ticks = 0U;
         s_rejoin_center_ticks = 0U;
-        s_rejoin_heading_blend = 0.0f;
         search_line(now, 0.0f);
       }
       break;

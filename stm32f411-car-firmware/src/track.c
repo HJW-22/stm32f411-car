@@ -215,7 +215,6 @@ static float    s_track_yaw_dps;
 #define TRK_SWAY_CENTER_TICKS 3U
 #define TRK_SWAY_CENTER_MASK 0x18U  /* X4 / X5 */
 #define TRK_SWAY_CENTER_ERR 0.25f
-#define TRK_SWAY_SETTLED_YAW_DPS 35.0f
 #define TRK_SWAY_YAW_DAMP 0.005f   /* 归一化差速 / (度/秒) */
 static uint8_t  s_white_ticks;
 static uint8_t  s_spin_lost_ticks = 3U;  /* M N 1 [拍数] */
@@ -628,18 +627,21 @@ static uint8_t sway_tick(uint32_t now, float err)
 {
   s_last_err = err;
   float relative = imu_heading() - s_sway_heading;
+  uint8_t bits = track_bitmap();
+  uint8_t seeing_line = !s_lost && bits && track_channel_count() < TRK_CROSS_ON;
+  uint8_t centered = seeing_line && (bits & TRK_SWAY_CENTER_MASK) && fabsf(err) <= TRK_SWAY_CENTER_ERR;
   const char *stop_reason = NULL;
   if (!imu_online() || !imu_calibrated()) stop_reason = "IMU 不可用";
   else if ((uint32_t)(now - s_sway_start) >= s_lost_stop) stop_reason = "超时";
-  else if (fabsf(relative) > s_sway_angle + TRK_SWAY_YAW_EXTRA_DEG) stop_reason = "航向越界";
+  /* 摆角约束管搜线，居中时仍可在本次超时限内收角确认。 */
+  else if (!centered && fabsf(relative) > s_sway_angle + TRK_SWAY_YAW_EXTRA_DEG) stop_reason = "航向越界";
   if (stop_reason) {
     track_follow(0U);
     s_p4_fail++;
     printf("TRK: 摆动找线%s（相对航向 %+.1f°），已停车\r\n", stop_reason, (double)relative);
     return 0U;
   }
-  uint8_t bits = track_bitmap();
-  if (s_lost || !bits || track_channel_count() >= TRK_CROSS_ON) {
+  if (!seeing_line) {
     s_sway_line_ticks = 0U;
   } else if (s_sway_line_ticks < TRK_SWAY_LINE_TICKS) {
     if (++s_sway_line_ticks == TRK_SWAY_LINE_TICKS) {
@@ -652,8 +654,7 @@ static uint8_t sway_tick(uint32_t now, float err)
   if (s_sway_line_ticks >= TRK_SWAY_LINE_TICKS) {
     /* 灰度右偏为正，偏航率左转为正。加偏航率项以抵消当前转动。 */
     ratio = err + TRK_SWAY_YAW_DAMP * yaw_rate;
-    if ((bits & TRK_SWAY_CENTER_MASK) && fabsf(err) <= TRK_SWAY_CENTER_ERR &&
-        fabsf(yaw_rate) <= TRK_SWAY_SETTLED_YAW_DPS) {
+    if (centered && fabsf(yaw_rate) <= TRK_LOSS_TURN_YAW_DPS) {
       if (++s_sway_hits >= TRK_SWAY_CENTER_TICKS) {
         s_sway_dir = 0;
         s_white_ticks = 0U;
