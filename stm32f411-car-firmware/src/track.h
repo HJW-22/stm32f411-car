@@ -31,6 +31,7 @@ uint8_t  track_bitmap(void);                 /* 8 路压线位图：bit0=X1 … 
 float  track_error(const uint16_t *v);       /* 偏差：-1.0(线在最左) ~ +1.0(最右)，0=居中 */
 
 /* ---- 巡线闭环（叠加在速度环之上：基础速度 ± 转向量）---- */
+void   track_resume_after_avoidance(float steer);
 void   track_follow(uint8_t on);             /* 开/关巡线 */
 uint8_t track_following(void);
 void   track_set_speed(float mps);           /* 基础速度 */

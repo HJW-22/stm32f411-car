@@ -855,7 +855,7 @@ void cmd_handle(char *s, uint8_t src) {
         auto_set_turn_deg(val);
       printf("OK  避障绕行转角 = %.0f°（②转出 / ④⑥转回）\r\n", (double)auto_turn_deg());
     } else if (sub == 'E') {
-      /* A E <mm>：③⑦ 斜行段长度（横移 = 斜行 × sinθ）。✅ 无参 = 查询 */
+      /* A E <mm>：③ 斜行段长度（横移 = 斜行 × sinθ）。✅ 无参 = 查询 */
       if (parse_count(s + 1) != 0)
         auto_set_diag_mm(val);
       printf("OK  避障斜行段 = %.0f mm（横移 %.0f mm）\r\n",
@@ -865,6 +865,9 @@ void cmd_handle(char *s, uint8_t src) {
       if (parse_count(s + 1) != 0)
         auto_set_para_mm(val);
       printf("OK  避障平行过障段 = %.0f mm\r\n", (double)auto_para_mm());
+    } else if (sub == 'L') {
+      if (parse_count(s + 1) != 0) auto_set_rejoin_limit(val);
+      printf("OK  回线搜索上限 = %.0f mm（0 = 沿用 A E）\r\n", (double)auto_rejoin_limit());
     } else if (sub == 'R') {
       /* 🔴 2026-10-07：`A R <n>` = 连续绕行 n 次仍被堵 ⇒ 停车（0 = 关护栏 = 无限绕）。
        *   ✅ 无参 = 查询 */
@@ -900,6 +903,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  A E <mm>    斜行段长度（当前 %.0f mm ⇒ 横移 %.0f mm）\r\n",
              (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
       printf("  A F <mm>    平行过障段（当前 %.0f mm）\r\n", (double)auto_para_mm());
+      printf("  A L [mm]    查询或设置回线搜索上限（当前 %.0f mm，0 = 沿用 A E）\r\n", (double)auto_rejoin_limit());
       printf("  A X 1/0     绕行方向（当前往%s）\r\n", auto_dir_right() ? "右" : "左");
       printf("  A R <n>     连续绕行几次仍被堵就停车（当前 %u；0 = 关护栏）\r\n", (unsigned)auto_redo_max());
       printf("  A W 0/1     独立防撞停车 关/开（默认 OFF）\r\n");

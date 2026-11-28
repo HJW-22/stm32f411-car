@@ -567,6 +567,13 @@ void track_sweep_tick(void)
 
 uint8_t track_sweep_busy(void) { return s_sweep_on; }
 
+void track_resume_after_avoidance(float steer)
+{
+  s_err_f = s_last_err;
+  s_prev_err = s_last_err;
+  s_steer_prev = steer;
+}
+
 uint8_t track_bitmap(void)
 {
   uint8_t bm = 0;
@@ -585,8 +592,9 @@ void track_tick(void)
   uint32_t now = bsp_millis();
   float    err, d, steer, base_cps;
   float    lt, rt;
+  uint8_t avoiding = auto_avoid_active();
 
-  if (!s_on) return;
+  if (!s_on && !avoiding) return;
   if ((uint32_t)(now - s_t_last) < TRK_PERIOD_MS) return;
 
   {
@@ -598,11 +606,11 @@ void track_tick(void)
     err = track_error(s_v);
 
     /* 绕行期间由避障或转向环独占轮速输出，巡线只更新灰度。 */
-    if (auto_avoid_active()) {
+    if (avoiding) {
       s_err_f = 0.0f;
       s_prev_err = 0.0f;
       s_steer_prev = 0.0f;
-      s_last_err = 0.0f;
+      s_last_err = err;
       s_lost_ms = 0U;
       s_seen_ok = 0U;
       s_white_ticks = 0U;

@@ -20,7 +20,7 @@
 void        auto_init(void);
 void        auto_enable(uint8_t on);
 uint8_t     auto_enabled(void);
-int8_t      auto_stage(void);                /* -1 关闭，0 守候，1–8 绕行阶段 */
+int8_t      auto_stage(void);                /* -1 关闭，0 守候，1–9 绕行阶段 */
 void        auto_set_speed(float mps);        /* 巡航速度（兼容旧 `A S`；本模块已不用）*/
 float       auto_speed(void);
 void        auto_set_threshold(uint16_t mm);  /* 避障阈值，默认 400 mm（实测量程 ≥800）*/
@@ -33,8 +33,10 @@ uint8_t    auto_avoid_active(void);          /* 🔴 1 = 正在转向/直行段�
 /* 🔴 2026-10-06 深夜：绕行几何**运行时可改**（原来全是编译期宏 ⇒ 改一次要重烧一次）*/
 void        auto_set_turn_deg(float deg);    /* ②④⑥ 转角（`A D <deg>`）；正 = 左转，往右由方向定 */
 float       auto_turn_deg(void);
-void        auto_set_diag_mm(float mm);      /* ③⑦ 斜行段长度（`A E <mm>`，横移 = 斜行 × sinθ）*/
+void        auto_set_diag_mm(float mm);      /* ③ 斜行段长度（`A E <mm>`，横移 = 斜行 × sinθ）*/
 float       auto_diag_mm(void);
+void        auto_set_rejoin_limit(float mm);  /* A L，0 = 使用 A E 的距离 */
+float       auto_rejoin_limit(void);
 void        auto_set_para_mm(float mm);      /* ⑤ 平行过障段长度（`A F <mm>`，整车过障那一段）*/
 float       auto_para_mm(void);
 void        auto_set_dir(uint8_t right);     /* 绕行方向：1 = 往右绕（`A X 1/0`）*/

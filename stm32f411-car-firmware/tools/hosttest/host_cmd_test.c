@@ -147,6 +147,8 @@ void    auto_set_turn_deg(float d) { (void)d; }
 float   auto_turn_deg(void) { return 45.0f; }
 void    auto_set_diag_mm(float mm) { (void)mm; }
 float   auto_diag_mm(void) { return 283.0f; }
+void    auto_set_rejoin_limit(float mm) { (void)mm; }
+float   auto_rejoin_limit(void) { return auto_diag_mm(); }
 void    auto_set_para_mm(float mm) { (void)mm; }
 float   auto_para_mm(void) { return 420.0f; }
 void    auto_set_dir(uint8_t right) { (void)right; }
