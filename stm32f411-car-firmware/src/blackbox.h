@@ -15,6 +15,7 @@ void bb_start(void);         /* 清空后开始自动扫参等独立记录 */
 void bb_start_manual(void);  /* O 1：开录并保护数据，直到停止后导出 */
 void bb_start_turn(void);    /* 自动记录转向，保留尚未导出的手动记录 */
 void bb_stop(void);     /* O 0：停止记录 */
+uint8_t bb_recording(void);
 void bb_status(void);   /* O S：状态 */
 void bb_dump(void);     /* O D：整批倾倒 */
 
@@ -22,6 +23,7 @@ void bb_dump(void);     /* O D：整批倾倒 */
  * ⚠️ 必须与 speed_tick 同频（10 ms），否则记录的就不是控制环的真实节奏。*/
 void bb_record(void);
 void bb_record_tof(int16_t distance_mm, uint8_t status);
+void bb_record_tof_roi(uint8_t region, int16_t distance_mm, uint8_t status);
 void bb_record_wall(uint16_t distance_mm);
 
 typedef enum {

@@ -849,6 +849,15 @@ void cmd_handle(char *s, uint8_t src) {
       if (parse_count(s + 1) != 0)
         auto_set_threshold((uint16_t)val);
       printf("OK  避障状态机的障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+    } else if (sub == 'I') {
+      int count = parse_count(s + 1);
+      if (count > 1 || (count == 1 && val != 0.0f && val != 1.0f)) {
+        printf("ERR 用法: A I [0|1]\r\n");
+      } else {
+        if (count == 1) tof_set_roi_scan_enabled(val == 1.0f);
+        printf("OK  ToF ROI 记录 %s%s\r\n", tof_roi_scan_enabled() ? "ON" : "OFF",
+               wall_guard_on() ? "（独立防撞开启，暂不分区扫描）" : "");
+      }
     } else if (sub == 'D') {
       /* A D <deg>：绕行转角（①转出 / ③转回）。✅ 无参 = 查询 */
       if (parse_count(s + 1) != 0)
@@ -902,6 +911,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  A 1 / A 0   自动避障 开/关（七段：制动→转出→斜行→转回→过障→拐回→斜行→交回）\r\n");
       printf("  A S <m/s>   绕行及回线速度（当前 %.2f）\r\n", (double)auto_speed());
       printf("  A T <mm>    障碍阈值（当前 %u）\r\n", (unsigned)auto_threshold());
+      printf("  A I [0|1]  避障触发时记录 ToF 分区（默认 OFF，O 1 录制）\r\n");
       printf("  A D <deg>   绕行转角（当前 %.0f°）\r\n", (double)auto_turn_deg());
       printf("  A E <mm>    斜行段长度（当前 %.0f mm ⇒ 横移 %.0f mm）\r\n",
              (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
@@ -1340,7 +1350,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  M C <cps>   转向环轮速（默认 1200）\r\n");
       printf("  M T <deg>   转向环到位容差（默认 2.0）\r\n");
       printf("  M O <ms>    转向环超时（默认 6000）\r\n");
-      printf("  M P <k>     转向环预测系数（默认 0.15）\r\n");
+      printf("  M P <k>     转向环预测系数（默认 %.2f）\r\n", (double)TURN_PRED_K_DEF);
       printf("  建议   配合 tools/tune.py 抓数据，自动算超调/上升时间\r\n");
       printf("----------------------\r\n");
     }

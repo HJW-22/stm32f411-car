@@ -92,6 +92,8 @@ uint8_t wall_stopped(void) {
 }
 void wall_guard_set(uint8_t on) {
   s_wall_on = on ? 1U : 0U;
+  if (s_wall_on)
+    tof_cancel_roi_scan();
   if (!s_wall_on)
     s_wall_stop = 0U;
 }

@@ -28,7 +28,10 @@ uint16_t tof_read_mm_force(void);    /* 立刻 poll 一次再取。⚠️ 2026-1
 uint8_t  tof_range_status(void);     /* 最近一次的 RangeStatus（0 = 有效）*/
 void     tof_dump_bus(void);         /* 扫 I2C1 总线并打印发现的地址（排查接线用）*/
 uint8_t  tof_read_model_id(uint16_t *id); /* 🔴 `D T`：读模块 ID（正常 0xEACC）*/
-void     tof_set_roi(uint8_t x, uint8_t y, uint8_t w, uint8_t h);  /* SPAD ROI（以后做"电子左右扫"）*/
+void     tof_set_roi_scan_enabled(uint8_t enabled);
+uint8_t  tof_roi_scan_enabled(void);
+void     tof_start_roi_scan(void);   /* 单次左、中、右采样，由 tof_poll 推进 */
+void     tof_cancel_roi_scan(void);  /* 当前帧结束后恢复全视野 */
 
 /* I2C1 句柄对外暴露：BMI270（imu.c）和 VL53L1X 共用同一条总线，
  * I2C 外设是在 tof_init() 里配好的，所以 imu_init() 必须在 tof_init() 之后调用 */

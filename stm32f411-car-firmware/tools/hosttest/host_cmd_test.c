@@ -58,6 +58,9 @@ uint16_t tof_range_status(void) { return 0; }
 void tof_init(void) {}
 void tof_dump_bus(void) {}
 int tof_read_mm_force(void) { return 0; }
+static uint8_t s_roi_scan_enabled;
+void tof_set_roi_scan_enabled(uint8_t enabled) { s_roi_scan_enabled = enabled; }
+uint8_t tof_roi_scan_enabled(void) { return s_roi_scan_enabled; }
 int imu_online(void) { return 0; }
 /* ---- 蜂鸣器软件 PWM（buzz.c 的桩）---- */
 void buzz_init(void) {}
@@ -286,6 +289,16 @@ int main(void) {
   g_last_cmd_ms = 0;
   cmd("Q");
   ck("Q（纯查询）**不喂**狗", g_last_cmd_ms == 0);
+
+  cmd("A I 1");
+  ck("A I 1 开启 ROI 记录，不改变驱动或看门狗", s_roi_scan_enabled &&
+     g_duty_l == 0.6f && g_duty_r == 0.6f && g_last_cmd_ms == 0);
+  cmd("A I");
+  ck("A I 无参数只查询", s_roi_scan_enabled);
+  cmd("A I 2");
+  ck("A I 拒绝非 0/1 的数值", s_roi_scan_enabled);
+  cmd("A I 0");
+  ck("A I 0 关闭 ROI 记录", !s_roi_scan_enabled);
 
   g_last_cmd_ms = 0;
   cmd("D 0.00 0.00");

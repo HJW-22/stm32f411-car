@@ -30,6 +30,7 @@
  *  · 参数全部运行时可改：`A D` 转角 · `A E` 斜行段 · `A F` 平行段 · `A X` 方向 · `A S` 速度。
  */
 #include "auto.h"
+#include "app.h"
 #include "blackbox.h"
 #include "bsp.h"
 #include "encoder.h"
@@ -53,7 +54,7 @@
 #define AUTO_DIAG_MM_DEF  283.0f   /* ③ 斜行段长度（mm，`A E` 可改）。
                                     *   283 × sin45° = **200 mm 横移**（够 142.5 的不碰线 + 余量）。*/
 #define AUTO_PARA_MM_DEF  420.0f   /* A T 处触发时的平行段基准，A F 可调。 */
-#define AUTO_DRIVE_V_DEF  0.15f    /* ③⑤⑦ 的**默认**直行速度（m/s）：`A S <m/s>` 可改。*/
+#define AUTO_DRIVE_V_DEF  0.25f    /* ③⑤⑦ 的默认直行速度（m/s）：`A S <m/s>` 可改。*/
 #define AUTO_CONFIRM_N    3U       /* 连续 N 帧 < 阈值才认"有障碍"（滤 TOF 偶发无效）*/
 #define AUTO_PHASE_MAX_MS 6000U    /* 每段的兜底超时（转到/走到就提前结束）*/
 #define AUTO_HANDOFF_MS   300U     /* ⑧ 交回巡线后的静默期：这段时间不再看障碍，
@@ -129,6 +130,7 @@ void auto_enable(uint8_t on)
   s_on = on ? 1U : 0U;
   if (!s_on) {
     s_st = 0U; s_hit = 0U;
+    tof_cancel_roi_scan();
     speed_brake_hold(0);          /* 别把"制动模式"带出去 */
     turn_stop();
   }
@@ -458,6 +460,7 @@ void auto_tick(void)
         s_entry_heading = imu_heading();
         bb_record_avoidance(BB_AVOID_TRIGGER_MM, (int16_t)mm);
         s_st = 1U; s_t0 = now;
+        if (!wall_guard_on()) tof_start_roi_scan();
         printf("AUTO: 障碍 %u mm ⇒ ①制动（吃掉前冲）\r\n", (unsigned)mm);
       } else {
         s_hit = 0U;

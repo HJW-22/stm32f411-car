@@ -23,7 +23,6 @@
 #define TURN_CPS_DEF        1200.0f /* 原地转的轮速（counts/s）≈ 0.17 m/s，约 155°/s */
 #define TURN_TOL_DEG_DEF    2.0f    /* 到位容差 */
 #define TURN_TIMEOUT_MS_DEF 6000U   /* 超时保护 */
-#define TURN_PRED_K_DEF     0.15f   /* 预测系数：pred = err − 偏航率 × k */
 
 static uint8_t  s_busy   = 0;
 static float    s_target = 0.0f;

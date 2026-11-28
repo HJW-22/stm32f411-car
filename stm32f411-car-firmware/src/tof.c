@@ -33,6 +33,25 @@ static VL53L1_DEV        s_Dev = &s_dev;
 static uint8_t           s_online = 0;
 static uint8_t           s_status = 0xFF;
 static uint16_t          s_last_mm = TOF_MM_INVALID;
+static uint8_t           s_roi_scan_enabled;
+
+enum { ROI_FULL, ROI_LEFT, ROI_CENTER, ROI_RIGHT, ROI_UNKNOWN };
+static uint8_t s_current_roi = ROI_FULL;
+static uint8_t s_next_roi = ROI_FULL;
+
+static VL53L1_Error set_roi(uint8_t region)
+{
+  /* 坐标是接收阵列列号，车体上的左右方向由安装方向决定。 */
+  static const uint8_t left_column[] = {0U, 0U, 4U, 8U};
+  const uint8_t x = left_column[region];
+  VL53L1_UserRoi_t roi = {
+    .TopLeftX = x,
+    .TopLeftY = 15U,
+    .BotRightX = (region == ROI_FULL) ? 15U : (uint8_t)(x + 7U),
+    .BotRightY = 0U
+  };
+  return VL53L1_SetUserROI(s_Dev, &roi);
+}
 
 /* ---------------------------------------------------------------- I2C 总线恢复
  * 🔴 2026-10-02 加。解决的问题：**每次烧录固件（MCU 复位）之后传感器就掉线**，
@@ -231,11 +250,35 @@ void tof_poll(void)
   if (!ready) return;                         /* 还没测完：保留上一次的结果 */
 
   if (VL53L1_GetRangingMeasurementData(s_Dev, &d) != VL53L1_ERROR_NONE) return;
-  VL53L1_ClearInterruptAndStartMeasurement(s_Dev);   /* 必须清，否则不出下一帧 */
+  if (s_current_roi == ROI_FULL) {
+    s_status = (uint8_t)d.RangeStatus;
+    bb_record_tof(d.RangeMilliMeter, s_status);
+    s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;
+  } else if (s_current_roi != ROI_UNKNOWN) {
+    bb_record_tof_roi(s_current_roi, d.RangeMilliMeter, (uint8_t)d.RangeStatus);
+  }
 
-  s_status  = (uint8_t)d.RangeStatus;
-  bb_record_tof(d.RangeMilliMeter, s_status);
-  s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;
+  /* 本帧使用原 ROI。ST API 在清中断并启动下一帧时提交新窗口。 */
+  uint8_t next = s_next_roi;
+  if (next != s_current_roi && set_roi(next) != VL53L1_ERROR_NONE) {
+    next = ROI_FULL;
+    s_next_roi = ROI_FULL;
+    if (set_roi(next) != VL53L1_ERROR_NONE) return;
+  }
+  if (VL53L1_ClearInterruptAndStartMeasurement(s_Dev) != VL53L1_ERROR_NONE) {
+    s_current_roi = ROI_UNKNOWN;
+    s_next_roi = ROI_FULL;
+    s_last_mm = TOF_MM_INVALID;
+    s_status = 0xFFU;
+    return;
+  }
+  s_current_roi = next;
+  s_next_roi = (next == ROI_LEFT || next == ROI_CENTER) ? (uint8_t)(next + 1U) : ROI_FULL;
+  if (next != ROI_FULL) {
+    /* 防撞、避障触发和遥测只消费全视野数据。 */
+    s_last_mm = TOF_MM_INVALID;
+    s_status = 0xFFU;
+  }
 }
 
 uint16_t tof_read_mm(void)
@@ -255,15 +298,18 @@ uint16_t tof_read_mm_force(void)
 /* BMI270（imu.c）要借用同一条 I2C1 */
 I2C_HandleTypeDef *board_i2c1(void) { return &hi2c1; }
 
-/* ---------------------------------------------------------------- ROI（一颗当三颗用的关键）*/
-void tof_set_roi(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
+void tof_set_roi_scan_enabled(uint8_t enabled)
 {
-  VL53L1_UserRoi_t roi;
-
-  if (!s_online) return;
-  roi.TopLeftX  = x;
-  roi.TopLeftY  = y;
-  roi.BotRightX = (uint8_t)(x + w - 1U);
-  roi.BotRightY = (uint8_t)(y + h - 1U);
-  VL53L1_SetUserROI(s_Dev, &roi);
+  s_roi_scan_enabled = enabled != 0U;
+  if (!s_roi_scan_enabled) tof_cancel_roi_scan();
 }
+
+uint8_t tof_roi_scan_enabled(void) { return s_roi_scan_enabled; }
+
+void tof_start_roi_scan(void)
+{
+  if (s_online && s_roi_scan_enabled && bb_recording() && s_current_roi == ROI_FULL)
+    s_next_roi = ROI_LEFT;
+}
+
+void tof_cancel_roi_scan(void) { s_next_roi = ROI_FULL; }

@@ -114,6 +114,7 @@ static int16_t     s_tag;      /* 当前标号（哪组参数在跑）*/
 
 void bb_set_tag(int16_t tag) { s_tag = tag; }
 int16_t bb_tag(void)         { return s_tag; }
+uint8_t bb_recording(void)   { return s_on; }
 
 void bb_start(void)
 {
@@ -152,6 +153,11 @@ static void record_event(uint8_t type, int16_t value, uint8_t status)
 void bb_record_tof(int16_t distance_mm, uint8_t status)
 {
   record_event('F', distance_mm, status);
+}
+
+void bb_record_tof_roi(uint8_t region, int16_t distance_mm, uint8_t status)
+{
+  record_event((uint8_t)('0' + region), distance_mm, status);
 }
 
 void bb_record_wall(uint16_t distance_mm)
@@ -256,6 +262,9 @@ void bb_dump(void)
     wait_for_tx_room();
     if (e->type == 'F') {
       printf("BF,%lu,%d,%u\r\n", (unsigned long)e->t_ms, (int)e->value, (unsigned)e->status);
+    } else if (e->type >= '1' && e->type <= '3') {
+      printf("BR,%lu,%u,%d,%u\r\n", (unsigned long)e->t_ms, (unsigned)(e->type - '0'),
+             (int)e->value, (unsigned)e->status);
     } else if (e->type == 'A') {
       printf("BA,%lu,%u,%d\r\n", (unsigned long)e->t_ms, (unsigned)e->status, (int)e->value);
     } else {
