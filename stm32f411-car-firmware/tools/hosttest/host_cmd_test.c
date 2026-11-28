@@ -157,6 +157,9 @@ void    auto_set_rejoin_limit(float mm) { (void)mm; }
 float   auto_rejoin_limit(void) { return auto_diag_mm(); }
 void    auto_set_para_mm(float mm) { (void)mm; }
 float   auto_para_mm(void) { return 420.0f; }
+static float s_exit_clearance_override;
+void    auto_set_exit_clearance_mm(float mm) { s_exit_clearance_override = mm; }
+float   auto_exit_clearance_override_mm(void) { return s_exit_clearance_override; }
 void    auto_set_reserve_mm(float mm) { (void)mm; }
 float   auto_reserve_mm(void) { return 50.0f; }
 void    auto_set_dir(uint8_t right) { (void)right; }
@@ -302,6 +305,12 @@ int main(void) {
   ck("A I 拒绝非 0/1 的数值", s_roi_scan_enabled);
   cmd("A I 0");
   ck("A I 0 关闭 ROI 记录", !s_roi_scan_enabled);
+  cmd("A J 230");
+  ck("A J 230 只设置拐回余量，不改变驱动", s_exit_clearance_override == 230.0f && g_duty_l == 0.6f);
+  cmd("A J");
+  ck("A J 无参数只查询", s_exit_clearance_override == 230.0f);
+  cmd("A J 0");
+  ck("A J 0 恢复原规划", s_exit_clearance_override == 0.0f);
   cmd("D M 0");
   ck("D M 0 在驱动开启时拒绝切换模式", s_tof_short_mode == 1U && g_duty_l == 0.6f);
 

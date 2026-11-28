@@ -90,6 +90,7 @@ static float    s_v   = AUTO_DRIVE_V_DEF;    /* `A S <m/s>` */
 static float    s_deg = AUTO_TURN_DEG_DEF;   /* `A D <deg>` */
 static float    s_diag = AUTO_DIAG_MM_DEF;   /* `A E <mm>` 斜行段 */
 static float    s_para = AUTO_PARA_MM_DEF;   /* A T 对应的平行段基准（A F） */
+static float    s_exit_clearance_override;  /* A J：目标越过障碍前缘的距离 */
 static float    s_reserve = AUTO_RESERVE_DEF_MM; /* 斜行前方余量（A B） */
 static uint8_t  s_hit = 0U;
 static uint32_t s_tof_seen;
@@ -170,6 +171,11 @@ void     auto_set_para_mm(float mm) { if (mm < 50.0f) mm = 50.0f;
                                       if (mm > 2000.0f) mm = 2000.0f;
                                       s_para = mm; }
 float    auto_para_mm(void)         { return s_para; }
+void     auto_set_exit_clearance_mm(float mm)
+{
+  s_exit_clearance_override = mm <= 0.0f ? 0.0f : fmaxf(50.0f, fminf(mm, 2000.0f));
+}
+float    auto_exit_clearance_override_mm(void) { return s_exit_clearance_override; }
 void     auto_set_reserve_mm(float mm) { s_reserve = fmaxf(20.0f, fminf(mm, 300.0f)); }
 float    auto_reserve_mm(void)      { return s_reserve; }
 void     auto_set_dir(uint8_t right){ s_dir = right ? -1 : 1; }
@@ -298,7 +304,8 @@ static uint8_t plan_route(void)
   const float planned_forward = fminf(nominal_forward, remaining - s_reserve);
   s_route.angle_deg = atan2f(lateral, planned_forward) / AUTO_DEG_TO_RAD;
   s_route.diagonal_mm = hypotf(lateral, planned_forward);
-  s_route.exit_clearance_mm = fmaxf(AUTO_BODY_LENGTH_MM, s_para + nominal_forward - (float)s_thr);
+  s_route.exit_clearance_mm = s_exit_clearance_override > 0.0f ? s_exit_clearance_override
+    : fmaxf(AUTO_BODY_LENGTH_MM, s_para + nominal_forward - (float)s_thr);
   s_route.forward_mm = s_route.brake_mm;
   bb_record_avoidance(BB_AVOID_ANGLE_TENTHS, (int16_t)lroundf(s_route.angle_deg * 10.0f));
   bb_record_avoidance(BB_AVOID_DIAG_PLAN_MM, (int16_t)lroundf(s_route.diagonal_mm));
@@ -520,8 +527,9 @@ void auto_tick(void)
         s_route.parallel_mm = fmaxf(0.0f, (float)s_route.trigger_mm + s_route.exit_clearance_mm
                                       - s_route.forward_mm);
         bb_record_avoidance(BB_AVOID_PARALLEL_PLAN_MM, (int16_t)lroundf(s_route.parallel_mm));
-        printf("AUTO: ⑤直行B %.0f mm（按已前移 %.0f mm 计算）\r\n",
-               (double)s_route.parallel_mm, (double)s_route.forward_mm);
+        printf("AUTO: ⑤直行B %.0f mm（已前移 %.0f mm，过障余量 %.0f mm）\r\n",
+               (double)s_route.parallel_mm, (double)s_route.forward_mm,
+               (double)s_route.exit_clearance_mm);
       }
       break;
 

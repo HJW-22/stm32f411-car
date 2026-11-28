@@ -882,6 +882,10 @@ void cmd_handle(char *s, uint8_t src) {
       if (parse_count(s + 1) != 0)
         auto_set_para_mm(val);
       printf("OK  避障平行过障段 = %.0f mm\r\n", (double)auto_para_mm());
+    } else if (sub == 'J') {
+      if (parse_count(s + 1) != 0) auto_set_exit_clearance_mm(val);
+      printf("OK  拐回前过障余量 = %.0f mm（0 = 沿用 A F 规划）\r\n",
+             (double)auto_exit_clearance_override_mm());
     } else if (sub == 'L') {
       if (parse_count(s + 1) != 0) auto_set_rejoin_limit(val);
       printf("OK  回线搜索上限 = %.0f mm（0 = 沿用 A E）\r\n", (double)auto_rejoin_limit());
@@ -921,6 +925,8 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  A E <mm>    斜行段长度（当前 %.0f mm ⇒ 横移 %.0f mm）\r\n",
              (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
       printf("  A F <mm>    平行过障段基准（当前 %.0f mm）\r\n", (double)auto_para_mm());
+      printf("  A J [mm]    拐回前过障余量（当前 %.0f mm，0 = 沿用 A F 规划）\r\n",
+             (double)auto_exit_clearance_override_mm());
       printf("  A B <mm>    斜行前方余量（当前 %.0f mm）\r\n", (double)auto_reserve_mm());
       printf("  A L [mm]    查询或设置回线搜索上限（当前 %.0f mm，0 = 沿用 A E）\r\n", (double)auto_rejoin_limit());
       printf("  A X 1/0     绕行方向（当前往%s）\r\n", auto_dir_right() ? "右" : "左");

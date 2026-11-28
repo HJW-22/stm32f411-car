@@ -41,6 +41,8 @@ void        auto_set_rejoin_limit(float mm);  /* A L，0 = 使用 A E 的距离 
 float       auto_rejoin_limit(void);
 void        auto_set_para_mm(float mm);      /* A F：在 A T 处触发时的平行段基准 */
 float       auto_para_mm(void);
+void        auto_set_exit_clearance_mm(float mm); /* A J，0 = 沿用原平行段规划 */
+float       auto_exit_clearance_override_mm(void);
 void        auto_set_reserve_mm(float mm);   /* A B：斜行时保留的前方余量 */
 float       auto_reserve_mm(void);
 void        auto_set_dir(uint8_t right);     /* 绕行方向：1 = 往右绕（`A X 1/0`）*/
