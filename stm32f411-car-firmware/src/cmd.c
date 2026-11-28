@@ -880,7 +880,7 @@ void cmd_handle(char *s, uint8_t src) {
       /* A C：清除防撞停车标志（被防撞停住之后靠它复位）*/
       wall_clear();
     } else if (sub == 'W') {
-      /* A W 0/1：防撞保护开关（默认开）。
+      /* A W 0/1：独立防撞停车开关（默认关闭）。
        * ⚠️ 关掉它车就会一路跑到贴墙 —— 除非明确要测这个，否则别关。
        * 🔴 2026-10-04：无参 = **查询**（原来无参是把防撞**关掉**，这一条最危险）*/
       if (parse_count(s + 1) != 0)
@@ -902,7 +902,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  A F <mm>    平行过障段（当前 %.0f mm）\r\n", (double)auto_para_mm());
       printf("  A X 1/0     绕行方向（当前往%s）\r\n", auto_dir_right() ? "右" : "左");
       printf("  A R <n>     连续绕行几次仍被堵就停车（当前 %u；0 = 关护栏）\r\n", (unsigned)auto_redo_max());
-      printf("  A W 0/1     **防撞保护** 开/关（默认 ON，巡线时兜底停车）\r\n");
+      printf("  A W 0/1     独立防撞停车 关/开（默认 OFF）\r\n");
       printf("  A P <mm>    防撞阈值（默认 %u mm）\r\n", (unsigned)WALL_GUARD_MM);
       printf("  A C         清除防撞停车标志\r\n");
       printf("---------------\r\n");
