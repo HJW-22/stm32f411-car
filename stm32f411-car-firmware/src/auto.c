@@ -69,6 +69,9 @@
 #define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
+#define AUTO_REJOIN_INNER  0x3CU   /* X3 至 X6 */
+#define AUTO_REJOIN_OUTER_BLEND_MAX 0.35f
+#define AUTO_REJOIN_BLEND_MM 12.0f  /* 按行驶距离平滑航向参考 */
 #define AUTO_REJOIN_CONFIRM_TICKS 3U
 #define AUTO_REJOIN_EDGE_TICKS 2U
 #define AUTO_REJOIN_MAX_STEER_RATIO 0.90f
@@ -91,6 +94,7 @@ static float    s_entry_heading;   /* 避障起始航向 */
 static float    s_target_heading;  /* 当前转向或直行段的目标航向 */
 static float    s_rejoin_limit;    /* 0 时搜索上限沿用斜行段长度 */
 static float    s_rejoin_stable_mm;
+static float    s_rejoin_heading_blend;
 static uint8_t  s_rejoin_center_ticks;
 static uint8_t  s_rejoin_lost_ticks;
 static uint8_t  s_rejoin_edge_ticks;
@@ -257,12 +261,8 @@ static void search_line(uint32_t now, float moved_mm)
 {
   uint8_t bits = rejoin_bitmap();
   s_dist_mm += moved_mm;
-  if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS) {
-    if (!bits) s_rejoin_edge_ticks = 0U;
-    else if (++s_rejoin_edge_ticks == AUTO_REJOIN_EDGE_TICKS) {
-      printf("AUTO: 见线，提前收车头（%.0f mm）\r\n", (double)s_dist_mm);
-    }
-  }
+  if (!bits) s_rejoin_edge_ticks = 0U;
+  else if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS) s_rejoin_edge_ticks++;
   if (bits & AUTO_REJOIN_CENTER) s_rejoin_center_ticks++;
   else s_rejoin_center_ticks = 0U;
 
@@ -279,8 +279,22 @@ static void search_line(uint32_t now, float moved_mm)
     abort_avoidance("已达回线搜索上限，未确认黑线");
     return;
   }
+  /* 外侧只收部分角度。丢线时，按走过的距离把参考航向拉回搜索方向。 */
+  float desired_blend = 0.0f;
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
-    drive_rejoin((imu_heading() - s_entry_heading) / s_deg);
+    desired_blend = fmaxf(0.0f, 1.0f - fabsf(track_last_error()));
+    if (!(bits & AUTO_REJOIN_INNER)) {
+      desired_blend = fminf(desired_blend, AUTO_REJOIN_OUTER_BLEND_MAX);
+    }
+  }
+  if (s_rejoin_heading_blend == 0.0f && desired_blend > 0.0f && moved_mm > 0.0f) {
+    printf("AUTO: 见线，按位置收角（%.0f mm）\r\n", (double)s_dist_mm);
+  }
+  float blend_step = fminf(1.0f, moved_mm / AUTO_REJOIN_BLEND_MM);
+  s_rejoin_heading_blend += (desired_blend - s_rejoin_heading_blend) * blend_step;
+  if (s_rejoin_heading_blend > 0.0f) {
+    float target = s_target_heading + (s_entry_heading - s_target_heading) * s_rejoin_heading_blend;
+    drive_rejoin((imu_heading() - target) / s_deg);
   } else {
     drive_heading();
   }
@@ -424,6 +438,7 @@ void auto_tick(void)
       if (start_drive(now)) {
         s_rejoin_edge_ticks = 0U;
         s_rejoin_center_ticks = 0U;
+        s_rejoin_heading_blend = 0.0f;
         printf("AUTO: ⑦搜索回线（上限 %.0f mm）\r\n", (double)auto_rejoin_limit());
       }
       break;
