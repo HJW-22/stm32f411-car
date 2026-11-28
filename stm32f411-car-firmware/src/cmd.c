@@ -897,7 +897,7 @@ void cmd_handle(char *s, uint8_t src) {
     } else {
       printf("---- A 命令 ----\r\n");
       printf("  A 1 / A 0   自动避障 开/关（七段：制动→转出→斜行→转回→过障→拐回→斜行→交回）\r\n");
-      printf("  A S <m/s>   绕行直行速度（当前 %.2f）\r\n", (double)auto_speed());
+      printf("  A S <m/s>   绕行及回线速度（当前 %.2f）\r\n", (double)auto_speed());
       printf("  A T <mm>    障碍阈值（当前 %u）\r\n", (unsigned)auto_threshold());
       printf("  A D <deg>   绕行转角（当前 %.0f°）\r\n", (double)auto_turn_deg());
       printf("  A E <mm>    斜行段长度（当前 %.0f mm ⇒ 横移 %.0f mm）\r\n",
