@@ -58,8 +58,9 @@
 #define AUTO_CONFIRM_N    2U       /* 两个连续有效的新帧低于阈值才制动 */
 #define AUTO_CONFIRM_MAX_GAP_MS 100U
 #define AUTO_PHASE_MAX_MS 6000U    /* 每段的兜底超时（转到/走到就提前结束）*/
-#define AUTO_HANDOFF_MS   300U     /* ⑧ 交回巡线后的静默期：这段时间不再看障碍，
-                                    *   免得刚绕完（障碍还在旁边）立刻又触发一次。*/
+#define AUTO_HANDOFF_QUIET_MS 300U /* 避开障碍刚离开车旁时的重复触发 */
+#define AUTO_HANDOFF_YAW_MS   300U /* 交回巡线时航向辅助逐渐退出 */
+#define AUTO_HANDOFF_RAMP_DEF_MS 300U
 #define AUTO_BRAKE_MAX_MS 150U     /* ① 制动的**时间上限**（刹到轮子慢下来就提前结束）*/
 #define AUTO_BRAKE_DONE_CPS 800.0f /* 两轮都慢到这个转速以下 ⇒ 认为"前冲吃掉了"（≈0.11 m/s）*/
 #define AUTO_REDO_MAX     3U       /* 护栏：连续绕行超过这么多次 ⇒ 停车（治"两边都堵无限来回绕"）*/
@@ -105,6 +106,7 @@ static float    s_rejoin_stable_mm;
 static float    s_rejoin_heading_blend;
 static uint8_t  s_rejoin_center_ticks;
 static float    s_handoff_speed;
+static uint32_t s_handoff_ramp_ms = AUTO_HANDOFF_RAMP_DEF_MS;
 static uint8_t  s_rejoin_edge_ticks;
 static uint8_t  s_rejoin_stable_ticks;
 static uint8_t  s_redo = 0U;        /* 连续绕行次数 */
@@ -176,6 +178,8 @@ void     auto_set_exit_clearance_mm(float mm)
   s_exit_clearance_override = mm <= 0.0f ? 0.0f : fmaxf(50.0f, fminf(mm, 2000.0f));
 }
 float    auto_exit_clearance_override_mm(void) { return s_exit_clearance_override; }
+void     auto_set_handoff_ramp_ms(uint32_t ms) { s_handoff_ramp_ms = ms; }
+uint32_t auto_handoff_ramp_ms(void) { return s_handoff_ramp_ms; }
 void     auto_set_reserve_mm(float mm) { s_reserve = fmaxf(20.0f, fminf(mm, 300.0f)); }
 float    auto_reserve_mm(void)      { return s_reserve; }
 void     auto_set_dir(uint8_t right){ s_dir = right ? -1 : 1; }
@@ -197,7 +201,7 @@ float auto_track_speed(float base_mps, uint32_t now)
   if (!s_on || (s_st != 9U && s_st != 8U)) return base_mps;
   float start = fminf(base_mps, s_handoff_speed);
   if (s_st == 9U) return start;
-  float fraction = fminf(1.0f, (float)(now - s_t0) / (float)AUTO_HANDOFF_MS);
+  float fraction = fminf(1.0f, (float)(now - s_t0) / (float)s_handoff_ramp_ms);
   return start + (base_mps - start) * fraction;
 }
 
@@ -208,7 +212,7 @@ float auto_track_steer(float steer, float line_error, float base_mps, uint32_t n
   float speed = auto_track_speed(base_mps, now);
   float weight = fmaxf(0.0f, 1.0f - fabsf(line_error) / 0.65f);
   float fade = s_st == 9U ? 1.0f :
-               fmaxf(0.0f, 1.0f - (float)(now - s_t0) / (float)AUTO_HANDOFF_MS);
+               fmaxf(0.0f, 1.0f - (float)(now - s_t0) / (float)AUTO_HANDOFF_YAW_MS);
   if (imu_online() && imu_calibrated()) {
     /* 差速为正时车头右转，抵消相对于入障航向的正偏角。 */
     float predicted = imu_heading() - s_entry_heading + 0.10f * imu_yaw_rate();
@@ -417,7 +421,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
   float stable_mm = AUTO_REJOIN_STABLE_MM * (1.0f + fminf(1.0f, fabsf(heading_error) / s_route.angle_deg));
   if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS || s_rejoin_stable_mm < stable_mm) return;
 
-  printf("AUTO: ⑧回线已稳定，开始恢复巡线速度\r\n");
+  printf("AUTO: ⑧回线已稳定，开始恢复巡线速度（%lu ms）\r\n", (unsigned long)s_handoff_ramp_ms);
   s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
 }
 
@@ -442,6 +446,15 @@ void auto_tick(void)
   ar = enc_take(ENC_C_AUTO, 1);
 
   switch (s_st) {
+    case 8U: { /* 恢复速度期间，300 ms 静默结束后照常探障。 */
+      uint32_t elapsed = (uint32_t)(now - s_t0);
+      if (elapsed < AUTO_HANDOFF_QUIET_MS) {
+        s_tof_seen = tof_frame_seq();
+        break;
+      }
+      if (elapsed >= s_handoff_ramp_ms) s_st = 0U;
+      /* fall through */
+    }
     case 0U: { /* 守候：每个新的全视野结果只确认一次 */
       uint32_t seq = tof_frame_seq();
       if ((uint32_t)(now - s_tof_seen_ms) >= AUTO_CONFIRM_MAX_GAP_MS) s_hit = 0U;
@@ -556,13 +569,6 @@ void auto_tick(void)
 
     case 9U:   /* 灰度跟线并收车头 */
       follow_rejoin_line(now, travel_mm(al, ar));
-      break;
-
-    case 8U:   /* ⑧ 交回巡线：静默 AUTO_HANDOFF_MS 后回守候 */
-      if ((uint32_t)(now - s_t0) >= AUTO_HANDOFF_MS) {
-        s_tof_seen = tof_frame_seq();
-        s_st = 0U;
-      }
       break;
 
     default:

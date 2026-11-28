@@ -43,6 +43,8 @@ void        auto_set_para_mm(float mm);      /* A F：在 A T 处触发时的平
 float       auto_para_mm(void);
 void        auto_set_exit_clearance_mm(float mm); /* A J，0 = 沿用原平行段规划 */
 float       auto_exit_clearance_override_mm(void);
+void        auto_set_handoff_ramp_ms(uint32_t ms);
+uint32_t    auto_handoff_ramp_ms(void);
 void        auto_set_reserve_mm(float mm);   /* A B：斜行时保留的前方余量 */
 float       auto_reserve_mm(void);
 void        auto_set_dir(uint8_t right);     /* 绕行方向：1 = 往右绕（`A X 1/0`）*/

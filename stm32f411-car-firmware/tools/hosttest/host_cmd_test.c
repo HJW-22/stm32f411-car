@@ -160,6 +160,9 @@ float   auto_para_mm(void) { return 420.0f; }
 static float s_exit_clearance_override;
 void    auto_set_exit_clearance_mm(float mm) { s_exit_clearance_override = mm; }
 float   auto_exit_clearance_override_mm(void) { return s_exit_clearance_override; }
+static uint32_t s_handoff_ramp_ms = 300U;
+void    auto_set_handoff_ramp_ms(uint32_t ms) { s_handoff_ramp_ms = ms; }
+uint32_t auto_handoff_ramp_ms(void) { return s_handoff_ramp_ms; }
 void    auto_set_reserve_mm(float mm) { (void)mm; }
 float   auto_reserve_mm(void) { return 50.0f; }
 void    auto_set_dir(uint8_t right) { (void)right; }
@@ -311,6 +314,12 @@ int main(void) {
   ck("A J 无参数只查询", s_exit_clearance_override == 230.0f);
   cmd("A J 0");
   ck("A J 0 恢复原规划", s_exit_clearance_override == 0.0f);
+  cmd("A H 900");
+  ck("A H 900 只设置回线提速时间", s_handoff_ramp_ms == 900U && g_duty_l == 0.6f);
+  cmd("A H");
+  ck("A H 无参数只查询", s_handoff_ramp_ms == 900U);
+  cmd("A H 0");
+  ck("A H 拒绝无效提速时间", s_handoff_ramp_ms == 900U);
   cmd("D M 0");
   ck("D M 0 在驱动开启时拒绝切换模式", s_tof_short_mode == 1U && g_duty_l == 0.6f);
 
