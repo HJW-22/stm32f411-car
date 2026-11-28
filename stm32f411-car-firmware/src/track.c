@@ -211,6 +211,12 @@ static float    s_track_yaw_dps;
 #define TRK_LOSS_TURN_YAW_DPS 60.0f
 #define TRK_SWAY_YAW_LOOKAHEAD_S 0.10f
 #define TRK_SWAY_YAW_EXTRA_DEG 15.0f
+#define TRK_SWAY_LINE_TICKS 2U
+#define TRK_SWAY_CENTER_TICKS 3U
+#define TRK_SWAY_CENTER_MASK 0x18U  /* X4 / X5 */
+#define TRK_SWAY_CENTER_ERR 0.25f
+#define TRK_SWAY_SETTLED_YAW_DPS 35.0f
+#define TRK_SWAY_YAW_DAMP 0.005f   /* 归一化差速 / (度/秒) */
 static uint8_t  s_white_ticks;
 static uint8_t  s_spin_lost_ticks = 3U;  /* M N 1 [拍数] */
 static float    s_sway_angle = 12.0f;              /* M H：相对丢线时航向的摆角 */
@@ -219,6 +225,7 @@ static uint32_t s_sway_start;
 static float    s_sway_heading;
 static float    s_sway_base_mps;
 static int8_t   s_sway_dir;                       /* 0 = 未搜索，±1 = 目标所在侧 */
+static uint8_t  s_sway_line_ticks;
 static uint8_t  s_sway_hits;
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
@@ -620,18 +627,6 @@ uint8_t track_bitmap(void)
 static uint8_t sway_tick(uint32_t now, float err)
 {
   s_last_err = err;
-  if (!s_lost && track_channel_count() < TRK_CROSS_ON && (track_bitmap() & TRK_P4_MID_MASK)) {
-    if (++s_sway_hits >= TRK_P4_HIT_N) {
-      s_sway_dir = 0;
-      s_p4_ok++;
-      track_resume_after_avoidance(s_steer_prev);
-      printf("TRK: 摆动找到线，交回巡线\r\n");
-      return 1U;
-    }
-  } else {
-    s_sway_hits = 0U;
-  }
-
   float relative = imu_heading() - s_sway_heading;
   const char *stop_reason = NULL;
   if (!imu_online() || !imu_calibrated()) stop_reason = "IMU 不可用";
@@ -643,12 +638,43 @@ static uint8_t sway_tick(uint32_t now, float err)
     printf("TRK: 摆动找线%s（相对航向 %+.1f°），已停车\r\n", stop_reason, (double)relative);
     return 0U;
   }
-  float predicted = relative + imu_yaw_rate() * TRK_SWAY_YAW_LOOKAHEAD_S;
-  if ((float)s_sway_dir * predicted >= s_sway_angle) s_sway_dir = -s_sway_dir;
+  uint8_t bits = track_bitmap();
+  if (s_lost || !bits || track_channel_count() >= TRK_CROSS_ON) {
+    s_sway_line_ticks = 0U;
+  } else if (s_sway_line_ticks < TRK_SWAY_LINE_TICKS) {
+    if (++s_sway_line_ticks == TRK_SWAY_LINE_TICKS) {
+      printf("TRK: 摆动扫到线，按灰度收角\r\n");
+    }
+  }
 
-  /* 两侧目标航向都相对于丢线起点。两轮保持前转，用差速摆动车头。 */
+  float yaw_rate = imu_yaw_rate();
+  float ratio;
+  if (s_sway_line_ticks >= TRK_SWAY_LINE_TICKS) {
+    /* 灰度右偏为正，偏航率左转为正。加偏航率项以抵消当前转动。 */
+    ratio = err + TRK_SWAY_YAW_DAMP * yaw_rate;
+    if ((bits & TRK_SWAY_CENTER_MASK) && fabsf(err) <= TRK_SWAY_CENTER_ERR &&
+        fabsf(yaw_rate) <= TRK_SWAY_SETTLED_YAW_DPS) {
+      if (++s_sway_hits >= TRK_SWAY_CENTER_TICKS) {
+        s_sway_dir = 0;
+        s_white_ticks = 0U;
+        s_loss_episode = TRK_LOSS_STOP;
+        s_p4_ok++;
+        track_resume_after_avoidance(s_steer_prev);
+        printf("TRK: 摆动找到线，交回巡线\r\n");
+        return 1U;
+      }
+    } else {
+      s_sway_hits = 0U;
+    }
+  } else {
+    s_sway_hits = 0U;
+    float predicted = relative + yaw_rate * TRK_SWAY_YAW_LOOKAHEAD_S;
+    if ((float)s_sway_dir * predicted >= s_sway_angle) s_sway_dir = -s_sway_dir;
+    ratio = (predicted - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
+  }
+
+  /* 找线和收角期间，两轮保持前转。 */
   float base = s_sway_base_mps;
-  float ratio = (predicted - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
   float steer = base * fmaxf(-0.8f, fminf(0.8f, ratio));
   s_steer_prev = steer;
   speed_set_target(SPD_WHEEL_L, (base + steer) * SPD_COUNTS_PER_MPS);
@@ -722,6 +748,7 @@ void track_tick(void)
             s_sway_heading = imu_heading();
             s_sway_base_mps = auto_track_speed(s_base, now) * s_sway_speed_ratio;
             s_sway_dir = -s_last_dir;  /* 灰度右侧为正，IMU 左转为正 */
+            s_sway_line_ticks = 0U;
             s_sway_hits = 0U;
             printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_angle,
                    (double)s_sway_base_mps);
