@@ -30,6 +30,7 @@
  *  · 参数全部运行时可改：`A D` 转角 · `A E` 斜行段 · `A F` 平行段 · `A X` 方向 · `A S` 速度。
  */
 #include "auto.h"
+#include "blackbox.h"
 #include "bsp.h"
 #include "encoder.h"
 #include "imu.h"
@@ -51,9 +52,7 @@
 #define AUTO_TURN_RIGHT   1U       /* **默认**绕行方向（1 = 往右绕，那天左边是柜子）：`A X 1/0` 可改。*/
 #define AUTO_DIAG_MM_DEF  283.0f   /* ③ 斜行段长度（mm，`A E` 可改）。
                                     *   283 × sin45° = **200 mm 横移**（够 142.5 的不碰线 + 余量）。*/
-#define AUTO_PARA_MM_DEF  420.0f   /* ⑤ 平行段长度（mm，`A F` 可改）—— 这一段是"整车过障"：
-                                    *   触发 33 + 障碍厚 3 + 车长 25 = 61 cm，减去 ③ 前进的 20 cm
-                                    *   ⇒ 至少 41 cm，取 420 留余量。*/
+#define AUTO_PARA_MM_DEF  420.0f   /* A T 处触发时的平行段基准，A F 可调。 */
 #define AUTO_DRIVE_V_DEF  0.15f    /* ③⑤⑦ 的**默认**直行速度（m/s）：`A S <m/s>` 可改。*/
 #define AUTO_CONFIRM_N    3U       /* 连续 N 帧 < 阈值才认"有障碍"（滤 TOF 偶发无效）*/
 #define AUTO_PHASE_MAX_MS 6000U    /* 每段的兜底超时（转到/走到就提前结束）*/
@@ -66,6 +65,9 @@
 
 /* 毫米 → 编码器计数（与 odom 同口径）*/
 #define AUTO_MM_PER_COUNT  (1000.0f / SPD_COUNTS_PER_MPS)
+#define AUTO_DEG_TO_RAD    0.0174532925f
+#define AUTO_BODY_LENGTH_MM 250.0f
+#define AUTO_RESERVE_DEF_MM  50.0f
 #define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
@@ -85,7 +87,8 @@ static uint16_t s_thr = AUTO_THR_DEF_MM;
 static float    s_v   = AUTO_DRIVE_V_DEF;    /* `A S <m/s>` */
 static float    s_deg = AUTO_TURN_DEG_DEF;   /* `A D <deg>` */
 static float    s_diag = AUTO_DIAG_MM_DEF;   /* `A E <mm>` 斜行段 */
-static float    s_para = AUTO_PARA_MM_DEF;   /* `A F <mm>` 平行过障段 */
+static float    s_para = AUTO_PARA_MM_DEF;   /* A T 对应的平行段基准（A F） */
+static float    s_reserve = AUTO_RESERVE_DEF_MM; /* 斜行前方余量（A B） */
 static uint8_t  s_hit = 0U;
 static uint32_t s_t0  = 0U;
 static float    s_dist_mm = 0.0f;   /* 当前直行段已走距离 */
@@ -102,6 +105,17 @@ static uint8_t  s_rejoin_stable_ticks;
 static uint8_t  s_redo = 0U;        /* 连续绕行次数 */
 static uint8_t  s_redo_max = AUTO_REDO_MAX;   /* 🔴 2026-10-07：护栏次数运行时可调（`A R <n>`，0 = 关）*/
 static uint32_t s_end_ms = 0U;      /* 上一次绕行结束的时刻 */
+
+static struct {
+  uint16_t trigger_mm;
+  int8_t dir;
+  float brake_mm;
+  float forward_mm;
+  float angle_deg;
+  float diagonal_mm;
+  float parallel_mm;
+  float exit_clearance_mm;
+} s_route;
 
 void auto_init(void)
 {
@@ -150,6 +164,8 @@ void     auto_set_para_mm(float mm) { if (mm < 50.0f) mm = 50.0f;
                                       if (mm > 2000.0f) mm = 2000.0f;
                                       s_para = mm; }
 float    auto_para_mm(void)         { return s_para; }
+void     auto_set_reserve_mm(float mm) { s_reserve = fmaxf(20.0f, fminf(mm, 300.0f)); }
+float    auto_reserve_mm(void)      { return s_reserve; }
 void     auto_set_dir(uint8_t right){ s_dir = right ? -1 : 1; }
 /* 🔴 2026-10-07：连续绕行护栏次数运行时可调（`A R <n>`；0 = 关护栏 = 无限绕）。
  *   默认 3（实测"左边柜子 + 右边电阻包"时会无限来回绕，所以必须有这道护栏）。*/
@@ -181,6 +197,8 @@ const char *auto_state_name(void)
 
 static void abort_avoidance(const char *reason)
 {
+  if (s_st == 3U) bb_record_avoidance(BB_AVOID_DIAG_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
+  if (s_st == 5U) bb_record_avoidance(BB_AVOID_PARALLEL_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
   track_follow(0U);
   auto_enable(0U);
   printf("AUTO: %s，已停车\r\n", reason);
@@ -219,6 +237,37 @@ static uint8_t start_drive(uint32_t now)
   s_t0 = now;
   s_dist_mm = 0.0f;
   drive_heading();
+  return 1U;
+}
+
+/* 沿入障航向的有符号位移。原地转向两轮相抵，制动回退会扣除。 */
+static float forward_mm(int32_t al, int32_t ar)
+{
+  float distance = ((float)al + (float)ar) * 0.5f * AUTO_MM_PER_COUNT;
+  return distance * cosf((imu_heading() - s_entry_heading) * AUTO_DEG_TO_RAD);
+}
+
+static uint8_t plan_route(void)
+{
+  const float nominal_angle = s_deg * AUTO_DEG_TO_RAD;
+  const float lateral = s_diag * sinf(nominal_angle);
+  const float nominal_forward = fmaxf(0.0f, s_diag * cosf(nominal_angle));
+  const float remaining = (float)s_route.trigger_mm - fmaxf(0.0f, s_route.brake_mm);
+  bb_record_avoidance(BB_AVOID_BRAKE_MM, (int16_t)lroundf(s_route.brake_mm));
+  printf("AUTO: 制动起点 %u mm，净前移 %.0f mm，估计余距 %.0f mm\r\n",
+         (unsigned)s_route.trigger_mm, (double)s_route.brake_mm, (double)remaining);
+  if (remaining <= s_reserve) {
+    abort_avoidance("制动后斜行前方余量不足");
+    return 0U;
+  }
+
+  const float planned_forward = fminf(nominal_forward, remaining - s_reserve);
+  s_route.angle_deg = atan2f(lateral, planned_forward) / AUTO_DEG_TO_RAD;
+  s_route.diagonal_mm = hypotf(lateral, planned_forward);
+  s_route.exit_clearance_mm = fmaxf(AUTO_BODY_LENGTH_MM, s_para + nominal_forward - (float)s_thr);
+  s_route.forward_mm = s_route.brake_mm;
+  bb_record_avoidance(BB_AVOID_ANGLE_TENTHS, (int16_t)lroundf(s_route.angle_deg * 10.0f));
+  bb_record_avoidance(BB_AVOID_DIAG_PLAN_MM, (int16_t)lroundf(s_route.diagonal_mm));
   return 1U;
 }
 
@@ -294,7 +343,7 @@ static void search_line(uint32_t now, float moved_mm)
   s_rejoin_heading_blend += (desired_blend - s_rejoin_heading_blend) * blend_step;
   if (s_rejoin_heading_blend > 0.0f) {
     float target = s_target_heading + (s_entry_heading - s_target_heading) * s_rejoin_heading_blend;
-    drive_rejoin((imu_heading() - target) / s_deg);
+    drive_rejoin((imu_heading() - target) / s_route.angle_deg);
   } else {
     drive_heading();
   }
@@ -324,7 +373,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
   /* 中间探头已经见线，偏离中心时逐渐降低航向参考权重，让灰度带着车走。 */
   float heading_weight = fmaxf(0.0f, 1.0f - fabsf(err) / AUTO_REJOIN_CENTER_ERR);
   float heading_error = imu_heading() - s_entry_heading;
-  float ratio = kp * err / track_speed() + heading_weight * heading_error / s_deg;
+  float ratio = kp * err / track_speed() + heading_weight * heading_error / s_route.angle_deg;
   float steer = drive_rejoin(ratio);
 
   if ((bits & AUTO_REJOIN_CENTER) && fabsf(err) <= AUTO_REJOIN_CENTER_ERR &&
@@ -336,7 +385,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
     s_rejoin_stable_ticks = 0U;
   }
   /* 车头仍斜对黑线时，要求更长的居中距离，滤掉横穿时的短暂命中。 */
-  float stable_mm = AUTO_REJOIN_STABLE_MM * (1.0f + fminf(1.0f, fabsf(heading_error) / s_deg));
+  float stable_mm = AUTO_REJOIN_STABLE_MM * (1.0f + fminf(1.0f, fabsf(heading_error) / s_route.angle_deg));
   if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS || s_rejoin_stable_mm < stable_mm) return;
 
   if (track_following()) track_resume_after_avoidance(steer);
@@ -385,6 +434,11 @@ void auto_tick(void)
         speed_brake(0U);                       /* 清掉可能残留的 P4 阻尼 */
         speed_brake_hold(0U);
         speed_enable(1);                      /* 制动要速度环使能才出力 */
+        s_route.trigger_mm = mm;
+        s_route.dir = s_dir;
+        s_route.brake_mm = 0.0f;
+        s_entry_heading = imu_heading();
+        bb_record_avoidance(BB_AVOID_TRIGGER_MM, (int16_t)mm);
         s_st = 1U; s_t0 = now;
         printf("AUTO: 障碍 %u mm ⇒ ①制动（吃掉前冲）\r\n", (unsigned)mm);
       } else {
@@ -392,7 +446,8 @@ void auto_tick(void)
       }
       break;
 
-    case 1U:   /* ① 制动：反向出力把巡线的 0.45 m/s 前冲吃掉（P4 出线前制动同款）*/
+    case 1U:   /* ① 制动并记录从触发起的前移 */
+      s_route.brake_mm += forward_mm(al, ar);
       speed_brake_hold(1);
       {
         uint8_t stopped = (((fabsf(speed_actual(SPD_WHEEL_L)) < AUTO_BRAKE_DONE_CPS) &&
@@ -401,36 +456,49 @@ void auto_tick(void)
         if (!stopped && !t_out) break;
         speed_brake_hold(0);
         speed_set_both(0.0f);
-        printf("AUTO: ①制动完成（%lums）⇒ ②转出 %.0f°（往%s）\r\n",
-               (unsigned long)(now - s_t0), (double)s_deg, (s_dir < 0) ? "右" : "左");
-        s_entry_heading = imu_heading();
-        start_turn(2U, s_entry_heading + (float)s_dir * s_deg, now);
+        if (!plan_route()) break;
+        printf("AUTO: ①制动完成（%lums）⇒ ②转出 %.1f°（往%s）\r\n",
+               (unsigned long)(now - s_t0), (double)s_route.angle_deg, (s_route.dir < 0) ? "右" : "左");
+        start_turn(2U, s_entry_heading + (float)s_route.dir * s_route.angle_deg, now);
       }
       break;
 
     case 2U:   /* ② 转出 */
+      s_route.forward_mm += forward_mm(al, ar);
       if (start_drive(now)) {
-        printf("AUTO: ③斜行A %.0f mm（%.2f m/s）\r\n", (double)s_diag, (double)s_v);
+        if ((float)s_route.trigger_mm - s_route.forward_mm <= s_reserve) {
+          abort_avoidance("转出后斜行前方余量不足");
+          break;
+        }
+        printf("AUTO: ③斜行A %.0f mm（%.2f m/s）\r\n", (double)s_route.diagonal_mm, (double)s_v);
       }
       break;
 
     case 3U:   /* ③ 斜行A */
-      if (drive_done(al, ar, s_diag, now)) {
+      s_route.forward_mm += forward_mm(al, ar);
+      if (drive_done(al, ar, s_route.diagonal_mm, now)) {
+        bb_record_avoidance(BB_AVOID_DIAG_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
         printf("AUTO: ③斜行A 完成（走了 %.0f mm）⇒ ④转回\r\n", (double)s_dist_mm);
         start_turn(4U, s_entry_heading, now);
       }
       break;
 
     case 4U:   /* ④ 转回，与入障航向平行 */
+      s_route.forward_mm += forward_mm(al, ar);
       if (start_drive(now)) {
-        printf("AUTO: ⑤直行B %.0f mm（整车过障）\r\n", (double)s_para);
+        s_route.parallel_mm = fmaxf(0.0f, (float)s_route.trigger_mm + s_route.exit_clearance_mm
+                                      - s_route.forward_mm);
+        bb_record_avoidance(BB_AVOID_PARALLEL_PLAN_MM, (int16_t)lroundf(s_route.parallel_mm));
+        printf("AUTO: ⑤直行B %.0f mm（按已前移 %.0f mm 计算）\r\n",
+               (double)s_route.parallel_mm, (double)s_route.forward_mm);
       }
       break;
 
     case 5U:   /* ⑤ 平行直行 */
-      if (drive_done(al, ar, s_para, now)) {
+      if (drive_done(al, ar, s_route.parallel_mm, now)) {
+        bb_record_avoidance(BB_AVOID_PARALLEL_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
         printf("AUTO: ⑤直行B 完成（走了 %.0f mm）⇒ ⑥拐回线\r\n", (double)s_dist_mm);
-        start_turn(6U, s_entry_heading - (float)s_dir * s_deg, now);
+        start_turn(6U, s_entry_heading - (float)s_route.dir * s_route.angle_deg, now);
       }
       break;
 

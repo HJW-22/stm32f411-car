@@ -159,6 +159,11 @@ void bb_record_wall(uint16_t distance_mm)
   record_event('W', (int16_t)distance_mm, 0U);
 }
 
+void bb_record_avoidance(bb_avoid_measure_t kind, int16_t value)
+{
+  record_event('A', value, (uint8_t)kind);
+}
+
 void bb_stop(void)
 {
   s_on = 0U;
@@ -251,6 +256,8 @@ void bb_dump(void)
     wait_for_tx_room();
     if (e->type == 'F') {
       printf("BF,%lu,%d,%u\r\n", (unsigned long)e->t_ms, (int)e->value, (unsigned)e->status);
+    } else if (e->type == 'A') {
+      printf("BA,%lu,%u,%d\r\n", (unsigned long)e->t_ms, (unsigned)e->status, (int)e->value);
     } else {
       printf("B%c,%lu,%d\r\n", (int)e->type, (unsigned long)e->t_ms, (int)e->value);
     }

@@ -151,6 +151,8 @@ void    auto_set_rejoin_limit(float mm) { (void)mm; }
 float   auto_rejoin_limit(void) { return auto_diag_mm(); }
 void    auto_set_para_mm(float mm) { (void)mm; }
 float   auto_para_mm(void) { return 420.0f; }
+void    auto_set_reserve_mm(float mm) { (void)mm; }
+float   auto_reserve_mm(void) { return 50.0f; }
 void    auto_set_dir(uint8_t right) { (void)right; }
 uint8_t auto_dir_right(void) { return 1U; }
 float   auto_drive_mps(void) { return 0.0f; }

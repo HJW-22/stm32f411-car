@@ -37,8 +37,10 @@ void        auto_set_diag_mm(float mm);      /* ③ 斜行段长度（`A E <mm>`
 float       auto_diag_mm(void);
 void        auto_set_rejoin_limit(float mm);  /* A L，0 = 使用 A E 的距离 */
 float       auto_rejoin_limit(void);
-void        auto_set_para_mm(float mm);      /* ⑤ 平行过障段长度（`A F <mm>`，整车过障那一段）*/
+void        auto_set_para_mm(float mm);      /* A F：在 A T 处触发时的平行段基准 */
 float       auto_para_mm(void);
+void        auto_set_reserve_mm(float mm);   /* A B：斜行时保留的前方余量 */
+float       auto_reserve_mm(void);
 void        auto_set_dir(uint8_t right);     /* 绕行方向：1 = 往右绕（`A X 1/0`）*/
 uint8_t     auto_dir_right(void);
 void        auto_set_redo_max(uint8_t n);    /* 连续绕行护栏次数（`A R <n>`；0 = 关）*/

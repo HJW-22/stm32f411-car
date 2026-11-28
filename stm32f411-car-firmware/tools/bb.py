@@ -500,7 +500,7 @@ def latest_event_dump(lines):
             if "BB: 倾倒完毕" in line:
                 latest, pending = pending, None
             else:
-                match = re.search(r"\b(?:BB: 事件 .*|BF,\d+,-?\d+,\d+|B[SW],\d+,-?\d+)\s*$", line)
+                match = re.search(r"\b(?:BB: 事件 .*|BF,\d+,-?\d+,\d+|BA,\d+,\d+,-?\d+|B[SW],\d+,-?\d+)\s*$", line)
                 if match:
                     pending.append(match.group(0).strip())
     return latest

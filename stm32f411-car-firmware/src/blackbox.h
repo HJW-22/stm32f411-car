@@ -24,6 +24,17 @@ void bb_record(void);
 void bb_record_tof(int16_t distance_mm, uint8_t status);
 void bb_record_wall(uint16_t distance_mm);
 
+typedef enum {
+  BB_AVOID_TRIGGER_MM = 1,
+  BB_AVOID_BRAKE_MM,
+  BB_AVOID_ANGLE_TENTHS,
+  BB_AVOID_DIAG_PLAN_MM,
+  BB_AVOID_DIAG_ACTUAL_MM,
+  BB_AVOID_PARALLEL_PLAN_MM,
+  BB_AVOID_PARALLEL_ACTUAL_MM
+} bb_avoid_measure_t;
+void bb_record_avoidance(bb_avoid_measure_t kind, int16_t value);
+
 /* ---- 标号：给"上车自动扫参"用 ----
  * 一次记录里会跑好几组参数，靠 tag 分组，事后才分得清哪段是哪组。
  * 约定：tag = 组号 × 1000 + kp×100（如第 2 组 kp=0.15 → 2015）。*/
