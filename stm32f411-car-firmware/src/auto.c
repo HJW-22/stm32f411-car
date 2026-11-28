@@ -99,7 +99,7 @@ static float    s_rejoin_limit;    /* 0 时搜索上限沿用斜行段长度 */
 static float    s_rejoin_stable_mm;
 static float    s_rejoin_heading_blend;
 static uint8_t  s_rejoin_center_ticks;
-static uint8_t  s_rejoin_lost_ticks;
+static float    s_handoff_speed;
 static uint8_t  s_rejoin_edge_ticks;
 static uint8_t  s_rejoin_stable_ticks;
 static uint8_t  s_redo = 0U;        /* 连续绕行次数 */
@@ -178,7 +178,16 @@ float    auto_avoid_offset(void) { return 0.0f; }
 
 /* 🔴 巡线环要不要**冻结横向控制**：①~⑦ 要，⑧ 交回巡线。
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
-uint8_t  auto_avoid_active(void) { return s_on && ((s_st >= 1U && s_st <= 7U) || s_st == 9U); }
+uint8_t  auto_avoid_active(void) { return s_on && s_st >= 1U && s_st <= 7U; }
+
+float auto_track_speed(float base_mps, uint32_t now)
+{
+  if (!s_on || (s_st != 9U && s_st != 8U)) return base_mps;
+  float start = fminf(base_mps, s_handoff_speed);
+  if (s_st == 9U) return start;
+  float fraction = fminf(1.0f, (float)(now - s_t0) / (float)AUTO_HANDOFF_MS);
+  return start + (base_mps - start) * fraction;
+}
 
 const char *auto_state_name(void)
 {
@@ -191,7 +200,7 @@ const char *auto_state_name(void)
   if (s_st == 6U) return "拐回线";
   if (s_st == 7U) return "搜索回线";
   if (s_st == 8U) return "交回";
-  if (s_st == 9U) return "回线跟随";
+  if (s_st == 9U) return "巡线接管";
   return "守候";
 }
 
@@ -316,12 +325,17 @@ static void search_line(uint32_t now, float moved_mm)
   else s_rejoin_center_ticks = 0U;
 
   if (s_rejoin_center_ticks >= AUTO_REJOIN_CONFIRM_TICKS) {
-    printf("AUTO: 找到回线（%.0f mm）⇒ 灰度参与转向\r\n", (double)s_dist_mm);
+    if (!track_following()) {
+      abort_avoidance("回线时巡线未开启");
+      return;
+    }
+    s_handoff_speed = s_v;
+    track_resume_after_avoidance(0.0f);
+    printf("AUTO: 找到回线（%.0f mm）⇒ 巡线已接管转向\r\n", (double)s_dist_mm);
     s_st = 9U;
     s_t0 = now;
     s_rejoin_stable_mm = 0.0f;
     s_rejoin_stable_ticks = 0U;
-    s_rejoin_lost_ticks = 0U;
     return;
   }
   if (s_dist_mm >= auto_rejoin_limit() || (uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS) {
@@ -356,26 +370,9 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
     abort_avoidance("回线后跟线未稳定");
     return;
   }
-  if (!bits) {
-    s_rejoin_stable_mm = 0.0f;
-    s_rejoin_stable_ticks = 0U;
-    speed_set_both(0.0f);
-    if (++s_rejoin_lost_ticks >= AUTO_REJOIN_CONFIRM_TICKS) {
-      abort_avoidance("回线后再次丢线");
-    }
-    return;
-  }
-  s_rejoin_lost_ticks = 0U;
-
+  /* 转向已由巡线负责，这里只确认居中稳定并释放限速。 */
   float err = track_last_error();
-  float kp;
-  track_get_gains(&kp, NULL);
-  /* 中间探头已经见线，偏离中心时逐渐降低航向参考权重，让灰度带着车走。 */
-  float heading_weight = fmaxf(0.0f, 1.0f - fabsf(err) / AUTO_REJOIN_CENTER_ERR);
   float heading_error = imu_heading() - s_entry_heading;
-  float ratio = kp * err / track_speed() + heading_weight * heading_error / s_route.angle_deg;
-  float steer = drive_rejoin(ratio);
-
   if ((bits & AUTO_REJOIN_CENTER) && fabsf(err) <= AUTO_REJOIN_CENTER_ERR &&
       fabsf(imu_yaw_rate()) <= AUTO_REJOIN_STABLE_YAW_DPS) {
     s_rejoin_stable_mm += moved_mm;
@@ -388,9 +385,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
   float stable_mm = AUTO_REJOIN_STABLE_MM * (1.0f + fminf(1.0f, fabsf(heading_error) / s_route.angle_deg));
   if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS || s_rejoin_stable_mm < stable_mm) return;
 
-  if (track_following()) track_resume_after_avoidance(steer);
-  else speed_enable(0U);
-  printf("AUTO: ⑧回线已稳定，交回巡线\r\n");
+  printf("AUTO: ⑧回线已稳定，开始恢复巡线速度\r\n");
   s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
 }
 
@@ -401,6 +396,10 @@ void auto_tick(void)
   int32_t  al, ar;
 
   if (!s_on) return;
+  if ((s_st == 8U || s_st == 9U) && !track_following()) {
+    auto_enable(0U);
+    return;
+  }
   if (auto_avoid_active() && (!imu_online() || !imu_calibrated())) {
     abort_avoidance("IMU 不可用");
     return;

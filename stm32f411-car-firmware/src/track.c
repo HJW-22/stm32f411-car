@@ -933,7 +933,7 @@ void track_tick(void)
         steer = 0.0f;                 /* 兜底：保持直行（旧行为）*/
         s_steer_prev = 0.0f;
       }
-      base_cps = s_base * SPD_COUNTS_PER_MPS;
+      base_cps = auto_track_speed(s_base, now) * SPD_COUNTS_PER_MPS;
       lt = base_cps + steer * SPD_COUNTS_PER_MPS;
       rt = base_cps - steer * SPD_COUNTS_PER_MPS;
       if (lt < 0.0f) lt = 0.0f;
@@ -994,7 +994,7 @@ void track_tick(void)
       s_steer_prev = steer;
     }
 
-    base_cps = s_base * SPD_COUNTS_PER_MPS;
+    base_cps = auto_track_speed(s_base, now) * SPD_COUNTS_PER_MPS;
     lt = base_cps + steer * SPD_COUNTS_PER_MPS;
     rt = base_cps - steer * SPD_COUNTS_PER_MPS;
 
