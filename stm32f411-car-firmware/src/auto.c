@@ -76,6 +76,7 @@
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
 #define AUTO_REJOIN_CONFIRM_TICKS 3U
 #define AUTO_REJOIN_EDGE_TICKS 2U
+#define AUTO_REJOIN_LINE_HOLD_MS 60U
 #define AUTO_REJOIN_MAX_STEER_RATIO 0.90f
 #define AUTO_REJOIN_LINE_YAW_GAIN 50.0f   /* 归一化灰度偏差 → 度/秒 */
 #define AUTO_REJOIN_CAPTURE_YAW_DPS 40.0f
@@ -108,6 +109,7 @@ static uint8_t  s_rejoin_center_ticks;
 static float    s_handoff_speed;
 static uint32_t s_handoff_ramp_ms = AUTO_HANDOFF_RAMP_DEF_MS;
 static uint8_t  s_rejoin_edge_ticks;
+static uint32_t s_rejoin_last_line_ms;
 static uint8_t  s_rejoin_stable_ticks;
 static uint8_t  s_redo = 0U;        /* 连续绕行次数 */
 static uint8_t  s_redo_max = AUTO_REDO_MAX;   /* 🔴 2026-10-07：护栏次数运行时可调（`A R <n>`，0 = 关）*/
@@ -372,9 +374,14 @@ static void search_line(uint32_t now, float moved_mm)
   uint8_t settled = moving || fabsf(yaw_rate) <= AUTO_REJOIN_STABLE_YAW_DPS;
   uint8_t bits = settled ? rejoin_bitmap() : 0U;
   if (moving) s_dist_mm += moved_mm;
-  if (!bits) s_rejoin_edge_ticks = 0U;
-  else if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS) {
-    if (++s_rejoin_edge_ticks == AUTO_REJOIN_EDGE_TICKS) {
+  if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
+    if ((uint32_t)(now - s_rejoin_last_line_ms) > AUTO_REJOIN_LINE_HOLD_MS) s_rejoin_edge_ticks = 0U;
+  } else if (!bits) {
+    s_rejoin_edge_ticks = 0U;
+  }
+  if (bits) {
+    s_rejoin_last_line_ms = now;
+    if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS && ++s_rejoin_edge_ticks == AUTO_REJOIN_EDGE_TICKS) {
       printf("AUTO: 见线，按灰度收角（%.0f mm，偏航率 %+.0f°/s）\r\n",
              (double)s_dist_mm, (double)yaw_rate);
     }
@@ -402,9 +409,9 @@ static void search_line(uint32_t now, float moved_mm)
   /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
   if (!settled || (!moving && (bits & AUTO_REJOIN_CENTER))) return;
   if (!moving) speed_enable(1U);
-  /* 连续见线后，按灰度给目标偏航率，提前抵消横扫黑线的转动。 */
+  /* 短暂看不见线时先收住转动；确认丢线后才恢复原搜线航向。 */
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
-    float target_yaw = -AUTO_REJOIN_LINE_YAW_GAIN * track_last_error();
+    float target_yaw = bits ? -AUTO_REJOIN_LINE_YAW_GAIN * track_last_error() : 0.0f;
     target_yaw = fmaxf(-AUTO_REJOIN_CAPTURE_YAW_DPS, fminf(AUTO_REJOIN_CAPTURE_YAW_DPS, target_yaw));
     /* 左轮快会让车右转，偏航率为负。 */
     drive_rejoin((yaw_rate - target_yaw) / AUTO_REJOIN_YAW_ERROR_FULL_DPS);
@@ -572,6 +579,7 @@ void auto_tick(void)
         s_t0 = now;
         s_dist_mm = 0.0f;
         s_rejoin_edge_ticks = 0U;
+        s_rejoin_last_line_ms = 0U;
         s_rejoin_center_ticks = 0U;
         search_line(now, 0.0f);
       }
