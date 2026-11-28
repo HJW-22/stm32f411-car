@@ -26,13 +26,14 @@
  *        ─到位─> ⑦斜行C 283mm(+45°，横移回来) ─走够─> ⑧交回巡线 ─> 守候
  *
  *  · ①~⑦ 期间本模块独占控制（巡线横向控制被冻结，见 `track.c` 的 freeze 分支）；
- *    ① 制动期间连"写目标"都不许别人碰（否则制动被巡线的目标覆盖 —— 见 auto_owns_wheels）。
  *  · ⑧ 之后完全交回巡线，车自己把航向拉回黑线上。
  *  · 参数全部运行时可改：`A D` 转角 · `A E` 斜行段 · `A F` 平行段 · `A X` 方向 · `A S` 速度。
  */
 #include "auto.h"
 #include "bsp.h"
 #include "encoder.h"
+#include "imu.h"
+#include "track.h"
 #include "speed.h"
 #include "tof.h"
 #include "turn.h"
@@ -65,6 +66,8 @@
 
 /* 毫米 → 编码器计数（与 odom 同口径）*/
 #define AUTO_MM_PER_COUNT  (1000.0f / SPD_COUNTS_PER_MPS)
+#define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
+#define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 
 static uint8_t  s_on  = 0U;
 static uint8_t  s_st  = 0U;   /* 0=守候 1=制动 2=转出 3=斜行A 4=转回 5=直行B 6=拐回线 7=斜行C 8=交回 */
@@ -77,24 +80,24 @@ static uint8_t  s_hit = 0U;
 static uint32_t s_t0  = 0U;
 static float    s_dist_mm = 0.0f;   /* 当前直行段已走距离 */
 static int8_t   s_dir = 1;          /* +1 往左绕 / −1 往右绕（`A X 1/0`）*/
-static uint8_t  s_turn_seen = 0U;   /* 本段**真的**进过 turn_busy 吗（防"瞬时跳过转向"）*/
+static float    s_entry_heading;   /* 避障起始航向 */
+static float    s_target_heading;  /* 当前转向或直行段的目标航向 */
 static uint8_t  s_redo = 0U;        /* 连续绕行次数 */
 static uint8_t  s_redo_max = AUTO_REDO_MAX;   /* 🔴 2026-10-07：护栏次数运行时可调（`A R <n>`，0 = 关）*/
 static uint32_t s_end_ms = 0U;      /* 上一次绕行结束的时刻 */
-static uint32_t s_warn_ms = 0U;     /* 警告限频用 */
 
 void auto_init(void)
 {
   s_on = 0U; s_st = 0U; s_hit = 0U; s_dist_mm = 0.0f;
   s_dir = (AUTO_TURN_RIGHT != 0U) ? -1 : 1;
-  s_turn_seen = 0U; s_redo = 0U; s_end_ms = 0U; s_warn_ms = 0U;
+  s_redo = 0U; s_end_ms = 0U;
 }
 
 void auto_enable(uint8_t on)
 {
   s_on = on ? 1U : 0U;
   if (!s_on) {
-    s_st = 0U; s_hit = 0U; s_turn_seen = 0U;
+    s_st = 0U; s_hit = 0U;
     speed_brake_hold(0);          /* 别把"制动模式"带出去 */
     turn_stop();
   }
@@ -138,22 +141,6 @@ float    auto_avoid_offset(void) { return 0.0f; }
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
 uint8_t  auto_avoid_active(void) { return (s_on && (s_st >= 1U) && (s_st <= 7U)) ? 1U : 0U; }
 
-/* 🔴 ① 制动期间**只有本模块能写轮子目标**：巡线的 freeze 分支每 10 ms 也会写一次
- *   （写的是 auto_drive_mps() = 0），那会把 speed_brake_hold 的反向目标覆盖掉
- *   ⇒ 现象就是"制动看着没作用"。⇒ track.c 里见到这个为 1 就**别碰目标**、直接返回。*/
-uint8_t  auto_owns_wheels(void)  { return (s_on && (s_st == 1U)) ? 1U : 0U; }
-
-/* 🔴 **绕行期间的目标速度**（m/s）—— 巡线 freeze 分支只能用它。
- *   为什么：steer(10ms) 与 auto(20ms) 两个任务都会写轮子目标，谁后跑谁生效。
- *   原来 freeze 分支写的是 `s_base`（巡线速度 0.45）⇒ 绕行时车按巡线速度冲出去，
- *   ③⑤⑦ 的横移几何全乱（现场看着就是"转多了 / 冲出去了"）。*/
-float    auto_drive_mps(void)
-{
-  if (!s_on) return 0.0f;
-  if ((s_st == 3U) || (s_st == 5U) || (s_st == 7U)) return s_v;   /* 三个直行段 */
-  return 0.0f;                                                     /* 守候/制动/转向/交回 */
-}
-
 const char *auto_state_name(void)
 {
   if (!s_on)      return "关";
@@ -168,12 +155,61 @@ const char *auto_state_name(void)
   return "守候";
 }
 
-/* 直行段：按编码器里程闭环（走够 mm 就返回 1）*/
-static uint8_t drive_done(int32_t al, int32_t ar, float want_mm)
+static void abort_avoidance(const char *reason)
+{
+  track_follow(0U);
+  auto_enable(0U);
+  printf("AUTO: %s，已停车\r\n", reason);
+}
+
+static void start_turn(uint8_t stage, float heading, uint32_t now)
+{
+  turn_stop();
+  if (!turn_to(heading - imu_heading())) {
+    abort_avoidance("转向无法启动（检查 IMU 标定）");
+    return;
+  }
+  s_target_heading = heading;
+  s_st = stage;
+  s_t0 = now;
+}
+
+static void drive_heading(void)
+{
+  float max_correction = fminf(AUTO_HEADING_MAX, s_v * 0.35f);
+  float correction = (s_target_heading - imu_heading()) * AUTO_HEADING_KP;
+  correction = fmaxf(-max_correction, fminf(max_correction, correction));
+  speed_set_target(SPD_WHEEL_L, (s_v - correction) * SPD_COUNTS_PER_MPS);
+  speed_set_target(SPD_WHEEL_R, (s_v + correction) * SPD_COUNTS_PER_MPS);
+}
+
+static uint8_t start_drive(uint32_t now)
+{
+  if (turn_busy() && (uint32_t)(now - s_t0) < AUTO_PHASE_MAX_MS) return 0U;
+  if (!turn_reached()) {
+    abort_avoidance("转向未到位或已超时");
+    return 0U;
+  }
+  speed_enable(1U);
+  s_st++;
+  s_t0 = now;
+  s_dist_mm = 0.0f;
+  drive_heading();
+  return 1U;
+}
+
+/* 用编码器判断段长，并按 IMU 航向持续修正左右轮。 */
+static uint8_t drive_done(int32_t al, int32_t ar, float want_mm, uint32_t now)
 {
   s_dist_mm += ((float)((al < 0 ? -al : al) + (ar < 0 ? -ar : ar)) * 0.5f)
                * AUTO_MM_PER_COUNT;
-  return (s_dist_mm >= want_mm) ? 1U : 0U;
+  if (s_dist_mm >= want_mm) return 1U;
+  if ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS) {
+    abort_avoidance("绕行直行段超时，未达到目标里程");
+    return 0U;
+  }
+  drive_heading();
+  return 0U;
 }
 
 void auto_tick(void)
@@ -183,6 +219,10 @@ void auto_tick(void)
   int32_t  al, ar;
 
   if (!s_on) return;
+  if (auto_avoid_active() && (!imu_online() || !imu_calibrated())) {
+    abort_avoidance("IMU 不可用");
+    return;
+  }
 
   /* 自己那份编码器增量必须每拍取走（否则积压）*/
   al = enc_take(ENC_C_AUTO, 0);
@@ -209,6 +249,8 @@ void auto_tick(void)
         }
 
         turn_stop();                          /* 清掉可能残留的转向 */
+        speed_brake(0U);                       /* 清掉可能残留的 P4 阻尼 */
+        speed_brake_hold(0U);
         speed_enable(1);                      /* 制动要速度环使能才出力 */
         s_st = 1U; s_t0 = now;
         printf("AUTO: 障碍 %u mm ⇒ ①制动（吃掉前冲）\r\n", (unsigned)mm);
@@ -228,116 +270,47 @@ void auto_tick(void)
         speed_set_both(0.0f);
         printf("AUTO: ①制动完成（%lums）⇒ ②转出 %.0f°（往%s）\r\n",
                (unsigned long)(now - s_t0), (double)s_deg, (s_dir < 0) ? "右" : "左");
-        /* `turn_to()` 返回 0 = **条件不满足、一个轮子都不会动**
-         *   （IMU 没在线 / 没标定；标定每次烧录都会被清）。
-         *   不看返回值就会"当它转完了"直接往前走 —— 那是上一轮撞飞的帮凶。*/
-        if (!turn_to((float)s_dir * s_deg)) {
-          if ((uint32_t)(now - s_warn_ms) >= 3000U) {
-            s_warn_ms = now;
-            printf("AUTO: **转向起不来**（IMU 未标定/离线）⇒ 不绕行！"
-                   "先发 J C 标定，再 A 1\r\n");
-          }
-          s_hit = 0U; s_st = 0U;
-          break;
-        }
-        s_turn_seen = 0U;
-        s_st = 2U; s_t0 = now;
+        s_entry_heading = imu_heading();
+        start_turn(2U, s_entry_heading + (float)s_dir * s_deg, now);
       }
       break;
 
-    case 2U:   /* ② 转出：等 turn 落下（turn_tick 在 steer 任务里跑）*/
-      if (turn_busy()) s_turn_seen = 1U;
-      if (((s_turn_seen != 0U) && (turn_busy() == 0U)) ||
-          ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
-        if (s_turn_seen == 0U) {              /* 转向一直没起来 ⇒ 别硬往前走 */
-          turn_stop();
-          s_st = 0U; s_hit = 0U;
-          printf("AUTO: ②转向没能启动（超时）⇒ 回到守候（检查 J C 标定）\r\n");
-          break;
-        }
-        turn_stop();
-        speed_enable(1);
-        s_dist_mm = 0.0f;
-        s_st = 3U; s_t0 = now;
-        printf("AUTO: ③斜行A %.0f mm（%.2f m/s，横移 %.0f mm）\r\n",
-               (double)s_diag, (double)s_v, (double)(s_diag * fabsf(sinf(s_deg * 0.0174533f))));
-        speed_set_both(s_v * SPD_COUNTS_PER_MPS);
+    case 2U:   /* ② 转出 */
+      if (start_drive(now)) {
+        printf("AUTO: ③斜行A %.0f mm（%.2f m/s）\r\n", (double)s_diag, (double)s_v);
       }
       break;
 
-    case 3U:   /* ③ 斜行A：撇出去（横移 = 斜行 × sinθ）*/
-      if (drive_done(al, ar, s_diag) ||
-          ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
-        printf("AUTO: ③斜行A 完成（走了 %.0f mm）⇒ ④转回 %.0f°\r\n",
-               (double)s_dist_mm, (double)s_deg);
-        turn_stop();
-        if (!turn_to(-(float)s_dir * s_deg)) {   /* ④ 转回，与赛道平行 */
-          printf("AUTO: ④转回起不来（IMU 未标定）⇒ 直接交回巡线\r\n");
-          s_end_ms = now; s_hit = 0U; s_dist_mm = 0.0f; s_st = 8U; s_t0 = now;
-          break;
-        }
-        s_turn_seen = 0U;
-        s_st = 4U; s_t0 = now;
+    case 3U:   /* ③ 斜行A */
+      if (drive_done(al, ar, s_diag, now)) {
+        printf("AUTO: ③斜行A 完成（走了 %.0f mm）⇒ ④转回\r\n", (double)s_dist_mm);
+        start_turn(4U, s_entry_heading, now);
       }
       break;
 
-    case 4U:   /* ④ 转回（车头回正、与赛道平行，此时横向已经挪开）*/
-      if (turn_busy()) s_turn_seen = 1U;
-      if (((s_turn_seen != 0U) && (turn_busy() == 0U)) ||
-          ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
-        if (s_turn_seen == 0U) {
-          turn_stop();
-          s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
-          printf("AUTO: ④转向没能启动 ⇒ 直接交回巡线\r\n");
-          break;
-        }
-        turn_stop();
-        speed_enable(1);
-        s_dist_mm = 0.0f;
-        s_st = 5U; s_t0 = now;
+    case 4U:   /* ④ 转回，与入障航向平行 */
+      if (start_drive(now)) {
         printf("AUTO: ⑤直行B %.0f mm（整车过障）\r\n", (double)s_para);
-        speed_set_both(s_v * SPD_COUNTS_PER_MPS);
       }
       break;
 
-    case 5U:   /* ⑤ 直行B：平行走过障碍（车尾也要过完）*/
-      if (drive_done(al, ar, s_para) ||
-          ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
-        printf("AUTO: ⑤直行B 完成（走了 %.0f mm）⇒ ⑥拐回线 %.0f°\r\n",
-               (double)s_dist_mm, (double)s_deg);
-        turn_stop();
-        if (!turn_to(-(float)s_dir * s_deg)) {   /* ⑥ 拐回线（朝原来的线转过去）*/
-          printf("AUTO: ⑥拐回线起不来（IMU 未标定）⇒ 直接交回巡线\r\n");
-          s_end_ms = now; s_hit = 0U; s_dist_mm = 0.0f; s_st = 8U; s_t0 = now;
-          break;
-        }
-        s_turn_seen = 0U;
-        s_st = 6U; s_t0 = now;
+    case 5U:   /* ⑤ 平行直行 */
+      if (drive_done(al, ar, s_para, now)) {
+        printf("AUTO: ⑤直行B 完成（走了 %.0f mm）⇒ ⑥拐回线\r\n", (double)s_dist_mm);
+        start_turn(6U, s_entry_heading - (float)s_dir * s_deg, now);
       }
       break;
 
     case 6U:   /* ⑥ 拐回线 */
-      if (turn_busy()) s_turn_seen = 1U;
-      if (((s_turn_seen != 0U) && (turn_busy() == 0U)) ||
-          ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
-        if (s_turn_seen == 0U) {
-          turn_stop();
-          s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
-          printf("AUTO: ⑥转向没能启动 ⇒ 直接交回巡线\r\n");
-          break;
-        }
-        turn_stop();
-        speed_enable(1);
-        s_dist_mm = 0.0f;
-        s_st = 7U; s_t0 = now;
-        printf("AUTO: ⑦斜行C %.0f mm（横移回来、回到线上）\r\n", (double)s_diag);
-        speed_set_both(s_v * SPD_COUNTS_PER_MPS);
+      if (start_drive(now)) {
+        printf("AUTO: ⑦斜行C %.0f mm（横移回线）\r\n", (double)s_diag);
       }
       break;
 
-    case 7U:   /* ⑦ 斜行C：横移回原来的线上 */
-      if (drive_done(al, ar, s_diag) ||
-          ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
+    case 7U:   /* ⑦ 斜行C */
+      if (drive_done(al, ar, s_diag, now)) {
+        speed_set_both(0.0f);
+        if (!track_following()) speed_enable(0U);
         printf("AUTO: ⑧交回巡线（斜行C 走了 %.0f mm）\r\n", (double)s_dist_mm);
         s_end_ms = now; s_hit = 0U; s_dist_mm = 0.0f; s_st = 8U; s_t0 = now;
       }

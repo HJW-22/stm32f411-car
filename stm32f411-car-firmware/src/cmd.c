@@ -820,6 +820,10 @@ void cmd_handle(char *s, uint8_t src) {
       if (sub == '1') {
         if (lock_gate("A 1")) /* 🔴 上锁拦截（A 0 关避障永远放行）*/
           break;
+        if (wall_stopped()) {
+          printf("ERR 防撞停车未复位，请移开障碍后发 A C\r\n");
+          break;
+        }
         if (!tof_online()) {
           printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
           break;

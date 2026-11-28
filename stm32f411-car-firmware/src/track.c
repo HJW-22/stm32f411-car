@@ -597,37 +597,19 @@ void track_tick(void)
     track_read_all(s_v);
     err = track_error(s_v);
 
-    /* 🔴🔴 2026-10-06 晚（用户点破）：**避障绕行期间必须冻结巡线环**。
-     *   为什么：避障是靠"故意把车开离黑线"来绕过障碍的，一离开线，偏差立刻变成 ±0.76，
-     *   巡线环就拼命往回拽 —— 和避让量**对着干**，车在原地抽搐。
-     *   实测证据（0.15 m/s + 2 s 锁定那轮）：
-     *       AUTO=避让  TRK=-0.766/0x01  左 2032 / 右 107   ← 巡线把右轮掐停
-     *       AUTO=避让  TRK=+0.059/0x18                     ← 下一帧又反了
-     *       AUTO=避让  TRK=-0.757/0x03  ⇒ 丢线反复 5 次 ⇒ 停车
-     *   ⇒ 绕行期间：**不看传感器偏差**（err = 0）、**不算丢线**（避免"反复 5 次"误停），
-     *     只输出自动避障要求的差速（打满舵）。绕行结束（避让量归零）后，
-     *     巡线环带着"已清空的历史"重新接管 ⇒ 把车拉回黑线。
-     *   ⚠️ 没开避障时 `auto_enabled()` = 0 ⇒ 完全不影响巡线（逐字不变）。*/
-    if (auto_enabled() && auto_avoid_active() &&
-        (s_p4_on == 0U) && (s_p4_damp == 0U) && (s_p4_preb == 0U)) {
-      /* 🔴🔴 2026-10-06 深夜：**绕行期间的目标速度只认避障模块**。
-       *   原来这里写的是 `s_base`（巡线基础速度，0.45），而避障要的是 `A S` 的巡航速度
-       *   （默认 0.15）⇒ steer(10ms) 与 auto(20ms) 两个任务各写一次目标、谁后跑谁生效
-       *   ⇒ 现场看着就是"绕行时车按巡线的速度冲出去、250 mm 的横移几何全乱（转多了）"。
-       *   ⇒ 统一口径：只写 `auto_drive_mps()`（①③ 转向段为 0，②④ 为巡航速度）。*/
-      s_err_f      = 0.0f;
-      s_prev_err   = 0.0f;
+    /* 绕行期间由避障或转向环独占轮速输出，巡线只更新灰度。 */
+    if (auto_avoid_active()) {
+      s_err_f = 0.0f;
+      s_prev_err = 0.0f;
       s_steer_prev = 0.0f;
-      /* 🔴 避障处于 ① 制动时**不许别人写目标**：这里每 10 ms 写一次 0，
-       *   会把 speed_brake_hold() 给的反向目标覆盖掉 ⇒ 现象就是"制动没作用"。*/
-      if (auto_owns_wheels()) return;
-      {
-        float cps = auto_drive_mps() * SPD_COUNTS_PER_MPS;
-        if (cps < 0.0f) cps = 0.0f;
-        speed_set_target(SPD_WHEEL_L, cps);
-        speed_set_target(SPD_WHEEL_R, cps);
-      }
       s_last_err = 0.0f;
+      s_lost_ms = 0U;
+      s_seen_ok = 0U;
+      s_white_ticks = 0U;
+      s_p4_on = 0U;
+      s_p4_damp = 0U;
+      s_p4_preb = 0U;
+      s_p4_cool = 0U;
       return;
     }
 

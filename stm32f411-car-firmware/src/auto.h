@@ -40,7 +40,5 @@ void        auto_set_dir(uint8_t right);     /* 绕行方向：1 = 往右绕（`
 uint8_t     auto_dir_right(void);
 void        auto_set_redo_max(uint8_t n);    /* 连续绕行护栏次数（`A R <n>`；0 = 关）*/
 uint8_t     auto_redo_max(void);
-float       auto_drive_mps(void);            /* 🔴 绕行直行段的目标速度：**巡线 freeze 分支必须用它** */
-uint8_t     auto_owns_wheels(void);          /* 🔴 1 = 正在制动，别写轮子目标（会把制动盖掉）*/
 
 #endif /* __AUTO_H */
