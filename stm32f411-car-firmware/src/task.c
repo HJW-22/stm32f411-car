@@ -59,11 +59,10 @@ static void task_enc(void) {
 static void task_esp(void) {
   esp_task();
 } /* WiFi 维护/重连（非阻塞）*/
-/* 🔴 2026-10-04 新增：ToF 单独一个任务（50 ms / 预算 3000 µs）。
- *    一次 poll ≈ 2.6 ms，放在这里记它自己的账，不再污染 10 ms 的 steer 环。*/
+/* ToF 独立轮询，只有数据就绪才读取完整测距结果。 */
 static void task_tof(void) {
   tof_poll();
-} /* VL53L1X 读数：走 I2C，50 ms 一次（传感器周期 100 ms）*/
+}
 static void task_imu(void) {
   imu_read();
 } /* BMI270 读取 + 航向积分（100 Hz）*/
@@ -396,8 +395,8 @@ sched_task_t g_tasks[] = {
      *    （实测 626 µs/次、10% 超预算）。ToF 独立轮询后，控制环只读缓存。
      *    剩下的开销只在"巡线真的在跑"时出现（8 路灰度 ADC ≈ 500 µs，属正常）。*/
     {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},      /* 100 Hz，巡线/转弯二选一 */
-    /* ToF 约每 40 ms 产生一帧，以 20 ms 周期检查就绪。 */
-    {"tof", task_tof, 20, 5000, 0, 0, 0, 0, 0, 0},
+    /* 短距周期 30 ms，长距周期 40 ms，每 10 ms 检查就绪。 */
+    {"tof", task_tof, 10, 5000, 0, 0, 0, 0, 0, 0},
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},         /* 避障状态机 */
     {"tune", task_tune, 20, 800, 0, 0, 0, 0, 0, 0},         /* 调参模式（默认关）*/
     {"deadzone", task_deadzone, 50, 400, 0, 0, 0, 0, 0, 0}, /* 死区自测（默认关）*/

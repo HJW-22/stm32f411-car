@@ -20,7 +20,7 @@
  *    前面加一段**制动**（反向出力吃前冲，和 P4 出线前制动同款）。
  *
  *  七段（+- 表示这一段的航向）：
- *      守候 ─障碍(连续3帧)─> ①制动(反向出力) ─停住─> ②转出 +45°(往右)
+ *      守候 ─障碍(连续两帧有效)─> ①制动(反向出力) ─停住─> ②转出 +45°(往右)
  *        ─到位─> ③斜行A 283mm(−45°) ─走够─> ④转回 45°(回到 0°，与赛道平行)
  *        ─到位─> ⑤直行B 420mm(0°，整车过障) ─走够─> ⑥拐回线 45°(+45°)
  *        ─到位─> ⑦斜行搜索 ─见线收角─> 跟线 ─跟稳─> ⑧交回巡线 ─> 守候
@@ -55,7 +55,8 @@
                                     *   283 × sin45° = **200 mm 横移**（够 142.5 的不碰线 + 余量）。*/
 #define AUTO_PARA_MM_DEF  420.0f   /* A T 处触发时的平行段基准，A F 可调。 */
 #define AUTO_DRIVE_V_DEF  0.25f    /* ③⑤⑦ 的默认直行速度（m/s）：`A S <m/s>` 可改。*/
-#define AUTO_CONFIRM_N    3U       /* 连续 N 帧 < 阈值才认"有障碍"（滤 TOF 偶发无效）*/
+#define AUTO_CONFIRM_N    2U       /* 两个连续有效的新帧低于阈值才制动 */
+#define AUTO_CONFIRM_MAX_GAP_MS 100U
 #define AUTO_PHASE_MAX_MS 6000U    /* 每段的兜底超时（转到/走到就提前结束）*/
 #define AUTO_HANDOFF_MS   300U     /* ⑧ 交回巡线后的静默期：这段时间不再看障碍，
                                     *   免得刚绕完（障碍还在旁边）立刻又触发一次。*/
@@ -91,6 +92,8 @@ static float    s_diag = AUTO_DIAG_MM_DEF;   /* `A E <mm>` 斜行段 */
 static float    s_para = AUTO_PARA_MM_DEF;   /* A T 对应的平行段基准（A F） */
 static float    s_reserve = AUTO_RESERVE_DEF_MM; /* 斜行前方余量（A B） */
 static uint8_t  s_hit = 0U;
+static uint32_t s_tof_seen;
+static uint32_t s_tof_seen_ms;
 static uint32_t s_t0  = 0U;
 static float    s_dist_mm = 0.0f;   /* 当前直行段已走距离 */
 static int8_t   s_dir = 1;          /* +1 往左绕 / −1 往右绕（`A X 1/0`）*/
@@ -127,6 +130,7 @@ void auto_init(void)
 
 void auto_enable(uint8_t on)
 {
+  if (on && !s_on) s_tof_seen = tof_frame_seq();
   s_on = on ? 1U : 0U;
   if (!s_on) {
     s_st = 0U; s_hit = 0U;
@@ -431,10 +435,15 @@ void auto_tick(void)
   ar = enc_take(ENC_C_AUTO, 1);
 
   switch (s_st) {
-    case 0U:   /* 守候：等障碍（多帧确认）*/
+    case 0U: { /* 守候：每个新的全视野结果只确认一次 */
+      uint32_t seq = tof_frame_seq();
+      if ((uint32_t)(now - s_tof_seen_ms) >= AUTO_CONFIRM_MAX_GAP_MS) s_hit = 0U;
+      if (seq == s_tof_seen) break;
+      if ((uint32_t)(seq - s_tof_seen) != 1U) s_hit = 0U;
+      s_tof_seen = seq;
+      s_tof_seen_ms = now;
       if (((mm = tof_read_mm()) != TOF_MM_INVALID) && (mm < s_thr)) {
-        if (s_hit < 255U) s_hit++;
-        if (s_hit < AUTO_CONFIRM_N) break;
+        if (++s_hit < AUTO_CONFIRM_N) break;
 
         /* 护栏：短时间内又绕 ⇒ "绕了也没用"（障碍太宽 / 两边都堵）。
          *   实测：左边柜子 + 右边电阻包时，车会在两条障碍之间无限来回绕。*/
@@ -466,6 +475,7 @@ void auto_tick(void)
         s_hit = 0U;
       }
       break;
+    }
 
     case 1U:   /* ① 制动并记录从触发起的前移 */
       s_route.brake_mm += forward_mm(al, ar);
@@ -541,7 +551,10 @@ void auto_tick(void)
       break;
 
     case 8U:   /* ⑧ 交回巡线：静默 AUTO_HANDOFF_MS 后回守候 */
-      if ((uint32_t)(now - s_t0) >= AUTO_HANDOFF_MS) s_st = 0U;
+      if ((uint32_t)(now - s_t0) >= AUTO_HANDOFF_MS) {
+        s_tof_seen = tof_frame_seq();
+        s_st = 0U;
+      }
       break;
 
     default:

@@ -4,7 +4,7 @@
  *
  *  初始化顺序照抄 ST 官方 SimpleRanging 例程：
  *    WaitDeviceBooted → DataInit → StaticInit → SetDistanceMode(LONG)
- *    → TimingBudget(33 ms) → InterMeasurementPeriod(40 ms) → StartMeasurement
+ *    → 配置短距或长距测量周期 → StartMeasurement
  *
  *  ⚠️ 之后每次取完数据必须 ClearInterruptAndStartMeasurement()，否则不会出下一帧。
  *  ⚠️ 全部用**非阻塞**接口（GetMeasurementDataReady），测距期间不阻塞主循环。
@@ -21,8 +21,10 @@
 #define TOF_XSHUT_L()       HAL_GPIO_WritePin(TOF_XSHUT_PORT, VL53_XSHUT_PIN, GPIO_PIN_RESET)
 #define TOF_XSHUT_H()       HAL_GPIO_WritePin(TOF_XSHUT_PORT, VL53_XSHUT_PIN, GPIO_PIN_SET)
 
-#define TOF_TIMING_BUDGET_US 33000U
-#define TOF_FRAME_PERIOD_MS  40U
+#define TOF_SHORT_BUDGET_US  20000U
+#define TOF_SHORT_PERIOD_MS  30U
+#define TOF_LONG_BUDGET_US   33000U
+#define TOF_LONG_PERIOD_MS   40U
 
 #define TOF_I2C_SCL_PIN     GPIO_PIN_8      /* PB8 */
 #define TOF_I2C_SDA_PIN     GPIO_PIN_9      /* PB9 */
@@ -33,6 +35,8 @@ static VL53L1_DEV        s_Dev = &s_dev;
 static uint8_t           s_online = 0;
 static uint8_t           s_status = 0xFF;
 static uint16_t          s_last_mm = TOF_MM_INVALID;
+static uint32_t          s_frame_seq;
+static uint8_t           s_short_mode = 1U;
 static uint8_t           s_roi_scan_enabled;
 
 enum { ROI_FULL, ROI_LEFT, ROI_CENTER, ROI_RIGHT, ROI_UNKNOWN };
@@ -51,6 +55,30 @@ static VL53L1_Error set_roi(uint8_t region)
     .BotRightY = 0U
   };
   return VL53L1_SetUserROI(s_Dev, &roi);
+}
+
+static void reset_ranging_cache(void)
+{
+  s_current_roi = ROI_FULL;
+  s_next_roi = ROI_FULL;
+  s_status = 0xFFU;
+  s_last_mm = TOF_MM_INVALID;
+}
+
+static VL53L1_Error start_ranging(uint8_t short_mode)
+{
+  const uint32_t budget = short_mode ? TOF_SHORT_BUDGET_US : TOF_LONG_BUDGET_US;
+  const uint32_t period = short_mode ? TOF_SHORT_PERIOD_MS : TOF_LONG_PERIOD_MS;
+  VL53L1_Error st = VL53L1_SetDistanceMode(s_Dev, short_mode ? VL53L1_DISTANCEMODE_SHORT
+                                                           : VL53L1_DISTANCEMODE_LONG);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetMeasurementTimingBudgetMicroSeconds(s_Dev, budget);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetInterMeasurementPeriodMilliSeconds(s_Dev, period);
+  if (st == VL53L1_ERROR_NONE) st = set_roi(ROI_FULL);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_StartMeasurement(s_Dev);
+  if (st == VL53L1_ERROR_NONE)
+    printf("TOF: VL53L1X 就绪（%s 模式 / %lu ms 预算 / %lu ms 周期）\r\n",
+           short_mode ? "SHORT" : "LONG", (unsigned long)(budget / 1000U), (unsigned long)period);
+  return st;
 }
 
 /* ---------------------------------------------------------------- I2C 总线恢复
@@ -198,6 +226,8 @@ void tof_init(void)
 {
   VL53L1_Error st;
 
+  s_online = 0U;
+  reset_ranging_cache();
   tof_xshut_init();
   tof_i2c_init();
 
@@ -219,10 +249,7 @@ void tof_init(void)
 
   st = VL53L1_DataInit(s_Dev);
   if (st == VL53L1_ERROR_NONE) st = VL53L1_StaticInit(s_Dev);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetDistanceMode(s_Dev, VL53L1_DISTANCEMODE_LONG);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetMeasurementTimingBudgetMicroSeconds(s_Dev, TOF_TIMING_BUDGET_US);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetInterMeasurementPeriodMilliSeconds(s_Dev, TOF_FRAME_PERIOD_MS);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_StartMeasurement(s_Dev);
+  if (st == VL53L1_ERROR_NONE) st = start_ranging(s_short_mode);
 
   if (st != VL53L1_ERROR_NONE) {
     printf("TOF: 初始化失败 (err=%d)\r\n", (int)st);
@@ -231,13 +258,32 @@ void tof_init(void)
   }
 
   s_online = 1;
-  printf("TOF: VL53L1X 就绪（LONG 模式 / %u ms 预算 / %u ms 周期）\r\n",
-         (unsigned)(TOF_TIMING_BUDGET_US / 1000U), (unsigned)TOF_FRAME_PERIOD_MS);
 }
 
 uint8_t tof_online(void) { return s_online; }
+uint8_t tof_short_mode(void) { return s_short_mode; }
+uint32_t tof_frame_seq(void) { return s_frame_seq; }
 
-/* 任务每 20 ms 检查一次就绪标志。只有传感器完成一帧才读结果，
+uint8_t tof_set_short_mode(uint8_t enabled)
+{
+  uint8_t short_mode = enabled != 0U;
+  if (!s_online) {
+    s_short_mode = short_mode;
+    tof_init();
+    return s_online;
+  }
+  if (short_mode == s_short_mode) return 1U;
+  if (VL53L1_StopMeasurement(s_Dev) != VL53L1_ERROR_NONE) return 0U;
+  reset_ranging_cache();
+  if (start_ranging(short_mode) != VL53L1_ERROR_NONE) {
+    tof_init();  /* 恢复切换前的模式 */
+    return 0U;
+  }
+  s_short_mode = short_mode;
+  return 1U;
+}
+
+/* 任务每 10 ms 检查一次就绪标志。只有传感器完成一帧才读结果，
  * 控制环和 D 命令从缓存取最近一次结果。 */
 void tof_poll(void)
 {
@@ -251,6 +297,7 @@ void tof_poll(void)
 
   if (VL53L1_GetRangingMeasurementData(s_Dev, &d) != VL53L1_ERROR_NONE) return;
   if (s_current_roi == ROI_FULL) {
+    s_frame_seq++;
     s_status = (uint8_t)d.RangeStatus;
     bb_record_tof(d.RangeMilliMeter, s_status);
     s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;

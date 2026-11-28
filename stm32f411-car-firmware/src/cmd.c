@@ -271,6 +271,7 @@ static void cmd_help(void) {
   printf("  M D     死区自测（⚠️ 轮子会转，先架空）；M ? = 全部子命令（可运行时改限幅/斜坡/转向环）\r\n");
   printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
   printf("  I       查看 IMU（姿态/航向/标定状态）· J C 标定 · J R 航向清零\r\n");
+  printf("  D M [0|1]  查/设 ToF 测距模式：长距 / 短距快测（停车后设置）\r\n");
   printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
   printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
   printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
@@ -441,8 +442,12 @@ void cmd_handle(char *s, uint8_t src) {
              *  ⚠️ 它和 `D`（测距）/ `D R`（重扫 I2C）共用字母，所以按"数到几个数字"分派：
              *     0 个数字 = 测距 · 只有 `R` = 重扫 I2C · **2 个数字 = 驾驶**。*/
   {
+    const char *args = s + 1;
     float g2[2];
-    int n = parse_floats(s + 1, g2, 2);
+    while (*args == ' ' || *args == '\t') args++;
+    /* 数值解析会把字母当成 0，先分派测距模式命令。 */
+    if (*args == 'M' || *args == 'm') goto do_diag;
+    int n = parse_floats(args, g2, 2);
 
     if (n >= 2) { /* ---- D <l> <r> 驾驶 ---- */
       float dl = clampf(g2[0], -CMD_DUTY_MAX, CMD_DUTY_MAX);
@@ -1017,6 +1022,29 @@ void cmd_handle(char *s, uint8_t src) {
     const char *p = s + 1;
     while ((*p == ' ') || (*p == '\t'))
       p++;
+
+    if (*p == 'M' || *p == 'm') {
+      do { p++; } while (*p == ' ' || *p == '\t');
+      if (*p != '\0') {
+        char mode = *p++;
+        while (*p == ' ' || *p == '\t') p++;
+        if ((mode != '0' && mode != '1') || *p != '\0') {
+          printf("ERR 用法: D M [0|1]\r\n");
+          break;
+        }
+        if (wd_power_on() || track_following() || auto_enabled() || turn_busy()) {
+          printf("ERR 请先停车并关闭自动避障，再切换 ToF 测距模式\r\n");
+          break;
+        }
+        if (!tof_set_short_mode(mode == '1')) {
+          printf("ERR ToF 测距模式切换失败（模块%s）\r\n", tof_online() ? "在线" : "未就绪");
+          break;
+        }
+      }
+      printf("OK  ToF 测距模式 %s（模块%s）\r\n", tof_short_mode() ? "SHORT" : "LONG",
+             tof_online() ? "在线" : "未就绪");
+      break;
+    }
 
     /* ----------------------------------------------------------------
      * D R：重新初始化 IMU + TOF

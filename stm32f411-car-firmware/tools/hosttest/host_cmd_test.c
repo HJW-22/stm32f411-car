@@ -58,6 +58,9 @@ uint16_t tof_range_status(void) { return 0; }
 void tof_init(void) {}
 void tof_dump_bus(void) {}
 int tof_read_mm_force(void) { return 0; }
+static uint8_t s_tof_short_mode = 1U;
+uint8_t tof_short_mode(void) { return s_tof_short_mode; }
+uint8_t tof_set_short_mode(uint8_t enabled) { s_tof_short_mode = enabled; return 1U; }
 static uint8_t s_roi_scan_enabled;
 void tof_set_roi_scan_enabled(uint8_t enabled) { s_roi_scan_enabled = enabled; }
 uint8_t tof_roi_scan_enabled(void) { return s_roi_scan_enabled; }
@@ -299,11 +302,19 @@ int main(void) {
   ck("A I 拒绝非 0/1 的数值", s_roi_scan_enabled);
   cmd("A I 0");
   ck("A I 0 关闭 ROI 记录", !s_roi_scan_enabled);
+  cmd("D M 0");
+  ck("D M 0 在驱动开启时拒绝切换模式", s_tof_short_mode == 1U && g_duty_l == 0.6f);
 
   g_last_cmd_ms = 0;
   cmd("D 0.00 0.00");
   ck("D 0 0（中位）**不喂**狗", g_last_cmd_ms == 0);
   ck("  两轮都归零了", g_duty_l == 0.0f && g_duty_r == 0.0f);
+  cmd("D M 0");
+  ck("D M 0 停车后切到长距，不喂狗", s_tof_short_mode == 0U && g_last_cmd_ms == 0);
+  cmd("D M");
+  ck("D M 只查询当前模式", s_tof_short_mode == 0U);
+  cmd("D M 1");
+  ck("D M 1 切回短距快测", s_tof_short_mode == 1U);
 
   g_last_cmd_ms = 0;
   cmd("X");

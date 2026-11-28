@@ -20,9 +20,12 @@
 
 void     tof_init(void);             /* I2C1 + XSHUT 复位 + ULD 初始化；失败不影响启动 */
 uint8_t  tof_online(void);           /* 1 = 初始化成功 */
-/* 🔴 2026-10-04 拆分：poll 走 I2C（由 50 ms 的 `tof` 任务调），read 只读缓存 */
+/* poll 由独立 ToF 任务执行，控制环只读缓存。 */
 void     tof_poll(void);
 uint16_t tof_read_mm(void);          /* 取最近一次有效距离（mm）；无效返回 TOF_MM_INVALID */
+uint32_t tof_frame_seq(void);       /* 全视野帧序号，包括无效帧 */
+uint8_t  tof_short_mode(void);
+uint8_t  tof_set_short_mode(uint8_t enabled);  /* 车静止时切换；失败返回 0 */
 uint16_t tof_read_mm_force(void);    /* 立刻 poll 一次再取。⚠️ 2026-10-10：**本项目里没有调用点**
                                       *    —— `D` 命令读的是 tof_read_mm() 的缓存，不是这个。留着备用。*/
 uint8_t  tof_range_status(void);     /* 最近一次的 RangeStatus（0 = 有效）*/
