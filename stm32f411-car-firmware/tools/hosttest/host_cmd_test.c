@@ -90,7 +90,7 @@ void sched_dump(void) {}
 void blackbox_cmd(char sub, float val) { (void)sub; (void)val; }
 void bb_dump(void) {}
 void bb_status(void) {}
-void bb_start(void) {}
+void bb_start_manual(void) {}
 void start_deadzone_sweep(void) {}
 void motor_apply(void) {}
 void motor_set(uint32_t a, uint32_t b, float d) { (void)a; (void)b; (void)d; }

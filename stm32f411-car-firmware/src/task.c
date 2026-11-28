@@ -136,6 +136,7 @@ static uint8_t wall_guard_tick(void) {
 
   if (mm < s_wall_mm) {
     s_wall_stop = 1U;
+    bb_record_wall(mm);
     track_follow(0); /* 先关巡线，别再往前拱 */
     if (auto_enabled()) auto_enable(0U);
     turn_stop();

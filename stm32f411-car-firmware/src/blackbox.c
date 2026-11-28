@@ -32,6 +32,7 @@
  */
 #include "blackbox.h"
 #include "board.h"
+#include "auto.h"
 #include "bsp.h"
 #include "speed.h"      /* speed_target/speed_actual/speed_output + SPD_WHEEL_L */
 #include "imu.h"        /* imu_heading / imu_yaw_rate（转弯模式要记）*/
@@ -53,6 +54,7 @@
  *    📌 别再手数：`tools/snapshot.py` 会按**对齐规则**自动算出 36 B 并写进
  *       `交接/现状-自动.md`。*/
 #define BB_CAP   2000U
+#define BB_EVENT_CAP 256U   /* 20 s 的 ToF 新帧和状态变化 */
 
 typedef struct {
   uint32_t t_ms;    /* 采样时刻（bsp_millis）*/
@@ -92,7 +94,19 @@ typedef struct {
   int16_t  odom_r_cm;
 } bb_sample_t;
 
+typedef struct {
+  uint32_t t_ms;
+  int16_t value;
+  uint8_t type;
+  uint8_t status;
+} bb_event_t;
+
 static bb_sample_t s_buf[BB_CAP];
+static bb_event_t s_events[BB_EVENT_CAP];
+static uint16_t s_event_n;
+static uint8_t s_event_full;
+static uint8_t s_manual;
+static int8_t s_last_auto_stage;
 static uint16_t    s_n;
 static uint8_t     s_on;
 static uint8_t     s_full;
@@ -105,16 +119,51 @@ void bb_start(void)
 {
   s_n    = 0U;
   s_full = 0U;
+  s_event_n = 0U;
+  s_event_full = 0U;
+  s_manual = 0U;
+  s_last_auto_stage = -2; /* 首个控制样本记录当前避障阶段 */
   s_on   = 1U;
   printf("BB: 开始记录（%u 条 @10 ms ≈ %.1f 秒）\r\n",
          (unsigned)BB_CAP, (double)BB_CAP * 0.01);
+}
+
+void bb_start_manual(void)
+{
+  bb_start();
+  s_manual = 1U;
+}
+
+void bb_start_turn(void)
+{
+  if (!s_manual) bb_start();
+}
+
+static void record_event(uint8_t type, int16_t value, uint8_t status)
+{
+  if (!s_on) return;
+  if (s_event_n >= BB_EVENT_CAP) {
+    s_event_full = 1U;
+    return;
+  }
+  s_events[s_event_n++] = (bb_event_t){bsp_millis(), value, type, status};
+}
+
+void bb_record_tof(int16_t distance_mm, uint8_t status)
+{
+  record_event('F', distance_mm, status);
+}
+
+void bb_record_wall(uint16_t distance_mm)
+{
+  record_event('W', (int16_t)distance_mm, 0U);
 }
 
 void bb_stop(void)
 {
   s_on = 0U;
   printf("BB: 停止，共 %u 条（%.2f 秒）%s\r\n",
-         (unsigned)s_n, (double)s_n * 0.01, s_full ? "  ⚠️ 缓冲已满，早期数据被覆盖" : "");
+         (unsigned)s_n, (double)s_n * 0.01, s_full ? "  ⚠️ 缓冲已满，已停止记录" : "");
 }
 
 void bb_record(void)
@@ -151,6 +200,12 @@ void bb_record(void)
   b->odom_r_cm = (int16_t)(odom_right_mm() / 10);
 
   s_n++;
+
+  int8_t stage = auto_stage();
+  if (stage != s_last_auto_stage) {
+    record_event('S', stage, 0U);
+    s_last_auto_stage = stage;
+  }
 }
 
 void bb_status(void)
@@ -160,11 +215,17 @@ void bb_status(void)
          (double)s_n * 0.01, s_full ? "  ⚠️ 已满" : "");
 }
 
+static void wait_for_tx_room(void)
+{
+  /* Wi-Fi 串口发送缓冲为 2 KB，逐行限流，避免倾倒丢字符。 */
+  while (bsp_tx6_pending() > 512U) {}
+}
+
 void bb_dump(void)
 {
   uint16_t i;
 
-  if (s_n == 0U) {
+  if (s_n == 0U && s_event_n == 0U) {
     printf("BB: 没有数据（先发 O 1 开始记录）\r\n");
     return;
   }
@@ -174,13 +235,7 @@ void bb_dump(void)
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
-    /* 🔴 流控：串口发送缓冲只有 2 KB，一次倾倒数 KB 必然溢出丢字符
-     *    （踩过：307 条只收到 97 条、最后一行断在 "BBBBBBBB…"）。
-     *    这里每写一行就等缓冲排空到 1/4 以下再写下一行。
-     *    倾倒总共也就一两秒，属于诊断路径，占住主循环可以接受。*/
-    while (bsp_tx6_pending() > 512U) {
-      /* 空转等中断把缓冲发出去（TXE 中断在后台干活）*/
-    }
+    wait_for_tx_room();
 
     printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
            (unsigned long)b->t_ms, (int)b->tgt, (int)b->act, (int)b->out,
@@ -189,5 +244,17 @@ void bb_dump(void)
            (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag,
            (int)b->odom_l_cm, (int)b->odom_r_cm);
   }
+  printf("BB: 事件 %u 条%s\r\n", (unsigned)s_event_n,
+         s_event_full ? "（缓冲已满，后续事件未记录）" : "");
+  for (i = 0U; i < s_event_n; i++) {
+    const bb_event_t *e = &s_events[i];
+    wait_for_tx_room();
+    if (e->type == 'F') {
+      printf("BF,%lu,%d,%u\r\n", (unsigned long)e->t_ms, (int)e->value, (unsigned)e->status);
+    } else {
+      printf("B%c,%lu,%d\r\n", (int)e->type, (unsigned long)e->t_ms, (int)e->value);
+    }
+  }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
+  if (!s_on) s_manual = 0U;
 }

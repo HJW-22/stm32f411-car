@@ -1094,7 +1094,7 @@ void cmd_handle(char *s, uint8_t src) {
     sub = parse_sub(s + 1, &val, 0);
 
     if (sub == '1')
-      bb_start();
+      bb_start_manual();
     else if (sub == '0')
       bb_stop();
     else if (sub == 'D' || sub == 'd')

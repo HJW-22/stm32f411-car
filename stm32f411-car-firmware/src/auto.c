@@ -104,6 +104,7 @@ void auto_enable(uint8_t on)
 }
 
 uint8_t  auto_enabled(void)      { return s_on; }
+int8_t   auto_stage(void)        { return s_on ? (int8_t)s_st : -1; }
 void     auto_set_speed(float mps){ if (mps < 0.05f) mps = 0.05f;
                                     if (mps > 1.20f) mps = 1.20f;
                                     s_v = mps; }

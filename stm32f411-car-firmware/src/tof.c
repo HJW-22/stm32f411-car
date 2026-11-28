@@ -10,6 +10,7 @@
  *  ⚠️ 全部用**非阻塞**接口（GetMeasurementDataReady），不要把主循环卡 50 ms。
  */
 #include "tof.h"
+#include "blackbox.h"
 #include "bsp.h"
 #include "vl53l1_api.h"
 #include "vl53l1_platform.h"
@@ -244,6 +245,7 @@ void tof_poll(void)
   VL53L1_ClearInterruptAndStartMeasurement(s_Dev);   /* 必须清，否则不出下一帧 */
 
   s_status  = (uint8_t)d.RangeStatus;
+  bb_record_tof(d.RangeMilliMeter, s_status);
   s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;
 }
 

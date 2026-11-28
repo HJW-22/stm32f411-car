@@ -489,6 +489,23 @@ def report(runs):
     print("                           末值超 ±32767 mm 就是 int16 绕回了，别再往上推")
 
 
+def latest_event_dump(lines):
+    """返回日志中最后一次完整倾倒的事件，跳过尚未倾倒完的记录。"""
+    latest = []
+    pending = None
+    for line in lines:
+        if re.search(r"\bBB: 共 \d+ 条", line):
+            pending = []
+        elif pending is not None:
+            if "BB: 倾倒完毕" in line:
+                latest, pending = pending, None
+            else:
+                match = re.search(r"\b(?:BB: 事件 .*|BF,\d+,-?\d+,\d+|B[SW],\d+,-?\d+)\s*$", line)
+                if match:
+                    pending.append(match.group(0).strip())
+    return latest
+
+
 def main():
     ap = argparse.ArgumentParser(description="黑匣子数据分析（100 Hz 逐周期）")
     ap.add_argument("log_pos", nargs="?", default=None,
@@ -496,11 +513,21 @@ def main():
     ap.add_argument("--log", default=None)
     ap.add_argument("--tail", type=int, default=6000)
     ap.add_argument("--csv", default=None)
+    ap.add_argument("--events", action="store_true", help="显示最近一次完整倾倒的测距和保护事件")
     args = ap.parse_args()
 
     log = args.log or args.log_pos or os.path.join(os.path.dirname(__file__), "web_debug.log")
 
-    rows = parse_bb(read_log(log, args.tail))
+    lines = read_log(log, args.tail)
+    if args.events:
+        events = latest_event_dump(lines)
+        if events:
+            print("\n".join(events))
+        else:
+            print(f"✗ 最近一次完整倾倒没有事件记录：{log}")
+        return
+
+    rows = parse_bb(lines)
     if not rows:
         print(f"✗ 没找到黑匣子数据（B,... 行）于 {log}")
         print("\n在车上这样操作：")

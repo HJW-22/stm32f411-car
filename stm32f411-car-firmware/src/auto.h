@@ -20,6 +20,7 @@
 void        auto_init(void);
 void        auto_enable(uint8_t on);
 uint8_t     auto_enabled(void);
+int8_t      auto_stage(void);                /* -1 关闭，0 守候，1–8 绕行阶段 */
 void        auto_set_speed(float mps);        /* 巡航速度（兼容旧 `A S`；本模块已不用）*/
 float       auto_speed(void);
 void        auto_set_threshold(uint16_t mm);  /* 避障阈值，默认 400 mm（实测量程 ≥800）*/

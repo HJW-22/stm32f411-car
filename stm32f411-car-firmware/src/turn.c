@@ -11,7 +11,7 @@
 #include "bsp.h"
 #include "imu.h"
 #include "speed.h"
-#include "blackbox.h"   /* bb_start()：每次转弯自动记 100 Hz 波形 */
+#include "blackbox.h"   /* 转向开始时按需自动开录 */
 #include <math.h>
 #include <stdio.h>
 
@@ -66,7 +66,7 @@ uint8_t turn_to(float delta_deg)
    *    只看"停稳后的终点误差"会把整个过冲/回摆过程漏掉（用户点破过）。
    *    黑匣子按 100 Hz 记航向/偏航率/输出，事后 O D 倒出来就能看到完整曲线。
    *    记录上限 20 秒，一次转弯远远用不完。*/
-  bb_start();
+  bb_start_turn();
 
   return 1;
 }
