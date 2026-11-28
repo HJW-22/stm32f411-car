@@ -107,8 +107,9 @@ GPIO_TypeDef *const BUZZER_PORT = NULL;
 const uint16_t BUZZER_PIN = 1U;
 
 /* ---- 各模块的"开关"：用真实现那套语义的最小版（测试里要能查到状态） ---- */
-void track_follow(uint8_t on) { (void)on; }
-uint8_t track_following(void) { return 0; }
+static uint8_t s_track_following;
+void track_follow(uint8_t on) { s_track_following = on != 0U; }
+uint8_t track_following(void) { return s_track_following; }
 void track_set_speed(float v) { (void)v; }
 float track_speed(void) { return 0.20f; }
 void track_set_gains(float kp, float kd) { (void)kp; (void)kd; }
@@ -152,6 +153,9 @@ void    auto_set_dir(uint8_t right) { (void)right; }
 uint8_t auto_dir_right(void) { return 1U; }
 float   auto_drive_mps(void) { return 0.0f; }
 uint8_t auto_owns_wheels(void) { return 0U; }
+static uint8_t s_track_p4_enabled;
+void    track_p4_enable(uint8_t on) { s_track_p4_enabled = on != 0U; }
+uint8_t track_p4_enabled(void) { return s_track_p4_enabled; }
 void    track_p4_set(float a, float b, uint8_t c, float d) { (void)a; (void)b; (void)c; (void)d; }
 void    track_p4_get(float *a, float *b, uint8_t *c, float *d) { if (a) *a = 0.13f; if (b) *b = 0.11f; if (c) *c = 3U; if (d) *d = 100.0f; }
 void    track_p4_stats(uint32_t *a, uint32_t *b) { if (a) *a = 0U; if (b) *b = 0U; }
@@ -548,6 +552,19 @@ int main(void) {
     cmd("X");
     failsafe_clear_lock();
   }
+
+  printf("\n=== 11. P4 自旋开关\n");
+  cmd("M N 1");
+  ck("M N 1 开启自旋找线", track_p4_enabled());
+  cmd("M N");
+  cmd("M N 2");
+  ck("查询和无效参数保留开关状态", track_p4_enabled());
+  track_follow(1U);
+  cmd("M N 0");
+  ck("巡线中拒绝切换", track_p4_enabled());
+  track_follow(0U);
+  cmd("M N 0");
+  ck("停车后 M N 0 关闭自旋找线", !track_p4_enabled());
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;

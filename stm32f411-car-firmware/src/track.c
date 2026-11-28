@@ -205,6 +205,8 @@ static float    s_p4_maxdeg = TRK_P4_MAX_DEG;       /* 转过这么多度还没�
 static uint32_t s_p4_ok;                            /* 找回成功次数（累计；Q/工具用）*/
 static uint32_t s_p4_fail;                          /* 放弃次数（转到上限）*/
 static uint32_t s_lost_ms = 0;
+static uint8_t  s_p4_enabled;                    /* 默认关闭自旋找线，可用 M N 开启 */
+static uint8_t  s_white_ticks;                   /* 禁用自旋时连续全白的拍数 */
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
 #define TRK_STEER_MAX_DEF   0.18f    /* 转向量限幅（m/s）—— **现在默认跟基础速度成比例**，
@@ -349,6 +351,7 @@ void track_follow(uint8_t on)
     s_err_f = 0.0f;
     s_steer_prev = 0.0f;
     s_lost_ms = 0;
+    s_white_ticks = 0U;
     s_t_last = bsp_millis();
     /* 🔴 跑圈结束时重新起跑 ⇒ 计数清零（见 s_cross）。
      *    ⚠️ 故意**不用里程**判"跑完一圈"：脱线找回要后退/转向、避障要绕路，
@@ -448,6 +451,9 @@ uint8_t track_cross_stop(void)          { return s_cross_stop; }
  *   为什么要能读：这几个值是"0.45 实跑完赛"实测定的，可信前**外部一行都看不见** ——
  *   `tools/laplog.py` 的 q_p4() 一直在等 Q 里的一行 `P4 脱线找回 找到=… 失败=…`，
  *   以前**永远等不到**（每次都报 None），那个解析器是死的。*/
+void track_p4_enable(uint8_t on) { s_p4_enabled = on != 0U; }
+uint8_t track_p4_enabled(void) { return s_p4_enabled; }
+
 void track_p4_set(float spin, float spin1, uint8_t damp_ticks, float max_deg)
 {
   if (spin  < 0.05f) spin  = 0.05f;
@@ -623,6 +629,18 @@ void track_tick(void)
       }
       s_last_err = 0.0f;
       return;
+    }
+
+    if (!s_p4_enabled) {
+      if (s_lost) {
+        /* 短毛刺期间保留上一拍轮速。全白连续 3 拍则结束巡线。 */
+        if (++s_white_ticks >= 3U) {
+          track_follow(0U);
+          printf("TRK: 连续 3 拍全白，自旋找线关闭，已停车\r\n");
+        }
+        return;
+      }
+      s_white_ticks = 0U;
     }
 
     /* 🔴 乙：P4 冷却倒计时（每拍减 10 ms；只在冷却期结束时归零）。
