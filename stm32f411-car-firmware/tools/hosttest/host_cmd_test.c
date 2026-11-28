@@ -161,6 +161,9 @@ static track_loss_mode_t s_test_loss_mode = TRK_LOSS_SWAY;
 static float s_test_sway_angle = 12.0f, s_test_sway_ratio = 0.50f;
 void track_set_loss_mode(track_loss_mode_t mode) { s_test_loss_mode = mode; }
 track_loss_mode_t track_loss_mode(void) { return s_test_loss_mode; }
+static uint8_t s_test_spin_ticks = 3U;
+void track_set_spin_lost_ticks(uint8_t ticks) { s_test_spin_ticks = ticks; }
+uint8_t track_spin_lost_ticks(void) { return s_test_spin_ticks; }
 void track_set_sway(float angle, float ratio) { s_test_sway_angle = angle; s_test_sway_ratio = ratio; }
 void track_get_sway(float *angle, float *ratio) { *angle = s_test_sway_angle; *ratio = s_test_sway_ratio; }
 void    track_p4_set(float a, float b, uint8_t c, float d) { (void)a; (void)b; (void)c; (void)d; }
@@ -573,6 +576,10 @@ int main(void) {
   cmd("M N 0");
   ck("停车后 M N 0 关闭自旋找线", track_loss_mode() == TRK_LOSS_STOP);
 
+  cmd("M N 1 5");
+  ck("M N 1 5 修改自旋确认拍数", track_loss_mode() == TRK_LOSS_SPIN && track_spin_lost_ticks() == 5U);
+  cmd("M N 1 2.5");
+  ck("拒绝非整数拍数", track_spin_lost_ticks() == 5U);
   cmd("M N 2");
   ck("M N 2 开启摆动找线", track_loss_mode() == TRK_LOSS_SWAY);
   cmd("M H 15 0.60");

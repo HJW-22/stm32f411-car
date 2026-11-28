@@ -207,6 +207,7 @@ static uint32_t s_p4_fail;                          /* 放弃次数（转到上�
 static uint32_t s_lost_ms = 0;
 static track_loss_mode_t s_loss_mode = TRK_LOSS_SWAY;
 static uint8_t  s_white_ticks;
+static uint8_t  s_spin_lost_ticks = 3U;  /* M N 1 [拍数] */
 static float    s_sway_angle = 12.0f;              /* M H：相对丢线时航向的摆角 */
 static float    s_sway_speed_ratio = 0.50f;        /* 相对于当前巡线基础速度 */
 static uint32_t s_sway_start;
@@ -460,6 +461,8 @@ uint8_t track_cross_stop(void)          { return s_cross_stop; }
  *   以前**永远等不到**（每次都报 None），那个解析器是死的。*/
 void track_set_loss_mode(track_loss_mode_t mode) { s_loss_mode = mode; }
 track_loss_mode_t track_loss_mode(void) { return s_loss_mode; }
+void track_set_spin_lost_ticks(uint8_t ticks) { s_spin_lost_ticks = ticks; }
+uint8_t track_spin_lost_ticks(void) { return s_spin_lost_ticks; }
 
 void track_set_sway(float angle_deg, float speed_ratio)
 {
@@ -723,6 +726,17 @@ void track_tick(void)
       s_p4_damp--;
       if (s_p4_damp > 0U) return;    /* 还有阻尼拍 ⇒ 本拍不跑巡线 */
       speed_brake(0);                /* 最后一拍：关制动，落下去交回巡线 */
+    }
+
+    if (s_loss_mode == TRK_LOSS_SPIN && s_p4_on == 0U) {
+      if (!s_lost) {
+        s_white_ticks = 0U;
+      } else {
+        if (s_white_ticks < s_spin_lost_ticks) s_white_ticks++;
+        /* 短暂全白沿用上一拍轮速，达到拍数后才启动原 P4。 */
+        if (s_white_ticks < s_spin_lost_ticks || s_p4_cool > 0U) return;
+        s_white_ticks = 0U;
+      }
     }
 
     /* 🔴🔴 丢线检测**提到最前面、每拍都跑**（2026-10-06 修的 bug）：

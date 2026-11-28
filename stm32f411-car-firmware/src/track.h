@@ -60,6 +60,8 @@ typedef enum {
 } track_loss_mode_t;
 void   track_set_loss_mode(track_loss_mode_t mode);
 track_loss_mode_t track_loss_mode(void);
+void   track_set_spin_lost_ticks(uint8_t ticks);
+uint8_t track_spin_lost_ticks(void);
 void   track_set_sway(float angle_deg, float speed_ratio);
 void   track_get_sway(float *angle_deg, float *speed_ratio);
 void   track_p4_set(float spin_mps, float spin_s1_mps, uint8_t damp_ticks, float max_deg);
