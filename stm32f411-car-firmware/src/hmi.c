@@ -43,8 +43,11 @@ uint16_t hmi_key_raw(void)
   if (HAL_ADC_ConfigChannel(&hadc1, &ch) != HAL_OK) return 4095U;
 
   for (int i = 0; i < 3; i++) {
-    HAL_ADC_Start(&hadc1);
-    HAL_ADC_PollForConversion(&hadc1, 10);
+    if (HAL_ADC_Start(&hadc1) != HAL_OK) return 4095U;
+    if (HAL_ADC_PollForConversion(&hadc1, 10) != HAL_OK) {
+      HAL_ADC_Stop(&hadc1);
+      return 4095U;
+    }
     v[i] = (uint16_t)HAL_ADC_GetValue(&hadc1);
     HAL_ADC_Stop(&hadc1);
   }

@@ -329,7 +329,7 @@ void race_odom_reset(void)
 
 void race_key(uint8_t key)
 {
-  if ((key != KEY1 && key != KEY2 && key != KEY3) || s_running) return;
+  if ((key != KEY1 && key != KEY2 && key != KEY4) || s_running) return;
   if (!stationary()) {
     s_status = "HOLD STILL";
     return;
@@ -352,7 +352,7 @@ void race_key(uint8_t key)
     s_ready = (error == NULL);
     if (s_ready && failsafe_locked()) failsafe_release();
     if (s_ready) error = prepared_error();
-    s_status = error != NULL ? error : "READY";
+    s_status = error != NULL ? error : "READY KEY4";
     return;
   }
   if (!s_ready) {
@@ -397,7 +397,7 @@ void race_tick(void)
       const char *error = prepared_error();
       if (!stationary()) s_status = "HOLD STILL";
       else if (error != NULL) s_status = error;
-      else s_status = s_start_line_missing ? "NO LINE" : "READY";
+      else s_status = s_start_line_missing ? "NO LINE" : "READY KEY4";
     }
     return;
   }
