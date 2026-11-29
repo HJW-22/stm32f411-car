@@ -33,6 +33,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, 'web')
+FIELD_RECORD_DIR = os.path.abspath(os.path.join(HERE, '..', '..', '记录'))
+FIELD_RECORD_NAME = re.compile(r'\d{4}-\d{2}-\d{2}-赛道实测\.md')
 LOG_FILE = os.path.join(HERE, 'web_debug.log')
 
 CAR_PORT = 8080          # 小车连过来的端口（与 pc_tcp.py 一致，两者不能同时开）
@@ -460,6 +462,24 @@ class Handler(BaseHTTPRequestHandler):
     # ---------------------------------------------------------------- GET
     def do_GET(self):
         path, _, query = self.path.partition('?')
+
+        if path == '/field-profile':
+            try:
+                with os.scandir(FIELD_RECORD_DIR) as entries:
+                    name = max((entry.name for entry in entries
+                                if FIELD_RECORD_NAME.fullmatch(entry.name)
+                                and entry.is_file(follow_symlinks=False)), default=None)
+                if not name:
+                    raise FileNotFoundError
+                with open(os.path.join(FIELD_RECORD_DIR, name), encoding='utf-8-sig') as record:
+                    profile = {'name': name, 'markdown': record.read()}
+                self._send(200, 'application/json; charset=utf-8',
+                           json.dumps(profile, ensure_ascii=False).encode('utf-8'))
+            except FileNotFoundError:
+                self._send(404, 'text/plain; charset=utf-8', '仓库没有赛道实测记录'.encode())
+            except (OSError, UnicodeError):
+                self._send(500, 'text/plain; charset=utf-8', '赛道实测记录无法读取'.encode())
+            return
 
         # 🔴 2026-10-04：页面拆成两个文件（仪表盘 index.html / 调参台 tune.html）。
         #    ⚠️ 白名单：只服务 WEB_DIR 下的这几个名字，别让它变成任意文件读取。
