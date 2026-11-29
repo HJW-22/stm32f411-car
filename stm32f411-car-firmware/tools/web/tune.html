@@ -267,6 +267,11 @@ table.t th{color:var(--dim);font-weight:400}
           <button id="track_on" class="success" aria-label="G 1 开始巡线" title="发 G 1（车会立刻跑）">开始巡线</button>
           <button id="track_off" class="danger" aria-label="G 0 停巡线" title="发 G 0">停止巡线</button>
         </div>
+        <div class="btnrow" style="margin-top:8px">
+          <label>压线 ADC 阈值 <input type="number" id="track_adc_threshold" min="1" max="4094" step="1" value="250" required></label>
+          <button id="track_adc_apply">应用 ADC 阈值</button>
+          <button id="track_adc_read">读取 ADC 阈值</button>
+        </div>
         <div class="ack" id="ack_trk">—</div>
       </div>
 
@@ -757,6 +762,11 @@ $('apply_trk2').onclick = () => {
   logLine('sys', `已下发：${cmds.join(' · ')}`);
 };
 $('track_on').onclick = () => { if (confirm(`开始巡线：基础速度 ${pv('tbase')} m/s。车会立刻跑！`)) send('G 1', 'ack_trk'); };
+$('track_adc_apply').onclick = () => {
+  const threshold = $('track_adc_threshold');
+  if (threshold.reportValidity()) send(`G T ${threshold.valueAsNumber}`, 'ack_trk');
+};
+$('track_adc_read').onclick = () => send('G T', 'ack_trk');
 $('track_off').onclick = () => send('G 0', 'ack_trk');
 
 // ---- 防撞

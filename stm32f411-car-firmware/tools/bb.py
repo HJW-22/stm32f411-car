@@ -88,6 +88,7 @@ BB_RE = re.compile(
     r'(?:RX\s+)?B,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)'
     r'(?:,(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)'
     r'(?:,(-?\d+),(-?\d+))?'
+    r'(?:,(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+))?'
     r'(?:,[-0-9,]*)?'          # 未来新增列（不解析，吞掉不炸）
     r')?'
     # ⚠️ 这里**故意不加 `$` 锚定行尾**：旧版正则是无锚的 `search`，
@@ -99,16 +100,16 @@ BB_RE = re.compile(
 
 # 尾组字段名，按固件列序（少了就补 0）
 _FIELD_TAIL = ('hdg10', 'yaw10', 'turn', 'trkErr', 'trkSteer', 'trkBits',
-               'tag', 'odomL_cm', 'odomR_cm')
-# 全部 16 个数字字段（含核心 7 个），用于 namedtuple 与 CSV 表头
+               'tag', 'odomL_cm', 'odomR_cm', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8')
+# 所有固件字段，用于 namedtuple 与 CSV 表头
 _FIELD_ALL = ('t_ms', 'tgt', 'act', 'out', 'err', 'actR', 'outR') + _FIELD_TAIL
 
-# 元组里额外那个 has_tail 标记的下标（= 16 个字段之后）
+# 元组里额外那个 has_tail 标记在固件字段之后
 _TAIL_FLAG_IDX = len(_FIELD_ALL)
 
 
 class BBRow(tuple):
-    """一条黑匣子记录：16 个固件字段 + 1 个解析标记，字段名见 _FIELD_ALL。
+    """一条黑匣子记录：固件字段 + 1 个解析标记，字段名见 _FIELD_ALL。
 
     用命名元组而不是裸 tuple：列序一变，`r[11]` 这种下标错得很隐蔽
     （上次扩列就是这么错过去的）。这里写 `r.trkSteer` 就不会串位。
@@ -135,7 +136,7 @@ class BBRow(tuple):
 
     @property
     def fields(self):
-        """只要 16 个固件字段（导出 CSV 用，不含 has_tail 标记）"""
+        """固件字段（导出 CSV 用，不含 has_tail 标记）"""
         return tuple(self[:_TAIL_FLAG_IDX])
 
     # ---- 换算后的物理量（列表里存的是原始整数） ----
@@ -168,12 +169,12 @@ class BBRow(tuple):
 
 
 def parse_line(ln):
-    """解析一行，失败返回 None。兼容 8 / 15 / 17 列的老数据。
+    """解析一行，失败返回 None。兼容 8 / 15 / 17 列的老数据和 25 列的八路 ADC 记录。
 
     ⚠️ 用"捕获组**个数**"判断有没有扩展列，不要用"值是不是 None / 0"：
        值可能是合法的 0（tag=0 就是第一组），拿值当结构判断迟早错。
        这里尾组是**一个整体可选组**，老数据缺席时对应捕获组为 None，
-       按"非 None 的个数"就能判出 8 / 15 / 17 列。
+       按"非 None 的个数"区分记录格式。
     """
     m = BB_RE.search(ln)
     if not m:

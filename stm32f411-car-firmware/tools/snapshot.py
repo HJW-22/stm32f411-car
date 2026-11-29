@@ -221,10 +221,11 @@ def main():
     # ⚠️ 字段数按**分号**数（有一行写两个字段），并且**不打印行内容**
     #    —— 那个结构体的注释里有 U+2212（真减号），在某些控制台编码下会直接崩。
     # ⚠️⚠️ 关键：**字段累加 ≠ sizeof**！uint32_t 要求 4 字节对齐 ⇒ 尾部补 padding。
-    #    这个数被算错过两次（"16 B/32 KB" → "34 B/66 KB"），正确的是 **36 B / 70 KB**
-    #    —— 也就是 `sizeof(bb_sample_t)`。所以这里按对齐算，不按累加算。
+    #    按 `sizeof(bb_sample_t)` 算，数组也计入。
     i_cap, v_cap = define_num(bb, 'BB_CAP')
     _sizes = {'uint32_t': 4, 'uint16_t': 2, 'int16_t': 2, 'int8_t': 1, 'uint8_t': 1}
+    _, channels_define = define_num(read_src('track.h'), 'TRK_CHANNELS')
+    _array_sizes = {'TRK_CHANNELS': int(num_of(channels_define) or 0)}
     _fields = []
     inside = False
     for ln in bb:
@@ -237,12 +238,12 @@ def main():
             continue
         # 先剥掉块注释，再匹配"类型 名字;"（一行可能有多个字段）
         clean_ln = re.sub(r'/\*.*?\*/', '', ln)
-        for t, _n in re.findall(r'\b(uint32_t|uint16_t|int16_t|int8_t|uint8_t)\s+(\w+)\s*;', clean_ln):
-            _fields.append(t)
+        for t, dim in re.findall(r'\b(uint32_t|uint16_t|int16_t|int8_t|uint8_t)\s+\w+(?:\[(\w+)\])?\s*;', clean_ln):
+            count = int(dim) if dim.isdigit() else _array_sizes[dim] if dim else 1
+            _fields.extend([t] * count)
     _sum = sum(_sizes.get(t, 0) for t in _fields)
     _align = max((_sizes.get(t, 1) for t in _fields), default=1)
     bb_bytes = (_sum + _align - 1) // _align * _align      # sizeof 口径（含尾部 padding）
-    n_int16 = sum(1 for t in _fields if 'int16' in t)
     bb_cap_n = int(num_of(v_cap) or 0)
     bb_kb = bb_cap_n * bb_bytes // 1024
 
@@ -382,7 +383,7 @@ def main():
     L.append('| 项 | 值 | 位置 |')
     L.append('|---|---|---|')
     L.append(f'| 容量 | `{clean(v_cap)}` 条 × 10 ms = 20 秒 @100 Hz | {at(i_cap, "blackbox.c ")} |')
-    L.append(f'| 每条字节数 | **{bb_bytes} B**（1×uint32 + {n_int16}×int16）⇒ 静态 **{bb_kb} KB** | `bb_sample_t` |')
+    L.append(f'| 每条字节数 | **{bb_bytes} B**（含对齐）⇒ 静态 **{bb_kb} KB** | `bb_sample_t` |')
     L.append(f'| 版本指纹（`Q` 末行）| `{v_fp}` | {at(i_fp, "cmd.c ")} |')
     L.append('')
     L.append(f'**任务表 `g_tasks[]`（共 {len(tasks)} 个，顺序 = 执行顺序）**：\n')

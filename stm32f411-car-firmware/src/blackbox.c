@@ -41,18 +41,7 @@
 #include "odom.h"       /* 🔴 P1：里程（odom_left_mm / odom_right_mm）*/
 #include <stdio.h>
 
-/* 2000 条 × 10 ms = 完整 20 秒 @100 Hz。
- * 每条 **36 字节**（`sizeof(bb_sample_t)`）⇒ 静态 **70 KB**（RAM 128 KB，够；
- * 但这是最大的一块，见 TFT 资源账）。
- * ⚠️ 这个数被算错过两次，记在这里免得再来一次：
- *    字段是 `uint32_t t_ms` + **15** 个 `int16_t`（tgt/act/out/err/act_r/out_r/heading/
- *    yawrate/turn/trk_err/trk_steer/trk_bits/tag/odom_l_cm/odom_r_cm）
- *    ⇒ 字段累加 = 4 + 30 = **34 B**，但因为 uint32 要求 4 字节对齐，
- *      **编译器实际的 `sizeof` = 36 B**（尾部补 2 B padding）。
- *    ✅ **对外一律用 36 B / 70 KB**（那是 `sizeof` 的口径，也是 RAM 账的口径）；
- *       34 B 只是"字段累加"，**不要**拿它算内存。
- *    📌 别再手数：`tools/snapshot.py` 会按**对齐规则**自动算出 36 B 并写进
- *       `交接/现状-自动.md`。*/
+/* 2000 条 × 10 ms = 20 秒。每条 44 字节，含 8 路 ADC 高 8 位和 2 字节对齐填充。 */
 #define BB_CAP   2000U
 #define BB_EVENT_CAP 640U   /* 20 s 内约 500 帧 ToF，另留空间记录状态变化 */
 
@@ -92,6 +81,7 @@ typedef struct {
                          *    原因：int16 按 mm 存到 ±32.8 m 就静默绕回；
                          *    换成 cm 后量程 ±327 m，列数与结构体大小都不变。*/
   int16_t  odom_r_cm;
+  uint8_t  track_adc[TRK_CHANNELS];  /* X1…X8 的 ADC 高 8 位 */
 } bb_sample_t;
 
 typedef struct {
@@ -205,6 +195,7 @@ void bb_record(void)
   b->trk_err   = (int16_t)(track_last_error() * 1000.0f);
   b->trk_steer = (int16_t)(track_last_steer() * 1000.0f);
   b->trk_bits  = (int16_t)track_bitmap();
+  track_adc_snapshot(b->track_adc);
   b->tag       = s_tag;
   /* P1 里程：累计值（从 O M 清零起），最后一行的值就是总里程 */
   b->odom_l_cm = (int16_t)(odom_left_mm() / 10);   /* mm → cm，见结构体里的说明 */
@@ -242,18 +233,22 @@ void bb_dump(void)
   }
 
   printf("BB: 共 %u 条\r\n", (unsigned)s_n);
-  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_cm,odomR_cm\r\n");
+  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_cm,odomR_cm,x1,x2,x3,x4,x5,x6,x7,x8（ADC / 16）\r\n");
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
     wait_for_tx_room();
 
-    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u\r\n",
            (unsigned long)b->t_ms, (int)b->tgt, (int)b->act, (int)b->out,
            (int)b->err, (int)b->act_r, (int)b->out_r,
            (int)b->heading, (int)b->yawrate, (int)b->turn,
            (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag,
-           (int)b->odom_l_cm, (int)b->odom_r_cm);
+           (int)b->odom_l_cm, (int)b->odom_r_cm,
+           (unsigned)b->track_adc[0], (unsigned)b->track_adc[1],
+           (unsigned)b->track_adc[2], (unsigned)b->track_adc[3],
+           (unsigned)b->track_adc[4], (unsigned)b->track_adc[5],
+           (unsigned)b->track_adc[6], (unsigned)b->track_adc[7]);
   }
   printf("BB: 事件 %u 条%s\r\n", (unsigned)s_event_n,
          s_event_full ? "（缓冲已满，后续事件未记录）" : "");

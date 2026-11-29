@@ -27,7 +27,7 @@
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
 #define TRK_SETTLE_US     60U       /* 通道切换后的稳定等待（教程要求 ≥50 µs）*/
-#define TRK_DARK_MIN      250.0f    /* 单通道至少要比"白"高/低这么多才算压线 */
+#define TRK_DARK_MIN      250U      /* 极性归一后，巡线和回线共用的默认门槛 */
 
 /* 🔴 极性：2026-10-02 实测**本模块是「黑线 = 高电平」**——
  *    X4/X5 压在黑胶带上读到 4030，其余 6 路压在白瓷砖上读到 ~145。
@@ -43,6 +43,7 @@ static const float s_w[TRK_CHANNELS] = {
 };
 
 static uint16_t s_v[TRK_CHANNELS];
+static uint8_t s_adc_snapshot[TRK_CHANNELS];
 /* 🔴 2026-10-02 调参（解决"画龙"）：本模块是**数字量**输出，偏差只能取
  *    0 / ±0.143 / ±0.429 / ±0.714 / ±1.0 这几个台阶值，是**跳变**的。
  *    用大 kp 直接放大台阶 → 车左右摆（实测 X1~X8 依次闪）。
@@ -70,6 +71,8 @@ static float    s_last_err = 0.0f;
 static int8_t   s_last_dir = 1;
 static uint8_t  s_lost = 0;
 static uint8_t  s_pressed = 0;
+static uint8_t  s_bitmap = 0;
+static uint16_t s_adc_threshold = TRK_DARK_MIN;
 
 /* ---------------------------------------------------------------- 跑完一圈：数黑色横带
  *  闭环赛道上，一圈会遇到 4 条"黑横带"（8 路全黑）：
@@ -346,8 +349,10 @@ float track_error(const uint16_t *v)
 {
   float sum = 0.0f, wsum = 0.0f;
   uint8_t pressed = 0;
+  uint8_t bits = 0;
 
   for (uint8_t i = 0; i < TRK_CHANNELS; i++) {
+    s_adc_snapshot[i] = (uint8_t)(v[i] >> 4);
 #if TRK_BLACK_IS_HIGH
     float dark = (float)v[i];                    /* 黑线 -> 数值高 */
 #else
@@ -355,10 +360,14 @@ float track_error(const uint16_t *v)
 #endif
     sum  += dark;
     wsum += dark * s_w[i];
-    if (dark > TRK_DARK_MIN) pressed++;
+    if (dark > s_adc_threshold) {
+      pressed++;
+      bits |= (uint8_t)(1U << i);
+    }
   }
 
   s_pressed = pressed;
+  s_bitmap = bits;
   /* 8 路都没有压线 = 丢线（注意要按 pressed 判，不能按 sum 判：
    * 全白时每路 ~145，sum ≈ 1160 并不小）*/
   if (pressed == 0) { s_lost = 1; return 0.0f; }
@@ -628,15 +637,15 @@ void track_resume_after_avoidance(float steer)
 
 uint8_t track_bitmap(void)
 {
-  uint8_t bm = 0;
-  for (uint8_t i = 0; i < TRK_CHANNELS; i++) {
-#if TRK_BLACK_IS_HIGH
-    if (s_v[i] > 3000U) bm |= (uint8_t)(1U << i);
-#else
-    if (s_v[i] < 1000U) bm |= (uint8_t)(1U << i);
-#endif
-  }
-  return bm;
+  return s_bitmap;
+}
+
+void track_set_adc_threshold(uint16_t threshold) { s_adc_threshold = threshold; }
+uint16_t track_adc_threshold(void) { return s_adc_threshold; }
+
+void track_adc_snapshot(uint8_t *values)
+{
+  for (unsigned i = 0; i < TRK_CHANNELS; ++i) values[i] = s_adc_snapshot[i];
 }
 
 static uint8_t sway_tick(uint32_t now, float err)
