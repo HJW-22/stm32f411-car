@@ -54,6 +54,8 @@ static uint32_t s_last_tick, s_last_motion, s_started, s_elapsed;
 static uint32_t s_live_mmps, s_peak_mmps;
 static uint16_t s_stages[10];
 static int8_t s_stage = -1;
+static uint8_t s_result_crosses, s_result_cross_target;
+static uint16_t s_result_recovery[3];
 
 static uint32_t profile_checksum(const profile_record_t *record)
 {
@@ -420,6 +422,11 @@ void race_tick(void)
   if (!track_following()) {
     s_running = 0U;
     s_result = 1U;
+    s_result_crosses = track_cross_count();
+    s_result_cross_target = track_cross_stop();
+    s_result_recovery[TRK_LOSS_STOP] = track_recovery_entries(TRK_LOSS_STOP);
+    s_result_recovery[TRK_LOSS_SPIN] = track_recovery_entries(TRK_LOSS_SPIN);
+    s_result_recovery[TRK_LOSS_SWAY] = track_recovery_entries(TRK_LOSS_SWAY);
     if (track_finished()) s_status = "FINISH";
     else if (wall_stopped()) s_status = "ABORT WALL";
     else if (strcmp(s_status, "RUN") == 0) s_status = "ABORT";
@@ -427,16 +434,20 @@ void race_tick(void)
   }
 }
 
-#define LCD_LINES 10U
-#define LCD_COLUMNS 20U
-#define LCD_ROW_PIXELS (LCD_COLUMNS * 12U)
-#define GLYPH_ROWS 14U
-#define LCD_LINE_PITCH 22U
+#define LCD_LINES 9U
+#define LCD_COLUMNS 2U
+#define LCD_CELLS (LCD_LINES * LCD_COLUMNS)
+#define LCD_TEXT_BYTES 48U
+#define LCD_CELL_WIDTH 144U
+#define LCD_COLUMN_GAP 12U
+#define GLYPH_ROWS 16U
+#define LCD_LINE_PITCH 25U
 #define LCD_TEXT_HEIGHT ((LCD_LINES - 1U) * LCD_LINE_PITCH + GLYPH_ROWS)
-#define LCD_TEXT_X ((TFT_W - LCD_ROW_PIXELS) / 2U)
+#define LCD_TEXT_WIDTH (LCD_CELL_WIDTH * LCD_COLUMNS + LCD_COLUMN_GAP)
+#define LCD_TEXT_X ((TFT_W - LCD_TEXT_WIDTH) / 2U)
 #define LCD_TEXT_Y ((TFT_H - LCD_TEXT_HEIGHT) / 2U)
 
-_Static_assert(LCD_ROW_PIXELS <= TFT_W && LCD_TEXT_HEIGHT <= TFT_H, "Race display fits the panel");
+_Static_assert(LCD_TEXT_WIDTH <= TFT_W && LCD_TEXT_HEIGHT <= TFT_H, "Race display fits the panel");
 
 static const uint8_t s_font['Z' - ' ' + 1][7] = {
   ['0' - ' '] = {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E},
@@ -480,11 +491,15 @@ static const uint8_t s_font['Z' - ' ' + 1][7] = {
   ['-' - ' '] = {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00},
   [':' - ' '] = {0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00},
 };
-static char s_wanted[LCD_LINES][LCD_COLUMNS + 1U];
-static char s_drawn[LCD_LINES][LCD_COLUMNS + 1U];
-static char s_line_text[LCD_COLUMNS + 1U];
-static uint8_t s_line, s_row;
+#include "race_font.h"
+
+static char s_wanted[LCD_CELLS][LCD_TEXT_BYTES];
+static char s_drawn[LCD_CELLS][LCD_TEXT_BYTES];
+static char s_cell_text[LCD_TEXT_BYTES];
+static uint8_t s_cell, s_row;
 static uint32_t s_refresh;
+
+#define CELL(row, col) s_wanted[(row) * LCD_COLUMNS + (col)], LCD_TEXT_BYTES
 
 void race_display_invalidate(void)
 {
@@ -492,81 +507,177 @@ void race_display_invalidate(void)
   s_row = 0U;
 }
 
-static void format_display(void)
+static const char *display_status(void)
+{
+  static const struct { const char *status, *text; } messages[] = {
+    {"SELECT KEY 1 OR 2", "请选择档"},
+    {"READY KEY4", "KEY4 起跑"},
+    {"PROFILE EMPTY", "档位空"},
+    {"HOLD STILL", "请保持静止"},
+    {"CHECK IMU", "检查 IMU"},
+    {"SELECT TO CAL IMU", "重新标定 IMU"},
+    {"CHECK TOF", "检查 TOF"},
+    {"WALL STOP", "防撞锁定"},
+    {"WALL BLOCKED", "前方有障碍"},
+    {"MOTOR STALL", "电机堵转"},
+    {"NO LINE", "未压黑线"},
+    {"RUN", "行驶中"},
+    {"FINISH", "完赛"},
+    {"ABORT WALL", "防撞停车"},
+    {"ABORT STALL", "堵转停车"},
+    {"ABORT AVOID", "避障中止"},
+    {"ABORT", "中止"},
+  };
+  for (size_t i = 0; i < sizeof(messages) / sizeof(messages[0]); ++i)
+    if (strcmp(s_status, messages[i].status) == 0) return messages[i].text;
+  return s_status;
+}
+
+static void format_speed(char *out, size_t len, const char *label, unsigned mmps)
+{
+  snprintf(out, len, "%s %u.%02u M/S", label, mmps / 1000U, mmps / 10U % 100U);
+}
+
+static void format_parameters(void)
+{
+  static const char *const loss_modes[] = {"停车", "自旋", "摆动", "按场景"};
+  unsigned mode = (unsigned)track_loss_mode();
+  unsigned angle = (unsigned)lroundf(auto_turn_deg());
+  unsigned diag = (unsigned)lroundf(auto_diag_mm());
+  unsigned clearance = (unsigned)lroundf(auto_exit_clearance_override_mm());
+  unsigned lateral = (unsigned)lroundf(auto_diag_mm() * sinf(auto_turn_deg() * 0.01745329252f));
+
+  snprintf(CELL(0, 0), "%s", s_slot == 1U ? "稳妥档参数" : s_slot == 2U ? "冲刺档参数" : "当前参数");
+  snprintf(CELL(0, 1), "%s", display_status());
+  format_speed(CELL(1, 0), "循迹", (unsigned)lroundf(track_speed() * 1000.0f));
+  format_speed(CELL(1, 1), "绕行", (unsigned)lroundf(auto_speed() * 1000.0f));
+  snprintf(CELL(2, 0), "触发 %u MM", (unsigned)auto_threshold());
+  snprintf(CELL(2, 1), "斜行 %u MM", diag);
+  if (clearance) snprintf(CELL(3, 0), "余量 %u MM", clearance);
+  else snprintf(CELL(3, 0), "余量 沿用");
+  snprintf(CELL(3, 1), "搜索 %u MM", (unsigned)lroundf(auto_rejoin_limit()));
+  snprintf(CELL(4, 0), "转角 %u° 向%s", angle, auto_dir_right() ? "右" : "左");
+  snprintf(CELL(4, 1), "提速 %lu MS", (unsigned long)auto_handoff_ramp_ms());
+  snprintf(CELL(5, 0), "丢线 %u %s", mode, mode < 4U ? loss_modes[mode] : "-");
+  snprintf(CELL(5, 1), "TOF %s", tof_short_mode() ? "短距快测" : "长距");
+  snprintf(CELL(6, 0), "横移 %u MM", lateral);
+  snprintf(CELL(6, 1), "终点 %u 条", (unsigned)track_cross_stop());
+  if (wall_guard_on()) snprintf(CELL(7, 0), "防撞 %u MM", (unsigned)wall_guard_mm());
+  else snprintf(CELL(7, 0), "防撞 关");
+  snprintf(CELL(7, 1), "%s", s_slot ? "离线" : "");
+  snprintf(CELL(8, 0), "KEY1 %s", s_saved[0] ? "稳妥" : "空档");
+  snprintf(CELL(8, 1), "KEY2 %s", s_saved[1] ? "冲刺" : "空档");
+}
+
+static void format_performance(void)
 {
   unsigned mm = (unsigned)((float)s_mileage_counts_x2 * 500.0f / SPD_COUNTS_PER_MPS);
-  unsigned mmps = s_result && s_elapsed != 0U
-                    ? (unsigned)((uint64_t)mm * 1000U / s_elapsed) : s_live_mmps;
-  unsigned base = (unsigned)(fminf(fmaxf(track_speed(), 0.0f), 9.99f) * 100.0f + 0.5f) % 1000U;
-  unsigned avoid = (unsigned)(fminf(fmaxf(auto_speed(), 0.0f), 9.99f) * 100.0f + 0.5f) % 1000U;
-  unsigned peak_mmps = s_peak_mmps;
-  unsigned crosses = s_running || s_result ? track_cross_count() : 0U;
-  unsigned n0 = s_running || s_result ? track_recovery_entries(TRK_LOSS_STOP) : 0U;
-  unsigned n1 = s_running || s_result ? track_recovery_entries(TRK_LOSS_SPIN) : 0U;
-  unsigned n2 = s_running || s_result ? track_recovery_entries(TRK_LOSS_SWAY) : 0U;
-  unsigned stage = s_stage < 0 ? 0U : (unsigned)s_stage % 10U;
-  snprintf(s_wanted[0], sizeof(s_wanted[0]), "%s", s_status);
-  if (s_slot != 0U)
-    snprintf(s_wanted[1], sizeof(s_wanted[1]), "%s", s_slot == 1U ? "KEY1 SAFE OFFLINE" : "KEY2 FAST OFFLINE");
-  else
-    snprintf(s_wanted[1], sizeof(s_wanted[1]), "TUNE K1:%s K2:%s",
-             s_saved[0] ? "OK" : "--", s_saved[1] ? "OK" : "--");
-  snprintf(s_wanted[2], sizeof(s_wanted[2]), "TIME %lu.%lu S",
-           (unsigned long)(s_elapsed / 1000U), (unsigned long)(s_elapsed / 100U % 10U));
-  snprintf(s_wanted[3], sizeof(s_wanted[3]), "DIST %u.%02u M", mm / 1000U, mm / 10U % 100U);
-  snprintf(s_wanted[4], sizeof(s_wanted[4]), "%s %u.%02u M/S",
-           s_result ? "AVG" : "SPD", mmps / 1000U, mmps / 10U % 100U);
-  snprintf(s_wanted[5], sizeof(s_wanted[5]), "SET %u.%02u A %u.%02u",
-           base / 100U, base % 100U, avoid / 100U, avoid % 100U);
-  snprintf(s_wanted[6], sizeof(s_wanted[6]), "MX %u/%u MN MODE %u",
-           crosses % 10U, track_cross_stop() % 10U, (unsigned)track_loss_mode() % 10U);
-  snprintf(s_wanted[7], sizeof(s_wanted[7]), "MN0 %u MN1 %u MN2 %u",
-           n0 % 100U, n1 % 100U, n2 % 100U);
-  if (s_result)
-    snprintf(s_wanted[8], sizeof(s_wanted[8]), "AVOID %u  PEAK %u.%02u",
-             s_stages[1] % 100U, peak_mmps / 1000U % 100U, peak_mmps / 10U % 100U);
-  else
-    snprintf(s_wanted[8], sizeof(s_wanted[8]), "A%u N%u TOF %u MM",
-             stage, s_stages[1] % 100U, auto_threshold() % 10000U);
-  snprintf(s_wanted[9], sizeof(s_wanted[9]), "REJOIN %u HANDOFF %u",
-           s_stages[7] % 100U, s_stages[9] % 100U);
+  unsigned avg = s_elapsed != 0U ? (unsigned)((uint64_t)mm * 1000U / s_elapsed) : 0U;
+  unsigned crosses = s_result ? s_result_crosses : track_cross_count();
+  unsigned cross_target = s_result ? s_result_cross_target : track_cross_stop();
+  unsigned stops = s_result ? s_result_recovery[TRK_LOSS_STOP] : track_recovery_entries(TRK_LOSS_STOP);
+  unsigned spins = s_result ? s_result_recovery[TRK_LOSS_SPIN] : track_recovery_entries(TRK_LOSS_SPIN);
+  unsigned sways = s_result ? s_result_recovery[TRK_LOSS_SWAY] : track_recovery_entries(TRK_LOSS_SWAY);
+
+  snprintf(CELL(0, 0), "%s", s_result ? "整场成绩" : "本趟表现");
+  snprintf(CELL(0, 1), "%s", display_status());
+  snprintf(CELL(1, 0), "用时 %lu.%lu S", (unsigned long)(s_elapsed / 1000U),
+           (unsigned long)(s_elapsed / 100U % 10U));
+  snprintf(CELL(1, 1), "里程 %u.%02u M", mm / 1000U, mm / 10U % 100U);
+  format_speed(CELL(2, 0), s_result ? "均速" : "速度", s_result ? avg : s_live_mmps);
+  format_speed(CELL(2, 1), "峰值", s_peak_mmps);
+  snprintf(CELL(3, 0), "横带 %u/%u", crosses, cross_target);
+  snprintf(CELL(3, 1), "避障成功 %u/%u", (unsigned)s_stages[8], (unsigned)s_stages[1]);
+  snprintf(CELL(4, 0), "巡线接管 %u", (unsigned)s_stages[9]);
+  snprintf(CELL(4, 1), "回线搜索 %u", (unsigned)s_stages[7]);
+  snprintf(CELL(5, 0), "自旋 %u", spins);
+  snprintf(CELL(5, 1), "摆动 %u", sways);
+  snprintf(CELL(6, 0), "丢线停车 %u", stops);
+  if (!s_result) snprintf(CELL(6, 1), "避障阶段 %u", s_stage < 0 ? 0U : (unsigned)s_stage);
+  else snprintf(CELL(6, 1), "%s", s_slot == 1U ? "稳妥档" : s_slot == 2U ? "冲刺档" : "调试");
+  snprintf(CELL(7, 0), "%s", s_result ? "KEY1 参数" : "");
+  snprintf(CELL(7, 1), "%s", s_result ? "KEY2 参数" : "");
+  s_wanted[8U * LCD_COLUMNS][0] = '\0';
+  s_wanted[8U * LCD_COLUMNS + 1U][0] = '\0';
+}
+
+static uint16_t next_display_char(const unsigned char **text)
+{
+  const unsigned char *p = *text;
+  uint16_t ch = *p++;
+  if (ch >= 0xC2U && ch <= 0xDFU && (p[0] & 0xC0U) == 0x80U) {
+    ch = (uint16_t)(((ch & 0x1FU) << 6) | (*p++ & 0x3FU));
+  } else if (ch >= 0xE0U && ch <= 0xEFU &&
+             (p[0] & 0xC0U) == 0x80U && (p[1] & 0xC0U) == 0x80U) {
+    ch = (uint16_t)(((ch & 0x0FU) << 12) | ((p[0] & 0x3FU) << 6) | (p[1] & 0x3FU));
+    p += 2;
+  }
+  *text = p;
+  return ch;
+}
+
+static uint16_t unicode_row(uint16_t ch, uint8_t row)
+{
+  size_t lo = 0U, hi = sizeof(race_font) / sizeof(race_font[0]);
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2U;
+    if (race_font[mid].codepoint < ch) lo = mid + 1U;
+    else if (race_font[mid].codepoint > ch) hi = mid;
+    else return race_font[mid].rows[row];
+  }
+  return 0U;
 }
 
 void race_display_tick(void)
 {
-  if (bsp_millis() - s_refresh >= 200U || s_refresh == 0U) {
-    s_refresh = bsp_millis();
-    format_display();
+  uint32_t now = bsp_millis();
+  if (now - s_refresh >= 200U || s_refresh == 0U) {
+    s_refresh = now;
+    if (s_running || s_result) format_performance();
+    else format_parameters();
     return;
   }
   if (s_row == 0U) {
-    unsigned remaining = LCD_LINES;
-    while (strcmp(s_wanted[s_line], s_drawn[s_line]) == 0) {
-      s_line = (uint8_t)((s_line + 1U) % LCD_LINES);
+    unsigned remaining = LCD_CELLS;
+    while (strcmp(s_wanted[s_cell], s_drawn[s_cell]) == 0) {
+      s_cell = (uint8_t)((s_cell + 1U) % LCD_CELLS);
       if (--remaining == 0U) return;
     }
-    memcpy(s_line_text, s_wanted[s_line], sizeof(s_line_text));
+    memcpy(s_cell_text, s_wanted[s_cell], sizeof(s_cell_text));
   }
 
-  uint8_t pixels[LCD_ROW_PIXELS * 2U] = {0};
-  uint16_t color = s_line == 0U ? C_CYAN : C_WHITE;
-  for (unsigned col = 0; col < LCD_COLUMNS && s_line_text[col] != '\0'; ++col) {
-    unsigned ch = (unsigned char)s_line_text[col];
-    if (ch < ' ' || ch > 'Z') continue;
-    uint8_t bits = s_font[ch - ' '][s_row / 2U];
-    for (unsigned bit = 0; bit < 5U; ++bit) {
-      if ((bits & (0x10U >> bit)) != 0U) {
-        unsigned offset = col * 24U + bit * 4U;
-        pixels[offset] = pixels[offset + 2U] = (uint8_t)(color >> 8);
-        pixels[offset + 1U] = pixels[offset + 3U] = (uint8_t)color;
+  uint8_t pixels[LCD_CELL_WIDTH * 2U] = {0};
+  uint16_t color = s_cell < LCD_COLUMNS ? C_CYAN : C_WHITE;
+  const unsigned char *p = (const unsigned char *)s_cell_text;
+  for (unsigned x = 0; *p; ) {
+    uint16_t ch = next_display_char(&p);
+    unsigned advance = ch <= 0x7FU ? 12U : (ch == 0xB0U ? 8U : 16U);
+    if (x + advance > LCD_CELL_WIDTH) break;
+    uint16_t bits = 0U;
+    if (ch >= ' ' && ch <= 'Z') {
+      if (s_row > 0U && s_row < 15U) {
+        uint8_t ascii = s_font[ch - ' '][(s_row - 1U) / 2U];
+        for (unsigned bit = 0; bit < 5U; ++bit)
+          if ((ascii & (0x10U >> bit)) != 0U) bits |= (uint16_t)(0xC000U >> (bit * 2U));
+      }
+    } else {
+      bits = unicode_row(ch, s_row);
+    }
+    for (unsigned bit = 0; bit < advance; ++bit) {
+      if ((bits & (0x8000U >> bit)) != 0U) {
+        unsigned offset = (x + bit) * 2U;
+        pixels[offset] = (uint8_t)(color >> 8);
+        pixels[offset + 1U] = (uint8_t)color;
       }
     }
+    x += advance;
   }
-  uint16_t y = (uint16_t)(LCD_TEXT_Y + s_line * LCD_LINE_PITCH + s_row);
-  if (!hmi_tft_row(LCD_TEXT_X, y, pixels, LCD_ROW_PIXELS)) return;
+  uint16_t x = (uint16_t)(LCD_TEXT_X + (s_cell % LCD_COLUMNS) * (LCD_CELL_WIDTH + LCD_COLUMN_GAP));
+  uint16_t y = (uint16_t)(LCD_TEXT_Y + (s_cell / LCD_COLUMNS) * LCD_LINE_PITCH + s_row);
+  if (!hmi_tft_row(x, y, pixels, LCD_CELL_WIDTH)) return;
   if (++s_row == GLYPH_ROWS) {
-    memcpy(s_drawn[s_line], s_line_text, sizeof(s_line_text));
+    memcpy(s_drawn[s_cell], s_cell_text, sizeof(s_cell_text));
     s_row = 0U;
-    s_line = (uint8_t)((s_line + 1U) % LCD_LINES);
+    s_cell = (uint8_t)((s_cell + 1U) % LCD_CELLS);
   }
 }
