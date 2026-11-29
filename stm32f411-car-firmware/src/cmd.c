@@ -283,7 +283,6 @@ static void cmd_help(void) {
   printf("  ---- 8 路灰度巡线（依赖速度环）----\r\n");
   printf("  G       读一次 8 路灰度 + 偏差\r\n");
   printf("  G 1/0   开/关巡线；G S <m/s> 基础速度；G K <kp> <kd> 转向参数\r\n");
-  printf("  G T [1–4094]  查询或在停车时设置共用压线 ADC 阈值\r\n");
   printf("  ---- 速度环 S3（闭环，会覆盖 L/R）----\r\n");
   printf("  V <m/s> 两轮按这个速度闭环，例：V 0.5\r\n");
   printf("  U L|R|B <counts/s>  原始目标（调参用），例：U B 3000\r\n");
@@ -1036,31 +1035,6 @@ void cmd_handle(char *s, uint8_t src) {
         track_set_gains(a, b);
       track_get_gains(&kp, &kd);
       printf("OK  巡线 kp=%.3f kd=%.3f\r\n", (double)kp, (double)kd);
-    } else if (sub == 'T') {
-      const char *arg = s + 1;
-      while (*arg == ' ' || *arg == '\t') ++arg;
-      ++arg;
-      while (*arg == ' ' || *arg == '\t') ++arg;
-      if (*arg != '\0') {
-        char *end;
-        long threshold = strtol(arg, &end, 10);
-        if (end == arg || threshold < 1 || threshold > 4094) {
-          printf("ERR G T [1–4094 的整数]\r\n");
-          break;
-        }
-        while (*end == ' ' || *end == '\t') ++end;
-        if (*end != '\0') {
-          printf("ERR G T [1–4094 的整数]\r\n");
-          break;
-        }
-        if (track_following() || auto_avoid_active() || speed_enabled() ||
-            g_duty_l != 0.0f || g_duty_r != 0.0f) {
-          printf("ERR 请先停车，再调 ADC 阈值\r\n");
-          break;
-        }
-        track_set_adc_threshold((uint16_t)threshold);
-      }
-      printf("OK  压线 ADC 阈值 = %u\r\n", (unsigned)track_adc_threshold());
     } else if (sub == 'W') {
       /* 🔴 上车自动扫参（治"烧录5分钟、写代码10秒"的反馈环）：
        *    固件自己按顺序跑 5 组 kp，每组 4 秒，靠黑匣子 tag 分组，

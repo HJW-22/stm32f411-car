@@ -27,7 +27,7 @@
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
 #define TRK_SETTLE_US     60U       /* 通道切换后的稳定等待（教程要求 ≥50 µs）*/
-#define TRK_DARK_MIN      250U      /* 极性归一后，巡线和回线共用的默认门槛 */
+#define TRK_DARK_MIN      250U      /* MCU 对模块数字输出的判高门槛，非模块光学阈值 */
 
 /* 🔴 极性：2026-10-02 实测**本模块是「黑线 = 高电平」**——
  *    X4/X5 压在黑胶带上读到 4030，其余 6 路压在白瓷砖上读到 ~145。
@@ -72,7 +72,6 @@ static int8_t   s_last_dir = 1;
 static uint8_t  s_lost = 0;
 static uint8_t  s_pressed = 0;
 static uint8_t  s_bitmap = 0;
-static uint16_t s_adc_threshold = TRK_DARK_MIN;
 
 /* ---------------------------------------------------------------- 跑完一圈：数黑色横带
  *  闭环赛道上，一圈会遇到 4 条"黑横带"（8 路全黑）：
@@ -360,7 +359,7 @@ float track_error(const uint16_t *v)
 #endif
     sum  += dark;
     wsum += dark * s_w[i];
-    if (dark > s_adc_threshold) {
+    if (dark > TRK_DARK_MIN) {
       pressed++;
       bits |= (uint8_t)(1U << i);
     }
@@ -639,9 +638,6 @@ uint8_t track_bitmap(void)
 {
   return s_bitmap;
 }
-
-void track_set_adc_threshold(uint16_t threshold) { s_adc_threshold = threshold; }
-uint16_t track_adc_threshold(void) { return s_adc_threshold; }
 
 void track_adc_snapshot(uint8_t *values)
 {

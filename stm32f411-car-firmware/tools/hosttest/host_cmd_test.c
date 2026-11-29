@@ -193,9 +193,6 @@ void track_set_spin_lost_ticks(uint8_t ticks) { s_test_spin_ticks = ticks; }
 uint8_t track_spin_lost_ticks(void) { return s_test_spin_ticks; }
 void track_set_sway(float angle, float ratio) { s_test_sway_angle = angle; s_test_sway_ratio = ratio; }
 void track_get_sway(float *angle, float *ratio) { *angle = s_test_sway_angle; *ratio = s_test_sway_ratio; }
-static uint16_t s_test_adc_threshold = 250U;
-void track_set_adc_threshold(uint16_t threshold) { s_test_adc_threshold = threshold; }
-uint16_t track_adc_threshold(void) { return s_test_adc_threshold; }
 void    track_p4_set(float a, float b, uint8_t c, float d) { (void)a; (void)b; (void)c; (void)d; }
 void    track_p4_get(float *a, float *b, uint8_t *c, float *d) { if (a) *a = 0.13f; if (b) *b = 0.11f; if (c) *c = 3U; if (d) *d = 100.0f; }
 void    track_p4_stats(uint32_t *a, uint32_t *b) { if (a) *a = 0U; if (b) *b = 0U; }
@@ -676,19 +673,6 @@ int main(void) {
   cmd_wifi("F H 3 45");
   ck("F H 拒绝缺失角度、小数、多余参数和非法档位", s_profile_calls == 4U);
 
-  speed_enable(0U);
-  g_duty_l = g_duty_r = 0.0f;
-  cmd_wifi("G T");
-  ck("G T 查询保留默认 ADC 阈值", s_test_adc_threshold == 250U);
-  cmd_wifi("G T 200");
-  ck("G T 200 调整 ADC 阈值", s_test_adc_threshold == 200U);
-  cmd_wifi("G T 4095");
-  cmd_wifi("G T 190.5");
-  cmd_wifi("G T abc");
-  ck("G T 拒绝越界和非法参数", s_test_adc_threshold == 200U);
-  track_follow(1U);
-  cmd_wifi("G T 210");
-  ck("G T 巡线中拒绝调整", s_test_adc_threshold == 200U);
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;
