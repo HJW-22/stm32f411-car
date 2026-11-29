@@ -88,6 +88,18 @@ uint8_t track_channel_count(void) { return 0; }
 void hmi_led_set(uint8_t r, uint8_t g, uint8_t b) { (void)r; (void)g; (void)b; }
 void hmi_led_dbg(int on) { (void)on; }
 void hmi_tft_test(void) {}
+void hmi_tft_fill(uint16_t color) { (void)color; }
+void race_display_invalidate(void) {}
+void race_odom_reset(void) {}
+static char s_profile_sub;
+static uint8_t s_profile_slot;
+static unsigned s_profile_calls;
+void race_profile_command(char sub, uint8_t slot)
+{
+  s_profile_sub = sub;
+  s_profile_slot = slot;
+  ++s_profile_calls;
+}
 uint16_t hmi_key_raw(void) { return 0; }
 uint8_t hmi_key_from_adc(uint16_t r) { (void)r; return 0; }
 uint8_t hmi_key_poll(void) { return 0; }
@@ -636,6 +648,19 @@ int main(void) {
   cmd("M H 20 0.75");
   ck("巡线中拒绝修改摆动参数", s_test_sway_angle == 18.0f && s_test_sway_ratio == 0.60f);
   track_follow(0U);
+
+  printf("\n=== 12. 赛用存档命令\n");
+  cmd_wifi("F");
+  ck("F 查询两个档位", s_profile_calls == 1U && s_profile_sub == 0);
+  cmd_wifi("F S 1");
+  ck("F S 1 写稳妥档", s_profile_calls == 2U && s_profile_sub == 'S' && s_profile_slot == 1U);
+  cmd_wifi("F s 2");
+  ck("F S 2 写冲刺档", s_profile_calls == 3U && s_profile_sub == 'S' && s_profile_slot == 2U);
+  cmd_wifi("F S 0");
+  cmd_wifi("F S 2.5");
+  cmd_wifi("F S 1junk");
+  cmd_wifi("F S 2 1");
+  ck("拒绝非法档位，不写 Flash", s_profile_calls == 3U);
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;

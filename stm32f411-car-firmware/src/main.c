@@ -21,6 +21,7 @@
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "hmi.h"
+#include "race.h"
 #include "imu.h"
 #include "speed.h"
 #include "tof.h"
@@ -406,7 +407,8 @@ int main(void) {
   hmi_led_init();        /* WS2812B（PB2 bit-bang）*/
   hmi_led_set(0, 0, 32); /* 开机亮暗蓝 = "系统起来了"（WS2812B 会锁存，之后不动它）*/
   hmi_tft_init();        /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
-  hmi_tft_bars();        /* 🔴 开机必须画一屏！只 init 不画 = 显存是随机值 → 花屏 */
+  hmi_tft_fill(C_BLACK);
+  race_init();
   tof_init();            /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
   imu_init();            /* BMI270（同一条 I2C1，0x68）—— 必须在 tof_init 之后 */
 
@@ -444,8 +446,10 @@ int main(void) {
     /* 🔴 2026-10-05：命令来源**必须分开传**（`CMD_SRC_WIFI` / `CMD_SRC_SER`）——
      *    看门狗只认**串口**那条线的命令（用户决定：WiFi 一刀切死，不喂狗）。
      *    见 cmd.c 的 cmd_handle()。*/
-    while (esp_get_line(line, (int)sizeof(line))) {
-      cmd_handle(line, CMD_SRC_WIFI);
+    if (!race_local()) {
+      while (esp_get_line(line, (int)sizeof(line))) {
+        cmd_handle(line, CMD_SRC_WIFI);
+      }
     }
 
     /* --- 🔴 2026-10-04 加：也收**蓝牙（JDY-31 / USART1）**来的命令 ---
@@ -457,13 +461,20 @@ int main(void) {
      *   两条都不行        ⇒ 问题在车
      * 🔴 2026-10-05：这条是**唯一**的驾驶链路（DAP 虚拟串口），也是**唯一**喂看门狗的路。*/
     while (bsp_rx1_get_line(line, (int)sizeof(line))) {
-      cmd_handle(line, CMD_SRC_SER);
+      if (!race_local() || race_allow_serial(line)) {
+        /* Replies to COM commands must not follow a stale ESP TCP session. */
+        uint8_t saved_silent = g_uart6_silent;
+        g_uart6_silent = 1U;
+        cmd_handle(line, CMD_SRC_SER);
+        g_uart6_silent = saved_silent;
+        if (race_local()) g_power_src = 0U;
+      }
     }
 
     /* 🔴 链路守护：TCP 一断 → 立刻停车（见 link_guard_stop 的注释）。
      *    放在收命令**之后**：万一"断开"和"最后一条命令"同一拍到达，
      *    以断开为准 —— 安全优先。*/
-    if (esp_take_link_lost()) {
+    if (esp_take_link_lost() && !race_local()) {
       link_guard_stop();
     }
 
@@ -472,7 +483,7 @@ int main(void) {
      * 这里不做日志缓存，直接报**当前**状态 —— 更实用。*/
     {
       static uint8_t reported = 0;
-      if (!reported && esp_online()) {
+      if (!reported && !race_local() && esp_online()) {
         reported = 1;
         printf("\r\n===== 上电状态报告 =====\r\n");
         printf("  电池 : %.2f V\r\n", (double)battery_volts());

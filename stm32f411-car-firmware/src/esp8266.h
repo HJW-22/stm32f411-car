@@ -23,6 +23,7 @@ extern UART_HandleTypeDef huart6;
 
 uint8_t     esp_hw_init(uint32_t baud);     /* 初始化 USART6 + 中断（不连接）*/
 void        esp_task(void);                 /* 主循环里调用：维护/重连 */
+void        esp_hold_reset(void);           /* 本地赛用模式，保持复位直至下次上电 */
 uint8_t     esp_online(void);               /* 1 = 透传中 */
 void        esp_uart_write(const uint8_t *buf, uint16_t len);   /* 透传发送 */
 int         esp_get_line(char *out, int maxlen);   /* 取一行命令（成功返回 1）*/

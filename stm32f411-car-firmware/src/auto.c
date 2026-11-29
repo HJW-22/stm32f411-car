@@ -173,6 +173,7 @@ void     auto_set_rejoin_limit(float mm)
   s_rejoin_limit = mm <= 0.0f ? 0.0f : fmaxf(50.0f, fminf(mm, 2000.0f));
 }
 float    auto_rejoin_limit(void)    { return s_rejoin_limit > 0.0f ? s_rejoin_limit : s_diag; }
+float    auto_rejoin_limit_override_mm(void) { return s_rejoin_limit; }
 void     auto_set_para_mm(float mm) { if (mm < 50.0f) mm = 50.0f;
                                       if (mm > 2000.0f) mm = 2000.0f;
                                       s_para = mm; }

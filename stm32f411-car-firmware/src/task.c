@@ -11,6 +11,7 @@
 #include "bsp.h"
 #include "encoder.h"
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
+#include "race.h"
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "hmi.h"
@@ -57,7 +58,7 @@ static void task_enc(void) {
                 *    隔得越久，中间被覆盖的风险越大。*/
 } /* 编码器增量累加 + 里程积分：最频繁，放最前 */
 static void task_esp(void) {
-  esp_task();
+  if (!race_local()) esp_task();
 } /* WiFi 维护/重连（非阻塞）*/
 /* ToF 独立轮询，只有数据就绪才读取完整测距结果。 */
 static void task_tof(void) {
@@ -157,16 +158,24 @@ static void task_steer(void) {
 }
 
 
-/* ---------- 按键轮询（50 ms）：键值一变就打一行 ---------- */
+/* Require a stable release before accepting a new press, including at boot. */
 static void task_key(void) {
-  static uint8_t last_key = 0;
-  uint16_t raw = hmi_key_raw();
-  uint8_t k = hmi_key_from_adc(raw);
-  if (k != last_key) {
-    printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k, (unsigned)raw,
-           (double)raw * 3.3 / 4096.0);
-    last_key = k;
+  static uint8_t previous = UINT8_MAX;
+  static uint8_t armed;
+  if (track_following() || auto_avoid_active() || turn_busy()) {
+    previous = UINT8_MAX;
+    armed = 0U;
+    return;
   }
+  uint8_t key = hmi_key_poll();
+  if (key == previous) {
+    if (key == KEY_NONE) armed = 1U;
+    else if (armed) {
+      armed = 0U;
+      race_key(key);
+    }
+  }
+  previous = key;
 }
 
 /* ---------- 常规遥测（1 Hz）----------
@@ -268,6 +277,7 @@ static void task_tune(void) {
 #define DZ_MOVE_CPS 60.0f /* 认为"动了"的转速门限 counts/s */
 
 static uint8_t s_dz_on = 0U;
+uint8_t deadzone_busy(void) { return s_dz_on; }
 static float s_dz_duty = 0.0f;
 static uint32_t s_dz_t = 0U;
 static float s_dz_lo = -1.0f; /* 结果：左轮起转占空比（-1 = 未测出）*/
@@ -399,9 +409,11 @@ sched_task_t g_tasks[] = {
     /* 短距周期 30 ms，长距周期 40 ms，每 10 ms 检查就绪。 */
     {"tof", task_tof, 10, 5000, 0, 0, 0, 0, 0, 0},
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},         /* 避障状态机 */
+    {"race", race_tick, 10, 150, 0, 0, 0, 0, 0, 0},
     {"tune", task_tune, 20, 800, 0, 0, 0, 0, 0, 0},         /* 调参模式（默认关）*/
     {"deadzone", task_deadzone, 50, 400, 0, 0, 0, 0, 0, 0}, /* 死区自测（默认关）*/
-    {"key", task_key, 50, 300, 0, 0, 0, 0, 0, 0},           /* 按键轮询 */
+    {"key", task_key, 25, 300, 0, 0, 0, 0, 0, 0},           /* 按键轮询 */
+    {"lcd", race_display_tick, 4, 600, 0, 0, 0, 0, 0, 0},
     {"telem", task_telem, 1000, 20000, 0, 0, 0, 0, 0, 0},   /* 1 Hz 遥测（最长）*/
 };
 const int g_task_n = (int)(sizeof(g_tasks) / sizeof(g_tasks[0]));

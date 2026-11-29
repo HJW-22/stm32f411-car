@@ -86,6 +86,7 @@ void    failsafe_ramp_abort(void);  /* 立刻放弃斜坡 + 硬停（X 急停走
 uint8_t failsafe_ramp_active(void); /* 1 = 斜坡还在进行 */
 void    failsafe_release(void);     /* 一行 X：放弃斜坡 + 无条件清锁 */
 void    start_deadzone_sweep(void);
+uint8_t deadzone_busy(void);
 void    motor_apply(void);       /* 按 g_pwm_arr 把 PWM 重新写进寄存器 */
 
 /* ---- 防撞保护（实现在 task.c）---- */

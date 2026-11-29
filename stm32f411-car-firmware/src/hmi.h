@@ -29,8 +29,8 @@ uint16_t hmi_key_raw(void);                  /* 3 次采样取中值后的原始
 uint8_t  hmi_key_poll(void);                 /* 自己读一次 ADC 并判键 */
 
 /* ---------------------------------------------------------------- TFT（LCD1 / ST7789，SPI2）*/
-#define TFT_W           240
-#define TFT_H           320
+#define TFT_W           320
+#define TFT_H           240
 
 #define RGB565(r,g,b)   ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 #define C_BLACK         0x0000
@@ -46,6 +46,7 @@ void hmi_tft_init(void);                     /* 复位 + 厂家初始化序列 *
 void hmi_tft_fill(uint16_t color);           /* 整屏填色 */
 void hmi_tft_bars(void);                     /* 简单测试图样：8 条彩条 */
 void hmi_tft_test(void);                     /* 简单测试：红绿蓝白黑循环 */
+uint8_t hmi_tft_row(uint16_t x, uint16_t y, const uint8_t *pixels, uint16_t width);
 
 /* ---------------------------------------------------------------- WS2812B（LED1，PB2）
  * 🔴 LED1 是 **5V 供电**（网表 `LED1.1 = VCC_+5V`），灯珠手册 **VIH = 0.7×VDD = 3.5 V**，

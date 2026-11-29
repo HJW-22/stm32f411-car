@@ -107,6 +107,13 @@ static void rx_flush(void)
   s_line_len = 0U;
 }
 
+void esp_hold_reset(void)
+{
+  HAL_GPIO_WritePin(ESP_GPIO_PORT, ESP_RST_PIN, GPIO_PIN_RESET);
+  s_state = ESP_ST_OFFLINE;
+  rx_flush();
+}
+
 /* ================================================================ 发送 */
 static void esp_tx(const char *s)
 {

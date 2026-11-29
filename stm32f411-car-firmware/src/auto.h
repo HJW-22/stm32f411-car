@@ -39,6 +39,7 @@ void        auto_set_diag_mm(float mm);      /* ③ 斜行段长度（`A E <mm>`
 float       auto_diag_mm(void);
 void        auto_set_rejoin_limit(float mm);  /* A L，0 = 使用 A E 的距离 */
 float       auto_rejoin_limit(void);
+float       auto_rejoin_limit_override_mm(void);
 void        auto_set_para_mm(float mm);      /* A F：在 A T 处触发时的平行段基准 */
 float       auto_para_mm(void);
 void        auto_set_exit_clearance_mm(float mm); /* A J，0 = 沿用原平行段规划 */

@@ -15,6 +15,7 @@
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "hmi.h"
+#include "race.h"
 #include "imu.h"
 #include "speed.h"
 #include "tof.h"
@@ -261,6 +262,7 @@ static void cmd_help(void) {
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
+  printf("  F       查看赛用档位 · F S 1|2 停车后保存当前参数\r\n");
   printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
   printf("  B P [斩波Hz] [占空%%]  蜂鸣器 PWM：无参查询 · 有参设置（200~8000Hz / 1~100%%）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
@@ -521,9 +523,34 @@ void cmd_handle(char *s, uint8_t src) {
     break;
   }
 
+  case 'F': {
+    const char *arg = s + 1;
+    while (*arg == ' ' || *arg == '\t') ++arg;
+    if (*arg == '\0') {
+      race_profile_command(0, 0U);
+      break;
+    }
+    if (*arg == 'S' || *arg == 's') {
+      ++arg;
+      while (*arg == ' ' || *arg == '\t') ++arg;
+      if (*arg == '1' || *arg == '2') {
+        uint8_t slot = (uint8_t)(*arg++ - '0');
+        while (*arg == ' ' || *arg == '\t') ++arg;
+        if (*arg == '\0') {
+          race_profile_command('S', slot);
+          break;
+        }
+      }
+    }
+    printf("ERR F | F S 1|2\r\n");
+    break;
+  }
+
   case 'S': /* TFT 简单测试 */
     printf("OK  TFT 测试中（红/绿/蓝/白/黑 + 彩条）…\r\n");
     hmi_tft_test();
+    hmi_tft_fill(C_BLACK);
+    race_display_invalidate();
     printf("OK  TFT 测试完成\r\n");
     break;
 
@@ -1174,6 +1201,7 @@ void cmd_handle(char *s, uint8_t src) {
      *    而且黑匣子和里程本来就是配套用的：清零 → 推车 → 倒数据）。*/
     else if (sub == 'M' || sub == 'm') {
       odom_reset();
+      race_odom_reset();
       printf("OK  里程已清零（L=0 R=0）—— 现在推车，推完发 O S 或 O D\r\n");
     } else if (sub == 'P' || sub == 'p') {
       printf("OK  里程 L=%ld mm  R=%ld mm  平均=%ld mm\r\n", (long)odom_left_mm(), (long)odom_right_mm(),
@@ -1415,8 +1443,14 @@ void cmd_handle(char *s, uint8_t src) {
       p++;
     sub = *p;
     if ((sub == 'C') || (sub == 'c')) {
-      printf("IMU: 标定中…请保持小车静止 1 秒\r\n");
+      if (wd_power_on() || track_following() || auto_avoid_active() ||
+          turn_busy() || failsafe_ramp_active()) {
+        printf("ERR 请先停车再标定 IMU\r\n");
+        break;
+      }
+      printf("IMU: 标定中…请保持小车静止\r\n");
       imu_calibrate();
+      if (!imu_calibrated()) printf("ERR IMU 标定未完成\r\n");
     } else if ((sub == 'R') || (sub == 'r')) {
       imu_reset_heading();
       printf("OK  航向已清零\r\n");

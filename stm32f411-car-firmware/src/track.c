@@ -102,6 +102,8 @@ static uint8_t  s_pressed = 0;
 #define TRK_CROSS_HDG_K    0.010f
 #define TRK_CROSS_HDG_CLAMP 15.0f  /* 偏差超过这么多度就放弃纠偏（直着走更安全）*/
 static int8_t   s_cross;       /* 已数过几条黑横带 */
+static uint8_t s_finished;
+static uint16_t s_recovery_entries[3];
 static uint8_t  s_cross_stop = TRK_CROSS_STOP;   /* 数到几条停（`M X <n>` 运行时可变）*/
 static uint8_t  s_black_prev;  /* 上一拍是否已在黑带上（边沿检测用）*/
 static uint8_t  s_black_cnt;   /* 连续 ≥ON 的拍数（去抖用）*/
@@ -367,6 +369,8 @@ void track_follow(uint8_t on)
   s_loss_episode = TRK_LOSS_STOP;
   s_track_yaw_dps = 0.0f;
   if (s_on) {
+    s_finished = 0U;
+    for (unsigned i = 0; i < 3U; ++i) s_recovery_entries[i] = 0U;
     speed_enable(1);
     speed_set_both(s_base * SPD_COUNTS_PER_MPS);
     s_prev_err = 0.0f;
@@ -468,6 +472,12 @@ float   track_last_error(void)   { return s_last_err; }
  *   数 3 条会停在"十字B"、数 4 条才停在起始线 —— 得在车上试出来。*/
 void    track_set_cross_stop(uint8_t n) { if (n >= 1U && n <= 9U) s_cross_stop = n; }
 uint8_t track_cross_stop(void)          { return s_cross_stop; }
+uint8_t track_cross_count(void)         { return (uint8_t)s_cross; }
+uint8_t track_finished(void)            { return s_finished; }
+uint16_t track_recovery_entries(track_loss_mode_t mode)
+{
+  return mode <= TRK_LOSS_SWAY ? s_recovery_entries[mode] : 0U;
+}
 
 /* 🔴 2026-10-07：P4（脱线找回）参数运行时可变 + 找回/放弃计数（`M G` 改、`Q` 读）。
  *   为什么要能读：这几个值是"0.45 实跑完赛"实测定的，可信前**外部一行都看不见** ——
@@ -749,12 +759,14 @@ void track_tick(void)
             s_sway_heading = imu_heading();
             s_sway_base_mps = auto_track_speed(s_base, now) * s_sway_speed_ratio;
             s_sway_dir = -s_last_dir;  /* 灰度右侧为正，IMU 左转为正 */
+            ++s_recovery_entries[TRK_LOSS_SWAY];
             s_sway_line_ticks = 0U;
             s_sway_hits = 0U;
             printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_angle,
                    (double)s_sway_base_mps);
             sway_tick(now, err);
           } else {
+            ++s_recovery_entries[TRK_LOSS_STOP];
             track_follow(0U);
             printf("TRK: 连续 %u 拍全白，已停车\r\n", (unsigned)confirm);
           }
@@ -883,6 +895,7 @@ void track_tick(void)
        * （用户实测：100° 停在第二个直角、200° 停在第三个 ⇒ 跨弯累加）。*/
       if (!s_p4_on) {                   /* 本轮自旋：每次进入都清零预算 + 记下当前航向 */
         s_p4_on   = 1U;
+        ++s_recovery_entries[TRK_LOSS_SPIN];
         if (s_loss_mode == TRK_LOSS_AUTO) printf("TRK: 转弯中丢线，选择自旋找线\r\n");
         /* 🔴 出线前制动：**跟速度成比例**（前冲动能 ∝ v²）。
          *   时长 = 基准 30 ms + 100 × (base − 0.25)，上限 120 ms
@@ -1040,7 +1053,8 @@ void track_tick(void)
               printf("TRK: 第 %d 条黑横带（%u 路，偏差 %+.3f）\r\n",
                      (int)s_cross, (unsigned)n, (double)track_error(s_v));
               if (s_cross >= (int8_t)s_cross_stop) {
-                track_follow(0);                          /* 关巡线 + 停轮（里面清计数）*/
+                s_finished = 1U;
+                track_follow(0);                          /* 关巡线 + 停轮，保留当前横带计数 */
                 printf("TRK: 回到起始线 → 已跑完一圈，停车\r\n");
                 return;
               }
