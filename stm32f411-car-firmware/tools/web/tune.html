@@ -290,19 +290,6 @@ table.t th{color:var(--dim);font-weight:400}
       </div>
 
       <div class="panel" data-lpanel="preset">
-        <div class="btnrow">
-          <button id="load_field_profile" type="button">导入仓库最新赛道参数</button>
-          <button id="pick_field_profile" type="button">从 Markdown 文件导入</button>
-          <input id="field_profile_file" type="file" accept=".md,text/markdown" hidden>
-        </div>
-        <output class="ack" id="field_profile_status" aria-live="polite">导入只填网页，保留车上参数。</output>
-        <div id="field_profile_extra" hidden>
-          <div class="ledrow"><label for="field_clearance">拐回前余量（mm）</label><input id="field_clearance" type="number" min="0" max="2000"></div>
-          <div class="ledrow"><label for="field_rejoin">回线搜索上限（mm）</label><input id="field_rejoin" type="number" min="0" max="2000"></div>
-          <div class="ledrow"><label for="field_ramp">回线提速（ms）</label><input id="field_ramp" type="number" min="300" max="3000"></div>
-          <div class="ledrow"><label for="field_loss">丢线策略（M N）</label><select id="field_loss"><option value="">—</option><option value="0">0 · 停车</option><option value="1">1 · 自旋</option><option value="2">2 · 摆动</option><option value="3">3 · 按场景</option></select></div>
-          <div class="ledrow"><label for="field_tof">ToF 模式</label><select id="field_tof"><option value="">—</option><option value="SHORT">短距快测</option><option value="LONG">长距</option></select></div>
-        </div>
         <div class="rb unknown" id="rb_preset">整车参数预设：一键下发实车验证过的整套参数（四个环全部覆盖）</div>
         <div class="btnrow" style="margin-top:8px">
           <button id="preset_25" class="primary" aria-label="0.25 m/s 预设" title="0.25 m/s 档（tag v0.25-保底）：最稳，小半径弯道也能循迹">预设 A · 0.25 m/s</button>
@@ -325,6 +312,12 @@ table.t th{color:var(--dim);font-weight:400}
           </div>
         </details>
         <div class="ack" id="ack_preset">—</div>
+        <div class="btnrow" style="margin-top:12px">
+          <button id="race_save1">保存到 KEY1 · 稳妥</button>
+          <button id="race_save2">保存到 KEY2 · 冲刺</button>
+          <button id="race_read">查看车载档位</button>
+        </div>
+        <div class="ack" id="ack_race">—</div>
       </div>
     </section>
 
@@ -1007,6 +1000,9 @@ function applyPreset(k){
 $('preset_25').onclick = () => applyPreset(25);
 $('preset_45').onclick = () => applyPreset(45);
 $('preset_58').onclick = () => applyPreset(58);
+$('race_save1').onclick = () => send('F S 1', 'ack_race');
+$('race_save2').onclick = () => send('F S 2', 'ack_race');
+$('race_read').onclick = () => send('F', 'ack_race');
 
 // ---- 闭环 / 里程
 $('btn_go').onclick = () => send(`V ${$('mps').value}`, 'ack_close');
@@ -1048,111 +1044,6 @@ function renderAudit(){
      输入框有值 → 用它；没输入框 → 用调参台存在 localStorage 的值；都没有 → 写死的默认值。
    ⚠️ localStorage 可能被浏览器禁用（file:// 或隐私模式）⇒ 全部包在 try 里。*/
 const LS = (() => { try { return window.localStorage; } catch (_) { return null; } })();
-const FIELD_PROFILE_FIELDS = {
-  'G S': ['tbase', 0.05, 1.2],
-  'A S': ['acr', 0.05, 1.2],
-  'A T': ['aat', 50, 3000, true],
-  'A E': ['adi', 50, 2000],
-  'A D': ['adg', 5, 90],
-  'A X': ['axd', 0, 1, true],
-  'A J': ['field_clearance', 0, 2000],
-  'A L': ['field_rejoin', 0, 2000],
-  'A H': ['field_ramp', 300, 3000, true],
-  'M N': ['field_loss', 0, 3, true],
-  'D M': ['field_tof'],
-};
-const FIELD_PROFILE_IDS = Object.values(FIELD_PROFILE_FIELDS).map(([id]) => id);
-const FIELD_DRAFT_KEY = 'car_field_profile_draft';
-function parseFieldProfile(markdown) {
-  const section = markdown.split(/^##\s+/m).find(part => /^收车时的车端参数\s*(?:\r?\n|$)/.test(part));
-  if (!section) throw new Error('文件缺少「收车时的车端参数」一节');
-  const values = {};
-  function put(command, raw) {
-    const [id, min, max, integer] = FIELD_PROFILE_FIELDS[command];
-    let value = raw.match(/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?=\s|m(?:\/s|m|s)\b|[°，、（(]|$)/)?.[0];
-    if (command === 'D M') {
-      value = /^(?:SHORT\b|1\b|短距)/i.test(raw) ? 'SHORT'
-        : /^(?:LONG\b|0\b|长距)/i.test(raw) ? 'LONG' : undefined;
-    } else if (command === 'A X' && /^(?:向|往)?[左右]/.test(raw)) {
-      value = /右/.test(raw) ? '1' : '0';
-    }
-    const numeric = Number(value);
-    if (value === undefined || (min !== undefined &&
-        (numeric < min || numeric > max || (integer && !Number.isInteger(numeric))))) {
-      throw new Error(`${command} 参数无效：${raw}`);
-    }
-    if (min !== undefined && integer) value = String(numeric);
-    if (id in values && values[id] !== value) throw new Error(`${command} 有多组不同的值`);
-    values[id] = value;
-  }
-  for (const line of section.split(/\r?\n/)) {
-    const [label, cell] = line.trim().replace(/^\||\|$/g, '').split('|').map(part => part.trim());
-    if (!label || !cell) continue;
-    const raw = cell.replace(/[*`]/g, '').trim();
-    const command = label.match(/`([A-Z] [A-Z])`/)?.[1];
-    if (/绕行角.*绕行侧/.test(label)) {
-      const geometry = raw.match(/^(\d+(?:\.\d+)?)\s*°\s*[，、,]\s*(?:向|往)?([左右])/);
-      if (!geometry) throw new Error('绕行角和方向格式错误');
-      put('A D', geometry[1]);
-      put('A X', geometry[2]);
-    } else if (command && Object.hasOwn(FIELD_PROFILE_FIELDS, command)) {
-      put(command, raw);
-    }
-  }
-  if (!Object.keys(values).length) throw new Error('记录中没有可导入的赛道参数');
-  return values;
-}
-function showFieldDraft(draft) {
-  for (const id of FIELD_PROFILE_IDS) {
-    if (!Object.hasOwn(draft.values, id)) continue;
-    const value = draft.values[id];
-    $(id).value = value;
-    try { LS?.setItem('car_' + id, value); } catch (_) {}
-  }
-  $('field_profile_extra').hidden = false;
-  $('field_profile_status').textContent = `网页草稿 · ${draft.name} · ${Object.keys(draft.values).length} 项`;
-}
-let fieldDraft;
-try {
-  fieldDraft = JSON.parse(LS?.getItem(FIELD_DRAFT_KEY) || 'null');
-  if (fieldDraft?.values) showFieldDraft(fieldDraft);
-} catch (_) {}
-function importFieldProfile(name, markdown) {
-  fieldDraft = { name, values: parseFieldProfile(markdown) };
-  showFieldDraft(fieldDraft);
-  try { LS?.setItem(FIELD_DRAFT_KEY, JSON.stringify(fieldDraft)); } catch (_) {}
-}
-for (const id of FIELD_PROFILE_IDS) {
-  $(id).addEventListener('input', () => {
-    if (!fieldDraft || !Object.hasOwn(fieldDraft.values, id)) return;
-    fieldDraft.values[id] = $(id).value;
-    try { LS?.setItem(FIELD_DRAFT_KEY, JSON.stringify(fieldDraft)); } catch (_) {}
-  });
-}
-$('load_field_profile').onclick = async () => {
-  try {
-    const response = await fetch('/field-profile', { cache: 'no-store' });
-    if (!response.ok) throw new Error('无法读取仓库记录，可从 Markdown 文件导入');
-    const { name, markdown } = await response.json();
-    importFieldProfile(name, markdown);
-  } catch (error) {
-    $('field_profile_status').textContent = error.message;
-  }
-};
-$('pick_field_profile').onclick = () => $('field_profile_file').click();
-$('field_profile_file').onchange = async () => {
-  const input = $('field_profile_file');
-  const file = input.files[0];
-  if (!file) return;
-  try {
-    importFieldProfile(file.name, await file.text());
-  } catch (error) {
-    $('field_profile_status').textContent = error.message;
-  } finally {
-    input.value = '';
-  }
-};
-
 const TUNE_DEF = { skp: '0.00012', ski: '0.002', skd: '0', tkp: '0.13', tkd: '0.03', tbase: '0.20', wmm: '250', acr: '0.15', adg: '45', adi: '283', apa: '420', axd: '1', ffd: '0.41', imn: '0.85', rmp: '20000', mlm: '0.405', msl: '16.2', mxs: '3', myk: '0.0007', tcps: '1200', ttol: '2', tout: '6000', tpred: '0.15', aat: '400', ard: '3', p4s: '0.13', p4s1: '0.11', p4n: '3', p4d: '100', mls: '1500' };
 const TUNE_IDS = Object.keys(TUNE_DEF);
 function pv(id){

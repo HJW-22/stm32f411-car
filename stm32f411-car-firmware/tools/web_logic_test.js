@@ -61,8 +61,6 @@ for (const tag of html.match(/<input[^>]*>/g) || []) {
 }
 
 const posts = [];
-const storage = new Map();
-const fieldRecordName = '2026-11-28-赛道实测.md';
 const postTimes = [];                      // 与 posts 一一对应（时间戳）：用于断言"发送密度"
 let esInstance = null;
 const handlers = {};                       // 页面注册的 keydown/keyup/blur
@@ -97,15 +95,6 @@ const sandbox = {
   clearInterval,
   EventSource: class { constructor(u) { this.url = u; esInstance = this; } },
   fetch: (url, opt) => {
-    if (url === '/field-profile') {
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({
-          name: fieldRecordName,
-          markdown: fs.readFileSync(path.join(__dirname, '..', '..', '记录', fieldRecordName), 'utf8'),
-        }),
-      });
-    }
     if (String(url).includes('/cmd')) { posts.push(String(opt && opt.body)); postTimes.push(Date.now()); }
     return Promise.resolve({
       json: async () => ({ ok: true, results: [{ ok: true, msg: 'ok' }] }),
@@ -115,7 +104,7 @@ const sandbox = {
   addEventListener: (type, fn) => { handlers[type] = fn; },
   confirm: () => true,
   navigator: { sendBeacon() {} },
-  localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+  localStorage: { getItem: () => null, setItem() {} },
   alert: () => {},
 };
 sandbox.window = sandbox;
@@ -272,32 +261,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(20);
   if ($('btn_arm').textContent.includes('已锁定')) $('btn_arm').onclick();  /* 后面用例还要发命令 */
   await sleep(20);
-
-  if ($('load_field_profile')) {
-    console.log('\n=== 6. 实测参数只导入网页');
-    posts.length = 0;
-    await $('load_field_profile').onclick();
-    const expected = { tbase: '0.65', acr: '0.30', aat: '250', adi: '140', adg: '45', axd: '1',
-      field_clearance: '180', field_rejoin: '600', field_ramp: '900', field_loss: '3', field_tof: 'SHORT' };
-    check('已知参数填入对应输入框',
-          Object.entries(expected).every(([id, value]) => $(id).value === value));
-    check('草稿记录了来源和参数',
-          $('field_profile_status').textContent.includes(fieldRecordName) &&
-          JSON.parse(storage.get('car_field_profile_draft')).values.field_clearance === '180');
-    check('未记录的终点横带仍是原值', $('mxs').value === '3');
-    const file = $('field_profile_file');
-    file.files = [{ name: '另一份实测.md', text: async () =>
-      '## 收车时的车端参数\n| 巡线 `G S` | 0.48 m/s |\n| 名义绕行角、绕行侧 | 40°，向左 |' }];
-    await file.onchange();
-    check('文件导入使用实际内容，支持不同速度和方向',
-          $('tbase').value === '0.48' && $('adg').value === '40' && $('axd').value === '0');
-    file.files = [{ name: '无效实测.md', text: async () =>
-      '## 收车时的车端参数\n| 巡线 `G S` | 0.50 m/s |\n| 回线 `A L` | 9000 mm |' }];
-    await file.onchange();
-    check('非法参数导致整次导入被拒绝',
-          $('tbase').value === '0.48' && $('field_profile_status').textContent.includes('A L 参数无效'));
-    check('导入没有向小车发命令', posts.length === 0, posts.join(' | '));
-  }
 
   console.log(`\n=== 结果：${pass} 通过 / ${fail} 失败`);
   console.log('提醒：这只证明逻辑对；**样式/布局仍然要在浏览器里看一眼**。');
