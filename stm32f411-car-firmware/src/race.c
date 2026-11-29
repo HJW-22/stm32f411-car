@@ -40,6 +40,7 @@ typedef struct {
 _Static_assert(sizeof(profile_record_t) == 256U, "Flash record stride");
 #define PROFILE_VERSION 1U
 #define PROFILE_COMMITTED 0x52414345U
+#define SELECTION_IDLE_MS 10000U
 extern const uint8_t __race_profiles_start[];
 extern const uint8_t __race_profiles_end[];
 
@@ -47,6 +48,8 @@ static race_profile_t s_profiles[2];
 static uint8_t s_saved[2];
 static uintptr_t s_next_record;
 static uint8_t s_slot;
+static uint8_t s_offline, s_pending_key;
+static uint32_t s_selection_at;
 static const char *s_status = "SELECT KEY 1 OR 2";
 static uint8_t s_ready, s_running, s_result, s_start_line_missing;
 static int32_t s_last_l, s_last_r, s_mileage_counts_x2;
@@ -155,8 +158,9 @@ void race_profile_command(char sub, uint8_t slot)
         snprintf(details[i], sizeof(details[i]), "KEY%u EMPTY", i + 1U);
     }
     printf("OK  %s | %s\r\n", details[0], details[1]);
-    if (s_slot) printf("LOCAL KEY%u %s | IMU=%u | LOCK=%u | WALL=%u STOP=%u\r\n",
-                       (unsigned)s_slot, s_status, (unsigned)imu_calibrated(),
+    if (race_local() || s_pending_key)
+      printf("LOCAL KEY%u %s | IMU=%u | LOCK=%u | WALL=%u STOP=%u\r\n",
+                       (unsigned)(s_pending_key ? s_pending_key : s_slot), s_status, (unsigned)imu_calibrated(),
                        (unsigned)failsafe_locked(), (unsigned)wall_guard_on(),
                        (unsigned)wall_stopped());
     return;
@@ -294,12 +298,13 @@ static void reset_stats(void)
 static void start_stats(uint32_t now)
 {
   reset_stats();
+  s_pending_key = 0U;
   s_started = now;
   s_running = 1U;
   s_status = "RUN";
 }
 
-uint8_t race_local(void) { return s_slot != 0U; }
+uint8_t race_local(void) { return s_offline; }
 
 uint8_t race_allow_serial(const char *line)
 {
@@ -332,11 +337,15 @@ void race_odom_reset(void)
 void race_key(uint8_t key)
 {
   if ((key != KEY1 && key != KEY2 && key != KEY4) || s_running) return;
+  if (s_pending_key) s_selection_at = bsp_millis();
   if (!stationary()) {
     s_status = "HOLD STILL";
     return;
   }
   if (key == KEY1 || key == KEY2) {
+    s_pending_key = key;
+    s_selection_at = bsp_millis();
+    s_slot = 0U;
     s_ready = 0U;
     s_start_line_missing = 0U;
     reset_stats();
@@ -346,19 +355,21 @@ void race_key(uint8_t key)
     }
     if (!race_local()) {
       esp_hold_reset();
+      s_offline = 1U;
       g_tune = 0U;
       g_telemetry = 0U;
     }
-    s_slot = key;
     const char *error = apply_profile(&s_profiles[key - 1U]);
+    s_selection_at = bsp_millis();
     s_ready = (error == NULL);
+    if (s_ready) s_slot = key;
     if (s_ready && failsafe_locked()) failsafe_release();
     if (s_ready) error = prepared_error();
     s_status = error != NULL ? error : "READY KEY4";
     return;
   }
   if (!s_ready) {
-    if (!race_local()) s_status = "SELECT KEY 1 OR 2";
+    if (!s_pending_key && !s_result) s_status = "SELECT KEY 1 OR 2";
     return;
   }
   const char *error = prepared_error();
@@ -393,6 +404,13 @@ void race_tick(void)
   s_last_tick = now;
   if (dl != 0 || dr != 0) s_last_motion = now;
   if (!s_running) {
+    if (s_pending_key && now - s_selection_at >= SELECTION_IDLE_MS) {
+      s_pending_key = 0U;
+      s_slot = 0U;
+      s_ready = 0U;
+      s_start_line_missing = 0U;
+      s_status = "SELECT KEY 1 OR 2";
+    }
     if (track_following()) {
       start_stats(now);
     } else if (s_ready) {
@@ -564,7 +582,7 @@ static void format_parameters(void)
   snprintf(CELL(6, 1), "终点 %u 条", (unsigned)track_cross_stop());
   if (wall_guard_on()) snprintf(CELL(7, 0), "防撞 %u MM", (unsigned)wall_guard_mm());
   else snprintf(CELL(7, 0), "防撞 关");
-  snprintf(CELL(7, 1), "%s", s_slot ? "离线" : "");
+  snprintf(CELL(7, 1), "%s", race_local() ? "离线" : "");
   snprintf(CELL(8, 0), "KEY1 %s", s_saved[0] ? "稳妥" : "空档");
   snprintf(CELL(8, 1), "KEY2 %s", s_saved[1] ? "冲刺" : "空档");
 }
