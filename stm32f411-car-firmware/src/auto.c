@@ -59,7 +59,7 @@
 #define AUTO_CONFIRM_MAX_GAP_MS 100U
 #define AUTO_PHASE_MAX_MS 6000U    /* 每段的兜底超时（转到/走到就提前结束）*/
 #define AUTO_HANDOFF_QUIET_MS 300U /* 避开障碍刚离开车旁时的重复触发 */
-#define AUTO_HANDOFF_YAW_MS   300U /* 交回巡线时航向辅助逐渐退出 */
+#define AUTO_HANDOFF_STEER_MS 300U /* 进入提速后逐渐放开差速限制 */
 #define AUTO_HANDOFF_RAMP_DEF_MS 300U
 #define AUTO_BRAKE_MAX_MS 150U     /* ① 制动的**时间上限**（刹到轮子慢下来就提前结束）*/
 #define AUTO_BRAKE_DONE_CPS 800.0f /* 两轮都慢到这个转速以下 ⇒ 认为"前冲吃掉了"（≈0.11 m/s）*/
@@ -74,19 +74,20 @@
 #define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
-#define AUTO_REJOIN_CONFIRM_TICKS 3U
+#define AUTO_REJOIN_HANDOFF_TICKS 2U
+#define AUTO_REJOIN_STABLE_TICKS 3U
 #define AUTO_REJOIN_EDGE_TICKS 2U
 #define AUTO_REJOIN_LINE_HOLD_MS 60U
 #define AUTO_REJOIN_MAX_STEER_RATIO 0.90f
 #define AUTO_REJOIN_HEADING_YAW_GAIN 3.0f /* 搜线航向偏差（度）→ 度/秒 */
-#define AUTO_REJOIN_APPROACH_YAW_DPS 60.0f
+#define AUTO_REJOIN_APPROACH_YAW_DPS 75.0f /* 见线前更快切向赛道，缩短前向位移 */
 #define AUTO_REJOIN_LINE_YAW_GAIN 50.0f   /* 归一化灰度偏差 → 度/秒 */
 #define AUTO_REJOIN_CAPTURE_YAW_DPS 40.0f
+#define AUTO_REJOIN_CAPTURE_MPS 0.25f  /* 确认见线后限制前进速度 */
 #define AUTO_REJOIN_YAW_ERROR_FULL_DPS 90.0f
-#define AUTO_REJOIN_HANDOFF_YAW_DPS 60.0f
 #define AUTO_REJOIN_CENTER_ERR 0.20f
 #define AUTO_REJOIN_STABLE_MM 15.0f
-#define AUTO_REJOIN_STABLE_YAW_DPS 35.0f
+#define AUTO_REJOIN_SETTLED_YAW_DPS 35.0f /* 尚未前进时，等原地转向的惯性收住 */
 
 static uint8_t  s_on  = 0U;
 static uint8_t  s_st  = 0U;   /* 0=守候 1=制动 2=转出 3=斜行A 4=转回 5=直行B 7=行进回线 8=交回 9=回线跟随 */
@@ -210,21 +211,14 @@ float auto_track_speed(float base_mps, uint32_t now)
   return start + (base_mps - start) * fraction;
 }
 
-float auto_track_steer(float steer, float line_error, float base_mps, uint32_t now)
+float auto_track_steer(float steer, float base_mps, uint32_t now)
 {
   if (!s_on || (s_st != 9U && s_st != 8U)) return steer;
 
   float speed = auto_track_speed(base_mps, now);
-  float weight = fmaxf(0.0f, 1.0f - fabsf(line_error) / 0.65f);
   float fade = s_st == 9U ? 1.0f :
-               fmaxf(0.0f, 1.0f - (float)(now - s_t0) / (float)AUTO_HANDOFF_YAW_MS);
-  if (imu_online() && imu_calibrated()) {
-    /* 差速为正时车头右转，抵消相对于入障航向的正偏角。 */
-    float predicted = imu_heading() - s_entry_heading + 0.10f * imu_yaw_rate();
-    float ratio = fmaxf(-1.0f, fminf(1.0f, predicted / s_route.angle_deg));
-    steer += speed * ratio * weight * fade;
-  }
-  /* 接管时限制差速，保留两轮前进和 A S 设定的平均轮速。 */
+               fmaxf(0.0f, 1.0f - (float)(now - s_t0) / (float)AUTO_HANDOFF_STEER_MS);
+  /* 转向由灰度巡线负责，这里只限制差速以保持两轮前进。 */
   float limit = speed * (1.0f - 0.10f * fade);
   return fmaxf(-limit, fminf(limit, steer));
 }
@@ -359,17 +353,18 @@ static uint8_t rejoin_center_confirmed(uint8_t bits)
 {
   if (!rejoin_centered(bits)) {
     s_rejoin_center_ticks = 0U;
-  } else if (s_rejoin_center_ticks < AUTO_REJOIN_CONFIRM_TICKS) {
+  } else if (s_rejoin_center_ticks < AUTO_REJOIN_HANDOFF_TICKS) {
     s_rejoin_center_ticks++;
   }
-  return s_rejoin_center_ticks >= AUTO_REJOIN_CONFIRM_TICKS;
+  return s_rejoin_center_ticks >= AUTO_REJOIN_HANDOFF_TICKS;
 }
 
-/* 归一化差速随 A S 等比例变化。轮速到上限时等比缩放，保留转弯曲率。 */
-static void drive_rejoin(float ratio)
+/* 收线时降低平均轮速，尽量保留按 A S 算出的差速，两轮继续前转。 */
+static void drive_rejoin(float ratio, float base_mps)
 {
+  ratio *= s_v / base_mps;
   ratio = fmaxf(-AUTO_REJOIN_MAX_STEER_RATIO, fminf(AUTO_REJOIN_MAX_STEER_RATIO, ratio));
-  float base_cps = fminf(s_v * SPD_COUNTS_PER_MPS, SPD_COUNTS_MAX / (1.0f + fabsf(ratio)));
+  float base_cps = fminf(base_mps * SPD_COUNTS_PER_MPS, SPD_COUNTS_MAX / (1.0f + fabsf(ratio)));
   float steer_cps = base_cps * ratio;
   speed_set_target(SPD_WHEEL_L, base_cps + steer_cps);
   speed_set_target(SPD_WHEEL_R, base_cps - steer_cps);
@@ -379,7 +374,7 @@ static void search_line(uint32_t now, float moved_mm)
 {
   uint8_t moving = speed_enabled();
   float yaw_rate = imu_yaw_rate();
-  uint8_t settled = moving || fabsf(yaw_rate) <= AUTO_REJOIN_STABLE_YAW_DPS;
+  uint8_t settled = moving || fabsf(yaw_rate) <= AUTO_REJOIN_SETTLED_YAW_DPS;
   uint8_t bits = settled ? rejoin_bitmap() : 0U;
   if (moving) s_dist_mm += moved_mm;
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
@@ -390,17 +385,19 @@ static void search_line(uint32_t now, float moved_mm)
   if (bits) {
     s_rejoin_last_line_ms = now;
     if (s_rejoin_edge_ticks < AUTO_REJOIN_EDGE_TICKS && ++s_rejoin_edge_ticks == AUTO_REJOIN_EDGE_TICKS) {
-      printf("AUTO: 见线，按灰度收角（%.0f mm，偏航率 %+.0f°/s）\r\n",
-             (double)s_dist_mm, (double)yaw_rate);
+      printf("AUTO: 见线，按灰度收角（%.0f mm，偏航率 %+.0f°/s），限速 %.2f m/s\r\n",
+             (double)s_dist_mm, (double)yaw_rate, (double)fminf(s_v, AUTO_REJOIN_CAPTURE_MPS));
     }
   }
 
-  if (rejoin_center_confirmed(fabsf(yaw_rate) <= AUTO_REJOIN_HANDOFF_YAW_DPS ? bits : 0U)) {
+  uint8_t capturing = s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS;
+  float base_mps = capturing ? fminf(s_v, AUTO_REJOIN_CAPTURE_MPS) : s_v;
+  if (rejoin_center_confirmed(bits)) {
     if (!track_following()) {
       abort_avoidance("回线时巡线未开启");
       return;
     }
-    s_handoff_speed = s_v;
+    s_handoff_speed = base_mps;
     track_resume_after_avoidance(0.0f);
     if (!moving) speed_enable(1U);
     printf("AUTO: 找到回线（%.0f mm）⇒ 巡线已接管转向\r\n", (double)s_dist_mm);
@@ -419,7 +416,7 @@ static void search_line(uint32_t now, float moved_mm)
   if (!moving) speed_enable(1U);
   float target_yaw;
   /* 短暂看不见线时先收住转动；确认丢线后才恢复原搜线航向。 */
-  if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
+  if (capturing) {
     target_yaw = bits ? -AUTO_REJOIN_LINE_YAW_GAIN * track_last_error() : 0.0f;
     target_yaw = fmaxf(-AUTO_REJOIN_CAPTURE_YAW_DPS, fminf(AUTO_REJOIN_CAPTURE_YAW_DPS, target_yaw));
   } else {
@@ -428,7 +425,7 @@ static void search_line(uint32_t now, float moved_mm)
     target_yaw = fmaxf(-AUTO_REJOIN_APPROACH_YAW_DPS, fminf(AUTO_REJOIN_APPROACH_YAW_DPS, target_yaw));
   }
   /* 左轮快会让车右转，偏航率为负。 */
-  drive_rejoin((yaw_rate - target_yaw) / AUTO_REJOIN_YAW_ERROR_FULL_DPS);
+  drive_rejoin((yaw_rate - target_yaw) / AUTO_REJOIN_YAW_ERROR_FULL_DPS, base_mps);
 }
 
 static void follow_rejoin_line(uint32_t now, float moved_mm)
@@ -438,19 +435,18 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
     abort_avoidance("回线后跟线未稳定");
     return;
   }
-  /* 转向已由巡线负责，这里只确认居中稳定并释放限速。 */
-  float heading_error = imu_heading() - s_entry_heading;
-  if (!track_sway_active() && rejoin_centered(bits) &&
-      fabsf(imu_yaw_rate()) <= AUTO_REJOIN_STABLE_YAW_DPS) {
-    s_rejoin_stable_mm += moved_mm;
-    if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS) s_rejoin_stable_ticks++;
-  } else {
+  if (track_recovery_active()) {
     s_rejoin_stable_mm = 0.0f;
     s_rejoin_stable_ticks = 0U;
+  } else if (rejoin_centered(bits)) {
+    s_rejoin_stable_mm += moved_mm;
+    if (s_rejoin_stable_ticks < AUTO_REJOIN_STABLE_TICKS) s_rejoin_stable_ticks++;
+  } else {
+    /* 短暂偏出中心扣减进度，弧线上连续有线就还能积累。 */
+    s_rejoin_stable_mm = fmaxf(0.0f, s_rejoin_stable_mm - moved_mm);
+    if (s_rejoin_stable_ticks > 0U) s_rejoin_stable_ticks--;
   }
-  /* 车头仍斜对黑线时，要求更长的居中距离，滤掉横穿时的短暂命中。 */
-  float stable_mm = AUTO_REJOIN_STABLE_MM * (1.0f + fminf(1.0f, fabsf(heading_error) / s_route.angle_deg));
-  if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS || s_rejoin_stable_mm < stable_mm) return;
+  if (s_rejoin_stable_ticks < AUTO_REJOIN_STABLE_TICKS || s_rejoin_stable_mm < AUTO_REJOIN_STABLE_MM) return;
 
   printf("AUTO: ⑧回线已稳定，开始恢复巡线速度（%lu ms）\r\n", (unsigned long)s_handoff_ramp_ms);
   s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;

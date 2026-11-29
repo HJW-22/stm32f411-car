@@ -211,8 +211,9 @@ static uint32_t s_p4_fail;                          /* 放弃次数（转到上�
 static uint32_t s_lost_ms = 0;
 static track_loss_mode_t s_loss_mode = TRK_LOSS_SWAY;
 static track_loss_mode_t s_loss_episode = TRK_LOSS_STOP;
-static float    s_track_yaw_dps;
+static float    s_track_turn_evidence;
 #define TRK_LOSS_TURN_YAW_DPS 60.0f
+#define TRK_LOSS_TURN_STEER_RATIO 0.20f
 #define TRK_SWAY_YAW_LOOKAHEAD_S 0.10f
 #define TRK_SWAY_YAW_EXTRA_DEG 15.0f
 #define TRK_SWAY_LINE_TICKS 2U
@@ -380,7 +381,7 @@ void track_follow(uint8_t on)
   s_on = on ? 1U : 0U;
   s_sway_dir = 0;
   s_loss_episode = TRK_LOSS_STOP;
-  s_track_yaw_dps = 0.0f;
+  s_track_turn_evidence = 0.0f;
   if (s_on) {
     s_finished = 0U;
     for (unsigned i = 0; i < 3U; ++i) s_recovery_entries[i] = 0U;
@@ -421,7 +422,7 @@ void track_follow(uint8_t on)
 }
 
 uint8_t track_following(void)   { return s_on; }
-uint8_t track_sway_active(void) { return s_sway_dir != 0; }
+uint8_t track_recovery_active(void) { return s_p4_on || s_p4_damp || s_sway_dir; }
 
 /* 转向限幅跟基础速度成比例：过弯需要的转向量 = v × 轮距 ÷ (2R)。
  *  R≈16.5、轮距≈0.10 时，0.9 × v 有足够余量（0.2 m/s → 0.18，与旧值相同；
@@ -711,17 +712,22 @@ static uint8_t sway_tick(uint32_t now, float err)
   return 0U;
 }
 
-static track_loss_mode_t effective_loss_mode(void)
+static track_loss_mode_t effective_loss_mode(uint32_t now)
 {
   if (s_loss_mode != TRK_LOSS_AUTO) return s_loss_mode;
   if (s_p4_on || s_p4_damp || s_sway_dir) return s_loss_episode;
 
-  float yaw = imu_online() && imu_calibrated() ? fabsf(imu_yaw_rate()) : 0.0f;
+  uint8_t imu_ready = imu_online() && imu_calibrated();
+  float yaw = imu_ready ? fabsf(imu_yaw_rate()) : 0.0f;
   if (!s_lost) {
-    s_track_yaw_dps += 0.25f * (yaw - s_track_yaw_dps);
+    /* 巡线已连续请求转弯时，即使车身偏航尚未跟上，也保留弯道证据。 */
+    float base = auto_track_speed(s_base, now);
+    float steer_ratio = fabsf(s_steer_prev) / (base * TRK_LOSS_TURN_STEER_RATIO);
+    float evidence = fminf(2.0f, fmaxf(yaw / TRK_LOSS_TURN_YAW_DPS, steer_ratio));
+    s_track_turn_evidence += 0.25f * (evidence - s_track_turn_evidence);
     s_loss_episode = TRK_LOSS_STOP;
   } else if (s_loss_episode == TRK_LOSS_STOP) {
-    s_loss_episode = fmaxf(yaw, s_track_yaw_dps) >= TRK_LOSS_TURN_YAW_DPS
+    s_loss_episode = imu_ready && (yaw >= TRK_LOSS_TURN_YAW_DPS || s_track_turn_evidence >= 1.0f)
       ? TRK_LOSS_SPIN : TRK_LOSS_SWAY;
   }
   return s_loss_episode;
@@ -755,7 +761,7 @@ void track_tick(void)
       s_seen_ok = 0U;
       s_white_ticks = 0U;
       s_loss_episode = TRK_LOSS_STOP;
-      s_track_yaw_dps = 0.0f;
+      s_track_turn_evidence = 0.0f;
       s_sway_dir = 0;
       s_p4_on = 0U;
       s_p4_damp = 0U;
@@ -764,7 +770,7 @@ void track_tick(void)
       return;
     }
 
-    track_loss_mode_t loss_mode = effective_loss_mode();
+    track_loss_mode_t loss_mode = effective_loss_mode(now);
     if (loss_mode != TRK_LOSS_SPIN) {
       if (s_sway_dir != 0) {
         if (!sway_tick(now, err)) return;
@@ -1151,7 +1157,7 @@ void track_tick(void)
     if (s_yaw_loop && imu_calibrated()) {
       steer += s_yaw_k * imu_yaw_rate();
     }
-    steer = auto_track_steer(steer, err, s_base, now);
+    steer = auto_track_steer(steer, s_base, now);
     if (steer >  s_steer_max) steer =  s_steer_max;
     if (steer < -s_steer_max) steer = -s_steer_max;
 
