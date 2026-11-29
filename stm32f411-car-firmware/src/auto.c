@@ -200,6 +200,7 @@ float    auto_avoid_offset(void) { return 0.0f; }
 /* 🔴 巡线环要不要**冻结横向控制**：①~⑦ 要，⑧ 交回巡线。
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
 uint8_t  auto_avoid_active(void) { return s_on && s_st >= 1U && s_st <= 7U; }
+uint8_t  auto_rejoin_active(void) { return s_on && s_st == 9U; }
 
 float auto_track_speed(float base_mps, uint32_t now)
 {

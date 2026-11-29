@@ -213,6 +213,7 @@ static float    s_track_yaw_dps;
 #define TRK_LOSS_TURN_YAW_DPS 60.0f
 #define TRK_SWAY_YAW_LOOKAHEAD_S 0.10f
 #define TRK_SWAY_YAW_EXTRA_DEG 15.0f
+#define TRK_SWAY_REJOIN_ANGLE_DEG 45.0f
 #define TRK_SWAY_LINE_TICKS 2U
 #define TRK_SWAY_LINE_HOLD_TICKS 6U  /* 短暂扫丢时继续收角，60 ms 后才恢复摆动 */
 #define TRK_SWAY_CENTER_TICKS 3U
@@ -228,6 +229,7 @@ static float    s_sway_angle = 12.0f;              /* M H：相对丢线时航�
 static float    s_sway_speed_ratio = 0.50f;        /* 相对于当前巡线基础速度 */
 static uint32_t s_sway_start;
 static float    s_sway_heading;
+static float    s_sway_target_angle;
 static float    s_sway_base_mps;
 static int8_t   s_sway_dir;                       /* 0 = 未搜索，±1 = 目标所在侧 */
 static uint8_t  s_sway_line_ticks;
@@ -650,7 +652,7 @@ static uint8_t sway_tick(uint32_t now, float err)
   if (!imu_online() || !imu_calibrated()) stop_reason = "IMU 不可用";
   else if ((uint32_t)(now - s_sway_start) >= s_lost_stop) stop_reason = "超时";
   /* 摆角约束管搜线，居中时仍可在本次超时限内收角确认。 */
-  else if (!centered && fabsf(relative) > s_sway_angle + TRK_SWAY_YAW_EXTRA_DEG) stop_reason = "航向越界";
+  else if (!centered && fabsf(relative) > s_sway_target_angle + TRK_SWAY_YAW_EXTRA_DEG) stop_reason = "航向越界";
   if (stop_reason) {
     track_follow(0U);
     s_p4_fail++;
@@ -693,8 +695,8 @@ static uint8_t sway_tick(uint32_t now, float err)
   } else {
     s_sway_hits = 0U;
     float predicted = relative + yaw_rate * TRK_SWAY_YAW_LOOKAHEAD_S;
-    if ((float)s_sway_dir * predicted >= s_sway_angle) s_sway_dir = -s_sway_dir;
-    ratio = (predicted - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
+    if ((float)s_sway_dir * predicted >= s_sway_target_angle) s_sway_dir = -s_sway_dir;
+    ratio = (predicted - (float)s_sway_dir * s_sway_target_angle) / s_sway_angle;
   }
 
   /* 减小前进速度后保留差速请求，再限幅让两轮保持前转。 */
@@ -770,13 +772,14 @@ void track_tick(void)
           if (loss_mode == TRK_LOSS_SWAY && imu_online() && imu_calibrated()) {
             s_sway_start = now;
             s_sway_heading = imu_heading();
+            s_sway_target_angle = auto_rejoin_active() ? TRK_SWAY_REJOIN_ANGLE_DEG : s_sway_angle;
             s_sway_base_mps = auto_track_speed(s_base, now) * s_sway_speed_ratio;
             s_sway_dir = -s_last_dir;  /* 灰度右侧为正，IMU 左转为正 */
             ++s_recovery_entries[TRK_LOSS_SWAY];
             s_sway_line_ticks = 0U;
             s_sway_blind_ticks = 0U;
             s_sway_hits = 0U;
-            printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_angle,
+            printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_target_angle,
                    (double)s_sway_base_mps);
             sway_tick(now, err);
           } else {
