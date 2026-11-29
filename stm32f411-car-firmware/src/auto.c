@@ -200,7 +200,6 @@ float    auto_avoid_offset(void) { return 0.0f; }
 /* 🔴 巡线环要不要**冻结横向控制**：①~⑦ 要，⑧ 交回巡线。
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
 uint8_t  auto_avoid_active(void) { return s_on && s_st >= 1U && s_st <= 7U; }
-uint8_t  auto_rejoin_active(void) { return s_on && s_st == 9U; }
 
 float auto_track_speed(float base_mps, uint32_t now)
 {
@@ -351,9 +350,14 @@ static uint8_t rejoin_bitmap(void)
   return track_channel_count() >= 7U ? 0U : track_bitmap();
 }
 
+static uint8_t rejoin_centered(uint8_t bits)
+{
+  return (bits & AUTO_REJOIN_CENTER) && fabsf(track_last_error()) <= AUTO_REJOIN_CENTER_ERR;
+}
+
 static uint8_t rejoin_center_confirmed(uint8_t bits)
 {
-  if (!(bits & AUTO_REJOIN_CENTER)) {
+  if (!rejoin_centered(bits)) {
     s_rejoin_center_ticks = 0U;
   } else if (s_rejoin_center_ticks < AUTO_REJOIN_CONFIRM_TICKS) {
     s_rejoin_center_ticks++;
@@ -411,7 +415,7 @@ static void search_line(uint32_t now, float moved_mm)
     return;
   }
   /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
-  if (!settled || (!moving && (bits & AUTO_REJOIN_CENTER))) return;
+  if (!settled || (!moving && rejoin_centered(bits))) return;
   if (!moving) speed_enable(1U);
   float target_yaw;
   /* 短暂看不见线时先收住转动；确认丢线后才恢复原搜线航向。 */
@@ -435,9 +439,8 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
     return;
   }
   /* 转向已由巡线负责，这里只确认居中稳定并释放限速。 */
-  float err = track_last_error();
   float heading_error = imu_heading() - s_entry_heading;
-  if (!track_sway_active() && (bits & AUTO_REJOIN_CENTER) && fabsf(err) <= AUTO_REJOIN_CENTER_ERR &&
+  if (!track_sway_active() && rejoin_centered(bits) &&
       fabsf(imu_yaw_rate()) <= AUTO_REJOIN_STABLE_YAW_DPS) {
     s_rejoin_stable_mm += moved_mm;
     if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS) s_rejoin_stable_ticks++;

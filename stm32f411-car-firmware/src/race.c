@@ -145,15 +145,15 @@ static uint8_t stationary(void)
          bsp_millis() - s_last_motion >= 250U;
 }
 
-void race_profile_command(char sub, uint8_t slot)
+void race_profile_command(char sub, uint8_t slot, long angle_deg)
 {
   if (sub == 0) {
-    char details[2][48];
+    char details[2][76];
     for (unsigned i = 0; i < 2U; ++i) {
       const race_profile_t *p = &s_profiles[i];
       if (s_saved[i])
-        snprintf(details[i], sizeof(details[i]), "KEY%u %.3f m/s MX=%u MN=%u TOF=%u mm",
-                 i + 1U, (double)p->base, p->crosses, p->loss_mode, p->obstacle_mm);
+        snprintf(details[i], sizeof(details[i]), "KEY%u %.3f m/s MX=%u MN=%u TOF=%u mm 摆角 ±%.1f°",
+                 i + 1U, (double)p->base, p->crosses, p->loss_mode, p->obstacle_mm, (double)p->sway_deg);
       else
         snprintf(details[i], sizeof(details[i]), "KEY%u EMPTY", i + 1U);
     }
@@ -165,8 +165,8 @@ void race_profile_command(char sub, uint8_t slot)
                        (unsigned)wall_stopped());
     return;
   }
-  if (sub != 'S' || (slot != 1U && slot != 2U)) {
-    printf("ERR F S 1|2\r\n");
+  if ((sub != 'S' && sub != 'H') || slot < 1U || slot > 2U) {
+    printf("ERR F | F S 1|2 | F H <1|2> <摆角>\r\n");
     return;
   }
   if (!stationary()) {
@@ -177,7 +177,20 @@ void race_profile_command(char sub, uint8_t slot)
   memset(&record, 0, sizeof(record));
   record.version = PROFILE_VERSION;
   record.slot = slot - 1U;
-  capture_profile(&record.profile);
+  if (sub == 'H') {
+    if (!s_saved[record.slot]) {
+      printf("ERR KEY%u EMPTY\r\n", (unsigned)slot);
+      return;
+    }
+    if (angle_deg < TRK_SWAY_MIN_DEG || angle_deg > TRK_SWAY_MAX_DEG) {
+      printf("ERR 摆角须为 %d–%d 度\r\n", TRK_SWAY_MIN_DEG, TRK_SWAY_MAX_DEG);
+      return;
+    }
+    record.profile = s_profiles[record.slot];
+    record.profile.sway_deg = (float)angle_deg;
+  } else {
+    capture_profile(&record.profile);
+  }
   if (!profile_finite(&record.profile)) {
     printf("ERR INVALID PROFILE\r\n");
     return;
@@ -221,7 +234,8 @@ void race_profile_command(char sub, uint8_t slot)
   }
   s_profiles[record.slot] = record.profile;
   s_saved[record.slot] = 1U;
-  printf("OK  KEY%u SAVED\r\n", (unsigned)slot);
+  if (sub == 'H') printf("OK  KEY%u 摆角 ±%ld° 已保存\r\n", (unsigned)slot, angle_deg);
+  else printf("OK  KEY%u SAVED\r\n", (unsigned)slot);
 }
 
 static const char *start_error(void)

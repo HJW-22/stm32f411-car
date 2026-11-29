@@ -94,10 +94,12 @@ void race_odom_reset(void) {}
 static char s_profile_sub;
 static uint8_t s_profile_slot;
 static unsigned s_profile_calls;
-void race_profile_command(char sub, uint8_t slot)
+static long s_profile_angle;
+void race_profile_command(char sub, uint8_t slot, long angle_deg)
 {
   s_profile_sub = sub;
   s_profile_slot = slot;
+  s_profile_angle = angle_deg;
   ++s_profile_calls;
 }
 uint16_t hmi_key_raw(void) { return 0; }
@@ -662,6 +664,14 @@ int main(void) {
   cmd_wifi("F S 1junk");
   cmd_wifi("F S 2 1");
   ck("拒绝非法档位，不写 Flash", s_profile_calls == 3U);
+  cmd_wifi("F H 1 45");
+  ck("F H 1 45 只请求调整 KEY1 摆角", s_profile_calls == 4U && s_profile_sub == 'H' &&
+      s_profile_slot == 1U && s_profile_angle == 45L);
+  cmd_wifi("F H 1");
+  cmd_wifi("F H 1 45.5");
+  cmd_wifi("F H 2 40 junk");
+  cmd_wifi("F H 3 45");
+  ck("F H 拒绝缺失角度、小数、多余参数和非法档位", s_profile_calls == 4U);
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;

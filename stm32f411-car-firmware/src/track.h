@@ -29,6 +29,8 @@
 #define TRK_NO_SPIN_LOST_TICKS 20U
 #endif
 #define TRK_SWAY_LOST_TICKS 5U
+#define TRK_SWAY_MIN_DEG 4
+#define TRK_SWAY_MAX_DEG 45
 #if TRK_NO_SPIN_LOST_TICKS < 1U || TRK_NO_SPIN_LOST_TICKS > 255U
 #error "TRK_NO_SPIN_LOST_TICKS must be between 1 and 255"
 #endif

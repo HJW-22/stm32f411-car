@@ -23,6 +23,7 @@
 #include "turn.h"
 #include "wifi_config.h"
 #include "sched.h"
+#include <ctype.h>
 #include <math.h> /* fabsf：死区自测判"轮子动了没有" */
 #include <stdio.h>
 #include <stdlib.h>
@@ -263,6 +264,7 @@ static void cmd_help(void) {
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
   printf("  F       查看赛用档位 · F S 1|2 停车后保存当前参数\r\n");
+  printf("  F H <1|2> <摆角>  停车后单独修改档位的左右摆角\r\n");
   printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
   printf("  B P [斩波Hz] [占空%%]  蜂鸣器 PWM：无参查询 · 有参设置（200~8000Hz / 1~100%%）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
@@ -527,22 +529,35 @@ void cmd_handle(char *s, uint8_t src) {
     const char *arg = s + 1;
     while (*arg == ' ' || *arg == '\t') ++arg;
     if (*arg == '\0') {
-      race_profile_command(0, 0U);
+      race_profile_command(0, 0U, 0);
       break;
     }
-    if (*arg == 'S' || *arg == 's') {
+    char sub = (char)toupper((unsigned char)*arg);
+    if (sub == 'S' || sub == 'H') {
       ++arg;
       while (*arg == ' ' || *arg == '\t') ++arg;
       if (*arg == '1' || *arg == '2') {
         uint8_t slot = (uint8_t)(*arg++ - '0');
-        while (*arg == ' ' || *arg == '\t') ++arg;
-        if (*arg == '\0') {
-          race_profile_command('S', slot);
-          break;
+        if (sub == 'S') {
+          while (*arg == ' ' || *arg == '\t') ++arg;
+          if (*arg == '\0') {
+            race_profile_command(sub, slot, 0);
+            break;
+          }
+        } else if (*arg == ' ' || *arg == '\t') {
+          char *end;
+          long angle_deg = strtol(arg, &end, 10);
+          if (end != arg) {
+            while (*end == ' ' || *end == '\t') ++end;
+            if (*end == '\0') {
+              race_profile_command(sub, slot, angle_deg);
+              break;
+            }
+          }
         }
       }
     }
-    printf("ERR F | F S 1|2\r\n");
+    printf("ERR F | F S 1|2 | F H <1|2> <摆角>\r\n");
     break;
   }
 
