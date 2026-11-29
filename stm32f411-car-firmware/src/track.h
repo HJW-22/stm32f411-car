@@ -43,6 +43,7 @@ float  track_error(const uint16_t *v);       /* 偏差：-1.0(线在最左) ~ +1
 void   track_resume_after_avoidance(float steer);
 void   track_follow(uint8_t on);             /* 开/关巡线 */
 uint8_t track_following(void);
+uint8_t track_sway_active(void);
 void   track_set_speed(float mps);           /* 基础速度 */
 float  track_speed(void);
 void   track_set_gains(float kp, float kd);  /* 转向 P / D */

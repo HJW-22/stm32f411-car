@@ -214,10 +214,14 @@ static float    s_track_yaw_dps;
 #define TRK_SWAY_YAW_LOOKAHEAD_S 0.10f
 #define TRK_SWAY_YAW_EXTRA_DEG 15.0f
 #define TRK_SWAY_LINE_TICKS 2U
+#define TRK_SWAY_LINE_HOLD_TICKS 6U  /* 短暂扫丢时继续收角，60 ms 后才恢复摆动 */
 #define TRK_SWAY_CENTER_TICKS 3U
 #define TRK_SWAY_CENTER_MASK 0x18U  /* X4 / X5 */
 #define TRK_SWAY_CENTER_ERR 0.25f
 #define TRK_SWAY_YAW_DAMP 0.005f   /* 归一化差速 / (度/秒) */
+#define TRK_SWAY_CAPTURE_YAW_DPS 25.0f
+#define TRK_SWAY_CAPTURE_SPEED_RATIO 0.65f
+#define TRK_SWAY_CAPTURE_MIN_MPS 0.11f
 static uint8_t  s_white_ticks;
 static uint8_t  s_spin_lost_ticks = 3U;  /* M N 1 [拍数] */
 static float    s_sway_angle = 12.0f;              /* M H：相对丢线时航向的摆角 */
@@ -227,6 +231,7 @@ static float    s_sway_heading;
 static float    s_sway_base_mps;
 static int8_t   s_sway_dir;                       /* 0 = 未搜索，±1 = 目标所在侧 */
 static uint8_t  s_sway_line_ticks;
+static uint8_t  s_sway_blind_ticks;
 static uint8_t  s_sway_hits;
 
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"（`M L`/`M S` 可改、`Q` 可读）。*/
@@ -408,6 +413,7 @@ void track_follow(uint8_t on)
 }
 
 uint8_t track_following(void)   { return s_on; }
+uint8_t track_sway_active(void) { return s_sway_dir != 0; }
 
 /* 转向限幅跟基础速度成比例：过弯需要的转向量 = v × 轮距 ÷ (2R)。
  *  R≈16.5、轮距≈0.10 时，0.9 × v 有足够余量（0.2 m/s → 0.18，与旧值相同；
@@ -651,26 +657,33 @@ static uint8_t sway_tick(uint32_t now, float err)
     printf("TRK: 摆动找线%s（相对航向 %+.1f°），已停车\r\n", stop_reason, (double)relative);
     return 0U;
   }
-  if (!seeing_line) {
-    s_sway_line_ticks = 0U;
-  } else if (s_sway_line_ticks < TRK_SWAY_LINE_TICKS) {
-    if (++s_sway_line_ticks == TRK_SWAY_LINE_TICKS) {
-      printf("TRK: 摆动扫到线，按灰度收角\r\n");
+  if (seeing_line) {
+    s_sway_blind_ticks = 0U;
+    if (s_sway_line_ticks < TRK_SWAY_LINE_TICKS) {
+      if (++s_sway_line_ticks == TRK_SWAY_LINE_TICKS) {
+        printf("TRK: 摆动扫到线，减速收角\r\n");
+      }
     }
+  } else if (s_sway_line_ticks < TRK_SWAY_LINE_TICKS ||
+             ++s_sway_blind_ticks >= TRK_SWAY_LINE_HOLD_TICKS) {
+    s_sway_line_ticks = 0U;
   }
 
   float yaw_rate = imu_yaw_rate();
+  float base = s_sway_base_mps;
   float ratio;
   if (s_sway_line_ticks >= TRK_SWAY_LINE_TICKS) {
-    /* 灰度右偏为正，偏航率左转为正。加偏航率项以抵消当前转动。 */
-    ratio = err + TRK_SWAY_YAW_DAMP * yaw_rate;
-    if (centered && fabsf(yaw_rate) <= TRK_LOSS_TURN_YAW_DPS) {
+    /* 借鉴自旋找回的分级捕获。外侧见线后减小前冲，居中时优先压住偏航。 */
+    base = fminf(base, fmaxf(TRK_SWAY_CAPTURE_MIN_MPS, base * TRK_SWAY_CAPTURE_SPEED_RATIO));
+    float line_steer = seeing_line && !centered ? err : 0.0f;
+    ratio = line_steer + TRK_SWAY_YAW_DAMP * yaw_rate;
+    if (centered && fabsf(yaw_rate) <= TRK_SWAY_CAPTURE_YAW_DPS) {
       if (++s_sway_hits >= TRK_SWAY_CENTER_TICKS) {
         s_sway_dir = 0;
         s_white_ticks = 0U;
         s_loss_episode = TRK_LOSS_STOP;
         s_p4_ok++;
-        track_resume_after_avoidance(s_steer_prev);
+        track_resume_after_avoidance(0.0f);
         printf("TRK: 摆动找到线，交回巡线\r\n");
         return 1U;
       }
@@ -684,9 +697,9 @@ static uint8_t sway_tick(uint32_t now, float err)
     ratio = (predicted - (float)s_sway_dir * s_sway_angle) / s_sway_angle;
   }
 
-  /* 找线和收角期间，两轮保持前转。 */
-  float base = s_sway_base_mps;
-  float steer = base * fmaxf(-0.8f, fminf(0.8f, ratio));
+  /* 减小前进速度后保留差速请求，再限幅让两轮保持前转。 */
+  float steer_limit = 0.8f * base;
+  float steer = fmaxf(-steer_limit, fminf(steer_limit, s_sway_base_mps * ratio));
   s_steer_prev = steer;
   speed_set_target(SPD_WHEEL_L, (base + steer) * SPD_COUNTS_PER_MPS);
   speed_set_target(SPD_WHEEL_R, (base - steer) * SPD_COUNTS_PER_MPS);
@@ -761,6 +774,7 @@ void track_tick(void)
             s_sway_dir = -s_last_dir;  /* 灰度右侧为正，IMU 左转为正 */
             ++s_recovery_entries[TRK_LOSS_SWAY];
             s_sway_line_ticks = 0U;
+            s_sway_blind_ticks = 0U;
             s_sway_hits = 0U;
             printf("TRK: 摆动找线（±%.0f°，%.2f m/s）\r\n", (double)s_sway_angle,
                    (double)s_sway_base_mps);

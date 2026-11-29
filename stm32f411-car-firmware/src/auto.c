@@ -436,7 +436,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
   /* 转向已由巡线负责，这里只确认居中稳定并释放限速。 */
   float err = track_last_error();
   float heading_error = imu_heading() - s_entry_heading;
-  if ((bits & AUTO_REJOIN_CENTER) && fabsf(err) <= AUTO_REJOIN_CENTER_ERR &&
+  if (!track_sway_active() && (bits & AUTO_REJOIN_CENTER) && fabsf(err) <= AUTO_REJOIN_CENTER_ERR &&
       fabsf(imu_yaw_rate()) <= AUTO_REJOIN_STABLE_YAW_DPS) {
     s_rejoin_stable_mm += moved_mm;
     if (s_rejoin_stable_ticks < AUTO_REJOIN_CONFIRM_TICKS) s_rejoin_stable_ticks++;

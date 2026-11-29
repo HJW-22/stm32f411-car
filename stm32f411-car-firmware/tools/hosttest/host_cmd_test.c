@@ -155,6 +155,7 @@ void turn_get_cfg(float *a, float *b, uint32_t *c, float *d) { if (a) *a = 1200;
 void turn_set_cfg(float a, float b, uint32_t c, float d) { (void)a; (void)b; (void)c; (void)d; }
 void auto_enable(uint8_t on) { (void)on; }
 uint8_t auto_enabled(void) { return 0; }
+uint8_t auto_avoid_active(void) { return 0; }
 void auto_tick(void) {}
 float auto_speed(void) { return 0.30f; }
 void auto_set_speed(float v) { (void)v; }
