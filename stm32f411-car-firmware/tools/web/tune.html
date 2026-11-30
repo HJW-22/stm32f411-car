@@ -314,13 +314,12 @@ table.t th{color:var(--dim);font-weight:400}
         <div class="ack" id="ack_preset">—</div>
         <div class="btnrow" style="margin-top:12px">
           <button id="race_save1">保存到 KEY1 · 稳妥</button>
-          <button id="race_save2">保存到 KEY2 · 冲刺</button>
+          <button id="race_test2">载入 KEY2 冲刺到 RAM</button>
           <button id="race_read">查看车载档位</button>
         </div>
         <div class="btnrow" style="margin-top:8px">
-          <label>档位 <select id="race_sway_slot"><option value="1">KEY1</option><option value="2">KEY2</option></select></label>
           <label>左右摆角 (°) <input id="race_sway_angle" type="number" min="4" max="45" step="1" placeholder="4–45" required></label>
-          <button id="race_sway_save">保存摆角</button>
+          <button id="race_sway_save">保存 KEY1 摆角</button>
         </div>
         <div class="ack" id="ack_race">—</div>
       </div>
@@ -1006,12 +1005,12 @@ $('preset_25').onclick = () => applyPreset(25);
 $('preset_45').onclick = () => applyPreset(45);
 $('preset_58').onclick = () => applyPreset(58);
 $('race_save1').onclick = () => send('F S 1', 'ack_race');
-$('race_save2').onclick = () => send('F S 2', 'ack_race');
+$('race_test2').onclick = () => send('F T 2', 'ack_race');
 $('race_read').onclick = () => send('F', 'ack_race');
 $('race_sway_save').onclick = () => {
   const angle = $('race_sway_angle');
   if (!angle.reportValidity()) return;
-  send(`F H ${$('race_sway_slot').value} ${angle.valueAsNumber}`, 'ack_race');
+  send(`F H 1 ${angle.valueAsNumber}`, 'ack_race');
 };
 
 // ---- 闭环 / 里程
