@@ -27,6 +27,12 @@
  *    统一到 10 ms 基准后两环永远同时刻触发，**抖动为 0**。
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
+#define TRK_SPRINT_MPS    1.0f
+#define TRK_CURVE_START   0.20f
+#define TRK_CURVE_FULL    0.55f
+#define TRK_CURVE_PREVIEW_S 0.040f
+#define TRK_CURVE_RATE_ALPHA 0.35f
+
 #define TRK_SETTLE_US     60U       /* 通道切换后的稳定等待（教程要求 ≥50 µs）*/
 #define TRK_DARK_MIN      250U      /* MCU 对模块数字输出的判高门槛，非模块光学阈值 */
 
@@ -63,6 +69,10 @@ static float    s_kp = 0.16f;          /* 🔴 2026-10-06：0.13 → 0.16（木�
                                         * 0.22 起直接丢线。用户现场观察 + 整圈验证都指向 0.16）。*/
 static float    s_kd = 0.03f;
 static float    s_base = 0.25f;         /* 🔴 2026-10-06：0.20 → 0.25（0.25 已能稳定跑完整圈）*/
+static uint8_t  s_sprint;
+static uint8_t  s_curve_sample_valid;
+static float    s_curve_prev_edge;
+static float    s_curve_outward_rate;
 static float    s_err_f = 0.0f;      /* 低通滤波后的偏差 */
 static float    s_steer_prev = 0.0f; /* 上一次的转向量（用于限速）*/
 static uint8_t  s_on = 0;
@@ -380,6 +390,7 @@ float track_error(const uint16_t *v)
 void track_follow(uint8_t on)
 {
   s_on = on ? 1U : 0U;
+  s_curve_sample_valid = 0U;
   s_sway_dir = 0;
   s_loss_episode = TRK_LOSS_STOP;
   s_track_turn_evidence = 0.0f;
@@ -444,6 +455,14 @@ void    track_set_speed(float m) { if (m < 0.05f) m = 0.05f;
                                    s_base = m;
                                    track_auto_steer_max(); }
 float   track_speed(void)        { return s_base; }
+
+void track_set_sprint(uint8_t on)
+{
+  s_sprint = on != 0U;
+  s_curve_sample_valid = 0U;
+}
+
+float track_sprint_speed(void) { return s_sprint ? fmaxf(s_base, TRK_SPRINT_MPS) : 0.0f; }
 void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd = 0;
                                               s_kp = kp; s_kd = kd; }
 void    track_get_gains(float *kp, float *kd) { if (kp) *kp = s_kp; if (kd) *kd = s_kd; }
@@ -745,6 +764,26 @@ static track_loss_mode_t effective_loss_mode(uint32_t now)
   return s_loss_episode;
 }
 
+static float sprint_target(float raw_error, float dt, uint32_t now)
+{
+  if (!s_sprint) return s_base;
+  float straight = track_sprint_speed();
+  float limit = auto_approach_speed_limit(straight, s_base, now);
+  if (s_pressed >= TRK_CROSS_ON) return limit;
+
+  float edge = fabsf(raw_error);
+  float rate = s_curve_sample_valid ? (edge - s_curve_prev_edge) / dt : 0.0f;
+  s_curve_outward_rate = rate > 0.0f ?
+    s_curve_outward_rate + TRK_CURVE_RATE_ALPHA * (rate - s_curve_outward_rate) : 0.0f;
+  s_curve_sample_valid = 1U;
+  s_curve_prev_edge = edge;
+
+  float predicted = edge + TRK_CURVE_PREVIEW_S * s_curve_outward_rate;
+  float fraction = fminf(1.0f, fmaxf(0.0f,
+    (predicted - TRK_CURVE_START) / (TRK_CURVE_FULL - TRK_CURVE_START)));
+  return fminf(limit, straight + (s_base - straight) * fraction);
+}
+
 void track_tick(void)
 {
   uint32_t now = bsp_millis();
@@ -762,6 +801,10 @@ void track_tick(void)
 
     track_read_all(s_v);
     err = track_error(s_v);
+    if (s_sprint && (avoiding || s_lost || s_pressed >= TRK_CROSS_ON || track_recovery_active())) {
+      s_curve_sample_valid = 0U;
+      s_curve_outward_rate = 0.0f;
+    }
 
     /* 绕行期间由避障或转向环独占轮速输出，巡线只更新灰度。 */
     if (avoiding) {
@@ -782,6 +825,17 @@ void track_tick(void)
       return;
     }
 
+    if (s_sprint && s_lost && !track_recovery_active()) {
+      /* 原找回分支确认全白前可能沿用轮速目标，先降到稳妥档的平均速度。 */
+      float left = speed_target(SPD_WHEEL_L);
+      float right = speed_target(SPD_WHEEL_R);
+      float limit = s_base * SPD_COUNTS_PER_MPS;
+      float excess = 0.5f * (left + right) - limit;
+      if (excess > 0.0f) {
+        speed_set_target(SPD_WHEEL_L, fmaxf(0.0f, left - excess));
+        speed_set_target(SPD_WHEEL_R, fmaxf(0.0f, right - excess));
+      }
+    }
     track_loss_mode_t loss_mode = effective_loss_mode(now);
     if (loss_mode != TRK_LOSS_SPIN) {
       if (s_sway_dir != 0) {
@@ -1056,6 +1110,7 @@ void track_tick(void)
       }
       return;
     }
+    float target_mps = sprint_target(err, dt, now);
     /* 走到这里 ⇒ **P4 没在跑、这一拍有线**（丢线/P4 那一支上面已经 return 了）*/
     {
       /* 🔴🔴 2026-10-06 晚：**P4 状态的复位（安全网）**。
@@ -1131,7 +1186,7 @@ void track_tick(void)
         steer = 0.0f;                 /* 兜底：保持直行（旧行为）*/
         s_steer_prev = 0.0f;
       }
-      base_cps = auto_track_speed(s_base, now) * SPD_COUNTS_PER_MPS;
+      base_cps = auto_track_speed(target_mps, now) * SPD_COUNTS_PER_MPS;
       lt = base_cps + steer * SPD_COUNTS_PER_MPS;
       rt = base_cps - steer * SPD_COUNTS_PER_MPS;
       if (lt < 0.0f) lt = 0.0f;
@@ -1174,7 +1229,7 @@ void track_tick(void)
     if (s_yaw_loop && imu_calibrated()) {
       steer += s_yaw_k * imu_yaw_rate();
     }
-    steer = auto_track_steer(steer, s_base, now);
+    steer = auto_track_steer(steer, target_mps, now);
     if (steer >  s_steer_max) steer =  s_steer_max;
     if (steer < -s_steer_max) steer = -s_steer_max;
 
@@ -1188,7 +1243,7 @@ void track_tick(void)
       s_steer_prev = steer;
     }
 
-    base_cps = auto_track_speed(s_base, now) * SPD_COUNTS_PER_MPS;
+    base_cps = auto_track_speed(target_mps, now) * SPD_COUNTS_PER_MPS;
     lt = base_cps + steer * SPD_COUNTS_PER_MPS;
     rt = base_cps - steer * SPD_COUNTS_PER_MPS;
 

@@ -49,6 +49,8 @@ uint8_t track_following(void);
 uint8_t track_recovery_active(void);
 void   track_set_speed(float mps);           /* 基础速度 */
 float  track_speed(void);
+void   track_set_sprint(uint8_t on);
+float  track_sprint_speed(void);
 void   track_set_gains(float kp, float kd);  /* 转向 P / D */
 void   track_get_gains(float *kp, float *kd);
 /* 🔴 P2.5「陀螺领弯」：舵改成对横摆角速度的内环（`M Y <K>` / `M Y 0` 关）*/

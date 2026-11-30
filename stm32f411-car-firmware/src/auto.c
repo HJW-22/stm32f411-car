@@ -60,6 +60,11 @@
 #define AUTO_CONFIRM_MAX_GAP_MS 100U
 #define AUTO_PHASE_MAX_MS 6000U    /* 每段的兜底超时（转到/走到就提前结束）*/
 #define AUTO_HANDOFF_QUIET_MS 300U /* 避开障碍刚离开车旁时的重复触发 */
+#define AUTO_APPROACH_FRAME_TIMEOUT_MS 120U
+#define AUTO_APPROACH_DROPOUT_FRAMES 3U
+#define AUTO_APPROACH_DELAY_S 0.080f
+#define AUTO_APPROACH_MARGIN_M 0.030f
+#define AUTO_APPROACH_DECEL_MPS2 1.0f /* 首轮起算值，落地用轮速和位移校核 */
 #define AUTO_HANDOFF_STEER_MS 300U /* 进入提速后逐渐放开差速限制 */
 #define AUTO_HANDOFF_RAMP_DEF_MS 300U
 #define AUTO_BRAKE_MAX_MS 150U     /* ① 制动的**时间上限**（刹到轮子慢下来就提前结束）*/
@@ -103,6 +108,9 @@ static float    s_reserve = AUTO_RESERVE_DEF_MM; /* 斜行前方余量（A B） 
 static uint8_t  s_hit = 0U;
 static uint32_t s_tof_seen;
 static uint32_t s_tof_seen_ms;
+static uint16_t s_approach_mm = TOF_MM_INVALID;
+static uint8_t  s_approach_invalid_frames;
+static uint8_t  s_approach_frame_seen;
 static uint32_t s_t0  = 0U;
 static float    s_dist_mm = 0.0f;   /* 当前直行段已走距离 */
 static int8_t   s_dir = 1;          /* +1 往左绕 / −1 往右绕（`A X 1/0`）*/
@@ -140,7 +148,12 @@ void auto_init(void)
 
 void auto_enable(uint8_t on)
 {
-  if (on && !s_on) s_tof_seen = tof_frame_seq();
+  if (on && !s_on) {
+    s_tof_seen = tof_frame_seq();
+    s_approach_frame_seen = 0U;
+    s_approach_mm = TOF_MM_INVALID;
+    s_approach_invalid_frames = 0U;
+  }
   s_on = on ? 1U : 0U;
   if (!s_on) {
     s_st = 0U; s_hit = 0U;
@@ -211,6 +224,21 @@ float auto_track_speed(float base_mps, uint32_t now)
   if (s_st == 9U) return start;
   float fraction = fminf(1.0f, (float)(now - s_t0) / (float)s_handoff_ramp_ms);
   return start + (base_mps - start) * fraction;
+}
+
+float auto_approach_speed_limit(float sprint_mps, float entry_mps, uint32_t now)
+{
+  if (!s_on || (s_st != 0U && s_st != 8U) || !s_approach_frame_seen ||
+      now - s_tof_seen_ms >= AUTO_APPROACH_FRAME_TIMEOUT_MS) return entry_mps;
+  if (s_approach_mm == TOF_MM_INVALID) return sprint_mps;
+
+  float measured_mps = (speed_actual(SPD_WHEEL_L) + speed_actual(SPD_WHEEL_R)) *
+                       (0.5f / SPD_COUNTS_PER_MPS);
+  float usable_m = ((float)s_approach_mm - (float)s_thr) * 0.001f -
+                   fmaxf(measured_mps, 0.0f) * AUTO_APPROACH_DELAY_S - AUTO_APPROACH_MARGIN_M;
+  float limit_mps = sqrtf(entry_mps * entry_mps + 2.0f * AUTO_APPROACH_DECEL_MPS2 *
+                          fmaxf(usable_m, 0.0f));
+  return fminf(sprint_mps, limit_mps);
 }
 
 float auto_track_steer(float steer, float base_mps, uint32_t now)
@@ -457,10 +485,22 @@ static void detect_obstacle(uint32_t now)
   uint32_t seq = tof_frame_seq();
   if ((uint32_t)(now - s_tof_seen_ms) >= AUTO_CONFIRM_MAX_GAP_MS) s_hit = 0U;
   if (seq == s_tof_seen) return;
-  if ((uint32_t)(seq - s_tof_seen) != 1U) s_hit = 0U;
+  if ((uint32_t)(seq - s_tof_seen) != 1U) {
+    s_hit = 0U;
+    s_approach_invalid_frames = 0U;
+  }
   s_tof_seen = seq;
   s_tof_seen_ms = now;
-  if (((mm = tof_read_mm()) != TOF_MM_INVALID) && (mm < s_thr)) {
+  mm = tof_read_mm();
+  s_approach_frame_seen = 1U;
+  if (mm != TOF_MM_INVALID) {
+    s_approach_mm = mm;
+    s_approach_invalid_frames = 0U;
+  } else if (s_approach_invalid_frames < AUTO_APPROACH_DROPOUT_FRAMES &&
+             ++s_approach_invalid_frames == AUTO_APPROACH_DROPOUT_FRAMES) {
+    s_approach_mm = TOF_MM_INVALID;
+  }
+  if (mm != TOF_MM_INVALID && mm < s_thr) {
     if (++s_hit < AUTO_CONFIRM_N) return;
 
     /* 护栏：短时间内又绕 ⇒ "绕了也没用"（障碍太宽 / 两边都堵）。
@@ -487,6 +527,9 @@ static void detect_obstacle(uint32_t now)
     s_route.brake_mm = 0.0f;
     s_entry_heading = imu_heading();
     bb_record_avoidance(BB_AVOID_TRIGGER_MM, (int16_t)mm);
+    s_approach_frame_seen = 0U;
+    s_approach_mm = TOF_MM_INVALID;
+    s_approach_invalid_frames = 0U;
     s_st = 1U; s_t0 = now;
     if (!wall_guard_on()) tof_start_roi_scan();
     printf("AUTO: 障碍 %u mm ⇒ ①制动（吃掉前冲）\r\n", (unsigned)mm);
