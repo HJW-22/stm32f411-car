@@ -45,6 +45,7 @@ static void task_enc(void) {
     if (busy && (g_power_src == 1U) &&
         ((int32_t)(HAL_GetTick() - g_last_cmd_ms) > (int32_t)g_wd_ms)) {
       g_wd_tripped = 1U;                    /* 先置位：避免重复触发/刷屏 */
+      race_note_stop(RACE_STOP_WATCHDOG);
       watchdog_stop();                      /* 斜坡停车（默认 150 ms）→ 上锁 */
       printf("\r\n[看门狗] 超过 %lu ms 没收到给动力的命令 → 停车中（斜坡 %lu ms）\r\n",
              (unsigned long)g_wd_ms, (unsigned long)g_ramp_stop_ms);
@@ -124,6 +125,7 @@ static uint8_t wall_guard_tick(void) {
     return 0U; /* 读数无效 -> 不动作，避免误停 */
 
   if (mm < s_wall_mm) {
+    race_note_stop(RACE_STOP_WALL);
     s_wall_stop = 1U;
     bb_record_wall(mm);
     track_follow(0); /* 先关巡线，别再往前拱 */

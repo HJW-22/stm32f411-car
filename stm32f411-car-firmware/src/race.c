@@ -1,6 +1,7 @@
 #include "race.h"
 #include "app.h"
 #include "auto.h"
+#include "blackbox.h"
 #include "bsp.h"
 #include "esp8266.h"
 #include "hmi.h"
@@ -57,8 +58,51 @@ static uint32_t s_last_tick, s_last_motion, s_started, s_elapsed;
 static uint32_t s_live_mmps, s_peak_mmps;
 static uint16_t s_stages[10];
 static int8_t s_stage = -1;
-static uint8_t s_result_crosses, s_result_cross_target;
+static uint16_t s_result_crosses;
+static uint8_t s_result_cross_target;
 static uint16_t s_result_recovery[3];
+static race_stop_reason_t s_stop_reason;
+static uint32_t s_stop_elapsed;
+static int8_t s_stop_stage;
+
+static const char *const s_stop_names[] = {
+  [RACE_STOP_FINISH] = "FINISH",
+  [RACE_STOP_SERIAL_X] = "SERIAL-X",
+  [RACE_STOP_WIFI_X] = "WIFI-X",
+  [RACE_STOP_WATCHDOG] = "WATCHDOG",
+  [RACE_STOP_TCP] = "TCP-LOST",
+  [RACE_STOP_WALL] = "WALL",
+  [RACE_STOP_STALL] = "STALL",
+  [RACE_STOP_LINE_WHITE] = "LINE-WHITE",
+  [RACE_STOP_LINE_IMU] = "LINE-IMU",
+  [RACE_STOP_SWAY_TIMEOUT] = "SWAY-TIMEOUT",
+  [RACE_STOP_SWAY_ANGLE] = "SWAY-ANGLE",
+  [RACE_STOP_LINE_TIMEOUT] = "LINE-TIMEOUT",
+  [RACE_STOP_RELOST] = "RELOST",
+  [RACE_STOP_SPIN_ANGLE] = "SPIN-ANGLE",
+  [RACE_STOP_AVOID_IMU] = "AVOID-IMU",
+  [RACE_STOP_AVOID_TURN] = "AVOID-TURN",
+  [RACE_STOP_AVOID_CLEARANCE] = "AVOID-CLEAR",
+  [RACE_STOP_AVOID_DISTANCE] = "AVOID-DIST",
+  [RACE_STOP_AVOID_SEARCH] = "AVOID-SEARCH",
+  [RACE_STOP_AVOID_LINE_OFF] = "AVOID-LINE-OFF",
+  [RACE_STOP_AVOID_REPEAT] = "AVOID-REPEAT",
+  [RACE_STOP_TRACK_COMMAND] = "TRACK-OFF",
+  [RACE_STOP_AVOID_COMMAND] = "AVOID-OFF",
+  [RACE_STOP_SPEED_COMMAND] = "SPEED-OFF",
+  [RACE_STOP_SWEEP_END] = "SWEEP-END",
+  [RACE_STOP_UNKNOWN] = "UNKNOWN",
+};
+
+void race_note_stop(race_stop_reason_t reason)
+{
+  if (!s_running || s_stop_reason != RACE_STOP_NONE) return;
+  uint32_t now = bsp_millis();
+  s_stop_reason = reason;
+  s_stop_elapsed = now - s_started;
+  s_stop_stage = auto_stage();
+  bb_record_race_stop(now, s_stop_elapsed, s_stop_stage, s_stop_names[reason]);
+}
 
 static uint32_t profile_checksum(const profile_record_t *record)
 {
@@ -148,12 +192,13 @@ static uint8_t stationary(void)
 void race_profile_command(char sub, uint8_t slot, long angle_deg)
 {
   if (sub == 0) {
-    char details[2][76];
+    char details[2][88];
     for (unsigned i = 0; i < 2U; ++i) {
       const race_profile_t *p = &s_profiles[i];
       if (s_saved[i])
-        snprintf(details[i], sizeof(details[i]), "KEY%u %.3f m/s MX=%u MN=%u TOF=%u mm 摆角 ±%.1f°",
-                 i + 1U, (double)p->base, p->crosses, p->loss_mode, p->obstacle_mm, (double)p->sway_deg);
+        snprintf(details[i], sizeof(details[i]), "KEY%u %.3f m/s MX=%u MN=%u TOF=%u mm 摆角 ±%.1f° WALL=%u",
+                 i + 1U, (double)p->base, p->crosses, p->loss_mode, p->obstacle_mm, (double)p->sway_deg,
+                 (unsigned)p->wall_on);
       else
         snprintf(details[i], sizeof(details[i]), "KEY%u EMPTY", i + 1U);
     }
@@ -165,8 +210,8 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
                        (unsigned)wall_stopped());
     return;
   }
-  if ((sub != 'S' && sub != 'H') || slot < 1U || slot > 2U) {
-    printf("ERR F | F S 1|2 | F H <1|2> <摆角>\r\n");
+  if ((sub != 'S' && sub != 'H' && sub != 'W') || slot < 1U || slot > 2U) {
+    printf("ERR F | F S 1|2 | F H <1|2> <摆角> | F W 1|2\r\n");
     return;
   }
   if (!stationary()) {
@@ -177,17 +222,18 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
   memset(&record, 0, sizeof(record));
   record.version = PROFILE_VERSION;
   record.slot = slot - 1U;
-  if (sub == 'H') {
+  if (sub != 'S') {
     if (!s_saved[record.slot]) {
       printf("ERR KEY%u EMPTY\r\n", (unsigned)slot);
       return;
     }
-    if (angle_deg < TRK_SWAY_MIN_DEG || angle_deg > TRK_SWAY_MAX_DEG) {
+    if (sub == 'H' && (angle_deg < TRK_SWAY_MIN_DEG || angle_deg > TRK_SWAY_MAX_DEG)) {
       printf("ERR 摆角须为 %d–%d 度\r\n", TRK_SWAY_MIN_DEG, TRK_SWAY_MAX_DEG);
       return;
     }
     record.profile = s_profiles[record.slot];
-    record.profile.sway_deg = (float)angle_deg;
+    if (sub == 'H') record.profile.sway_deg = (float)angle_deg;
+    else record.profile.wall_on = 0U;
   } else {
     capture_profile(&record.profile);
   }
@@ -200,7 +246,8 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
   record.committed = PROFILE_COMMITTED;
   if (s_saved[record.slot] &&
       memcmp(&s_profiles[record.slot], &record.profile, sizeof(record.profile)) == 0) {
-    printf("OK  KEY%u ALREADY SAVED\r\n", (unsigned)slot);
+    if (sub == 'W') printf("OK  KEY%u WALL=0 ALREADY SAVED\r\n", (unsigned)slot);
+    else printf("OK  KEY%u ALREADY SAVED\r\n", (unsigned)slot);
     return;
   }
   if (s_next_record + sizeof(record) > (uintptr_t)__race_profiles_end) {
@@ -235,6 +282,7 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
   s_profiles[record.slot] = record.profile;
   s_saved[record.slot] = 1U;
   if (sub == 'H') printf("OK  KEY%u 摆角 ±%ld° 已保存\r\n", (unsigned)slot, angle_deg);
+  else if (sub == 'W') printf("OK  KEY%u WALL=0 SAVED\r\n", (unsigned)slot);
   else printf("OK  KEY%u SAVED\r\n", (unsigned)slot);
 }
 
@@ -312,6 +360,8 @@ static void reset_stats(void)
 static void start_stats(uint32_t now)
 {
   reset_stats();
+  s_stop_reason = RACE_STOP_NONE;
+  bb_clear_race_stop();
   s_pending_key = 0U;
   s_started = now;
   s_running = 1U;
@@ -448,10 +498,13 @@ void race_tick(void)
   if (stage > 0 && stage < 10 && stage != s_stage) ++s_stages[stage];
   s_stage = stage;
   if (race_local() && track_following() && (!auto_enabled() || speed_stalled())) {
+    race_note_stop(speed_stalled() ? RACE_STOP_STALL : RACE_STOP_UNKNOWN);
     track_follow(0U);
     s_status = speed_stalled() ? "ABORT STALL" : "ABORT AVOID";
   }
   if (!track_following()) {
+    race_note_stop(RACE_STOP_UNKNOWN);
+    s_elapsed = s_stop_elapsed;
     s_running = 0U;
     s_result = 1U;
     s_result_crosses = track_cross_count();
@@ -618,7 +671,8 @@ static void format_performance(void)
   snprintf(CELL(1, 1), "里程 %u.%02u M", mm / 1000U, mm / 10U % 100U);
   format_speed(CELL(2, 0), s_result ? "均速" : "速度", s_result ? avg : s_live_mmps);
   format_speed(CELL(2, 1), "峰值", s_peak_mmps);
-  snprintf(CELL(3, 0), "横带 %u/%u", crosses, cross_target);
+  if (cross_target == 0U) snprintf(CELL(3, 0), "横带 %u", crosses);
+  else snprintf(CELL(3, 0), "横带 %u/%u", crosses, cross_target);
   snprintf(CELL(3, 1), "避障成功 %u/%u", (unsigned)s_stages[8], (unsigned)s_stages[1]);
   snprintf(CELL(4, 0), "巡线接管 %u", (unsigned)s_stages[9]);
   snprintf(CELL(4, 1), "回线搜索 %u", (unsigned)s_stages[7]);
@@ -629,8 +683,14 @@ static void format_performance(void)
   else snprintf(CELL(6, 1), "%s", s_slot == 1U ? "稳妥档" : s_slot == 2U ? "冲刺档" : "调试");
   snprintf(CELL(7, 0), "%s", s_result ? "KEY1 参数" : "");
   snprintf(CELL(7, 1), "%s", s_result ? "KEY2 参数" : "");
-  s_wanted[8U * LCD_COLUMNS][0] = '\0';
-  s_wanted[8U * LCD_COLUMNS + 1U][0] = '\0';
+  if (s_result) {
+    snprintf(CELL(8, 0), "%s", s_stop_names[s_stop_reason]);
+    snprintf(CELL(8, 1), "%lu.%03luS 阶段 %d", (unsigned long)(s_stop_elapsed / 1000U),
+             (unsigned long)(s_stop_elapsed % 1000U), (int)s_stop_stage);
+  } else {
+    s_wanted[8U * LCD_COLUMNS][0] = '\0';
+    s_wanted[8U * LCD_COLUMNS + 1U][0] = '\0';
+  }
 }
 
 static uint16_t next_display_char(const unsigned char **text)

@@ -501,7 +501,11 @@ def latest_event_dump(lines):
             if "BB: 倾倒完毕" in line:
                 latest, pending = pending, None
             else:
-                match = re.search(r"\b(?:BB: 事件 .*|BF,\d+,-?\d+,\d+|BR,\d+,[1-3],-?\d+,\d+|BA,\d+,\d+,-?\d+|B[SW],\d+,-?\d+)\s*$", line)
+                match = re.search(
+                    r"\b(?:BB: 事件 .*|BF,\d+,-?\d+,\d+|BR,\d+,[1-3],-?\d+,\d+|"
+                    r"BA,\d+,\d+,-?\d+|B[SW],\d+,-?\d+|BSTOP,\d+,\d+,-?\d+,[A-Z-]+)\s*$",
+                    line,
+                )
                 if match:
                     pending.append(match.group(0).strip())
     return latest
@@ -514,7 +518,7 @@ def main():
     ap.add_argument("--log", default=None)
     ap.add_argument("--tail", type=int, default=6000)
     ap.add_argument("--csv", default=None)
-    ap.add_argument("--events", action="store_true", help="显示最近一次完整倾倒的测距和保护事件")
+    ap.add_argument("--events", action="store_true", help="显示最近一次完整倾倒的测距、保护和停车事件")
     args = ap.parse_args()
 
     log = args.log or args.log_pos or os.path.join(os.path.dirname(__file__), "web_debug.log")

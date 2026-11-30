@@ -87,7 +87,7 @@ uint8_t track_channel_count(void);           /* 上一次读数里"压线"的通
  *   一圈实际有 4 条（起始线/十字A/十字B/起始线）⇒ 数 4 才停在起始线。*/
 void    track_set_cross_stop(uint8_t n);
 uint8_t track_cross_stop(void);
-uint8_t track_cross_count(void);
+uint16_t track_cross_count(void);
 uint8_t track_finished(void);
 uint16_t track_recovery_entries(track_loss_mode_t mode);
 

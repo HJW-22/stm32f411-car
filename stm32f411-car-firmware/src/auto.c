@@ -30,6 +30,7 @@
  *  · 参数全部运行时可改：`A D` 转角 · `A E` 斜行段 · `A F` 平行段 · `A X` 方向 · `A S` 速度。
  */
 #include "auto.h"
+#include "race.h"
 #include "app.h"
 #include "blackbox.h"
 #include "bsp.h"
@@ -76,6 +77,7 @@
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
 #define AUTO_REJOIN_HANDOFF_TICKS 2U
 #define AUTO_REJOIN_STABLE_TICKS 3U
+#define AUTO_REJOIN_PROBE_RESUME_MS 6000U
 #define AUTO_REJOIN_EDGE_TICKS 2U
 #define AUTO_REJOIN_LINE_HOLD_MS 60U
 #define AUTO_REJOIN_MAX_STEER_RATIO 0.90f
@@ -237,8 +239,9 @@ const char *auto_state_name(void)
   return "守候";
 }
 
-static void abort_avoidance(const char *reason)
+static void abort_avoidance(race_stop_reason_t stop, const char *reason)
 {
+  race_note_stop(stop);
   if (s_st == 3U) bb_record_avoidance(BB_AVOID_DIAG_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
   if (s_st == 5U) bb_record_avoidance(BB_AVOID_PARALLEL_ACTUAL_MM, (int16_t)lroundf(s_dist_mm));
   track_follow(0U);
@@ -250,7 +253,7 @@ static void start_turn(uint8_t stage, float heading, uint32_t now)
 {
   turn_stop();
   if (!turn_to(heading - imu_heading())) {
-    abort_avoidance("转向无法启动（检查 IMU 标定）");
+    abort_avoidance(RACE_STOP_AVOID_TURN, "转向无法启动（检查 IMU 标定）");
     return;
   }
   s_target_heading = heading;
@@ -271,7 +274,7 @@ static uint8_t turn_ready(uint32_t now)
 {
   if (turn_busy() && (uint32_t)(now - s_t0) < AUTO_PHASE_MAX_MS) return 0U;
   if (!turn_reached()) {
-    abort_avoidance("转向未到位或已超时");
+    abort_avoidance(RACE_STOP_AVOID_TURN, "转向未到位或已超时");
     return 0U;
   }
   return 1U;
@@ -305,7 +308,7 @@ static uint8_t plan_route(void)
   printf("AUTO: 制动起点 %u mm，净前移 %.0f mm，估计余距 %.0f mm\r\n",
          (unsigned)s_route.trigger_mm, (double)s_route.brake_mm, (double)remaining);
   if (remaining <= s_reserve) {
-    abort_avoidance("制动后斜行前方余量不足");
+    abort_avoidance(RACE_STOP_AVOID_CLEARANCE, "制动后斜行前方余量不足");
     return 0U;
   }
 
@@ -331,7 +334,7 @@ static uint8_t drive_done(int32_t al, int32_t ar, float want_mm, uint32_t now)
   s_dist_mm += travel_mm(al, ar);
   if (s_dist_mm >= want_mm) return 1U;
   if ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS) {
-    abort_avoidance("绕行直行段超时，未达到目标里程");
+    abort_avoidance(RACE_STOP_AVOID_DISTANCE, "绕行直行段超时，未达到目标里程");
     return 0U;
   }
   drive_heading();
@@ -394,7 +397,7 @@ static void search_line(uint32_t now, float moved_mm)
   float base_mps = capturing ? fminf(s_v, AUTO_REJOIN_CAPTURE_MPS) : s_v;
   if (rejoin_center_confirmed(bits)) {
     if (!track_following()) {
-      abort_avoidance("回线时巡线未开启");
+      abort_avoidance(RACE_STOP_AVOID_LINE_OFF, "回线时巡线未开启");
       return;
     }
     s_handoff_speed = base_mps;
@@ -408,7 +411,7 @@ static void search_line(uint32_t now, float moved_mm)
     return;
   }
   if (s_dist_mm >= auto_rejoin_limit() || (uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS) {
-    abort_avoidance("已达回线搜索上限，未确认黑线");
+    abort_avoidance(RACE_STOP_AVOID_SEARCH, "已达回线搜索上限，未确认黑线");
     return;
   }
   /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
@@ -431,10 +434,6 @@ static void search_line(uint32_t now, float moved_mm)
 static void follow_rejoin_line(uint32_t now, float moved_mm)
 {
   uint8_t bits = rejoin_bitmap();
-  if ((uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS) {
-    abort_avoidance("回线后跟线未稳定");
-    return;
-  }
   if (track_recovery_active()) {
     s_rejoin_stable_mm = 0.0f;
     s_rejoin_stable_ticks = 0U;
@@ -452,10 +451,53 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
   s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
 }
 
+static void detect_obstacle(uint32_t now)
+{
+  uint16_t mm;
+  uint32_t seq = tof_frame_seq();
+  if ((uint32_t)(now - s_tof_seen_ms) >= AUTO_CONFIRM_MAX_GAP_MS) s_hit = 0U;
+  if (seq == s_tof_seen) return;
+  if ((uint32_t)(seq - s_tof_seen) != 1U) s_hit = 0U;
+  s_tof_seen = seq;
+  s_tof_seen_ms = now;
+  if (((mm = tof_read_mm()) != TOF_MM_INVALID) && (mm < s_thr)) {
+    if (++s_hit < AUTO_CONFIRM_N) return;
+
+    /* 护栏：短时间内又绕 ⇒ "绕了也没用"（障碍太宽 / 两边都堵）。
+     *   实测：左边柜子 + 右边电阻包时，车会在两条障碍之间无限来回绕。*/
+    if ((uint32_t)(now - s_end_ms) < AUTO_REDO_WIN_MS) {
+      if (s_redo < 255U) s_redo++;
+    } else {
+      s_redo = 1U;
+    }
+    if ((s_redo_max != 0U) && (s_redo > s_redo_max)) {
+      race_note_stop(RACE_STOP_AVOID_REPEAT);
+      printf("AUTO: 连续绕行 %u 次仍被堵 ⇒ 停车（障碍太宽或两边都堵）。要重开就发 A 1\r\n",
+             (unsigned)s_redo);
+      auto_enable(0);                     /* 里面会 turn_stop()：停轮 + 关速度环 */
+      return;
+    }
+
+    turn_stop();                          /* 清掉可能残留的转向 */
+    speed_brake(0U);                       /* 清掉可能残留的 P4 阻尼 */
+    speed_brake_hold(0U);
+    speed_enable(1);                      /* 制动要速度环使能才出力 */
+    s_route.trigger_mm = mm;
+    s_route.dir = s_dir;
+    s_route.brake_mm = 0.0f;
+    s_entry_heading = imu_heading();
+    bb_record_avoidance(BB_AVOID_TRIGGER_MM, (int16_t)mm);
+    s_st = 1U; s_t0 = now;
+    if (!wall_guard_on()) tof_start_roi_scan();
+    printf("AUTO: 障碍 %u mm ⇒ ①制动（吃掉前冲）\r\n", (unsigned)mm);
+  } else {
+    s_hit = 0U;
+  }
+}
+
 void auto_tick(void)
 {
   uint32_t now = bsp_millis();
-  uint16_t mm;
   int32_t  al, ar;
 
   if (!s_on) return;
@@ -464,7 +506,7 @@ void auto_tick(void)
     return;
   }
   if (auto_avoid_active() && (!imu_online() || !imu_calibrated())) {
-    abort_avoidance("IMU 不可用");
+    abort_avoidance(RACE_STOP_AVOID_IMU, "IMU 不可用");
     return;
   }
 
@@ -482,47 +524,9 @@ void auto_tick(void)
       if (elapsed >= s_handoff_ramp_ms) s_st = 0U;
       /* fall through */
     }
-    case 0U: { /* 守候：每个新的全视野结果只确认一次 */
-      uint32_t seq = tof_frame_seq();
-      if ((uint32_t)(now - s_tof_seen_ms) >= AUTO_CONFIRM_MAX_GAP_MS) s_hit = 0U;
-      if (seq == s_tof_seen) break;
-      if ((uint32_t)(seq - s_tof_seen) != 1U) s_hit = 0U;
-      s_tof_seen = seq;
-      s_tof_seen_ms = now;
-      if (((mm = tof_read_mm()) != TOF_MM_INVALID) && (mm < s_thr)) {
-        if (++s_hit < AUTO_CONFIRM_N) break;
-
-        /* 护栏：短时间内又绕 ⇒ "绕了也没用"（障碍太宽 / 两边都堵）。
-         *   实测：左边柜子 + 右边电阻包时，车会在两条障碍之间无限来回绕。*/
-        if ((uint32_t)(now - s_end_ms) < AUTO_REDO_WIN_MS) {
-          if (s_redo < 255U) s_redo++;
-        } else {
-          s_redo = 1U;
-        }
-        if ((s_redo_max != 0U) && (s_redo > s_redo_max)) {
-          printf("AUTO: 连续绕行 %u 次仍被堵 ⇒ 停车（障碍太宽或两边都堵）。要重开就发 A 1\r\n",
-                 (unsigned)s_redo);
-          auto_enable(0);                     /* 里面会 turn_stop()：停轮 + 关速度环 */
-          break;
-        }
-
-        turn_stop();                          /* 清掉可能残留的转向 */
-        speed_brake(0U);                       /* 清掉可能残留的 P4 阻尼 */
-        speed_brake_hold(0U);
-        speed_enable(1);                      /* 制动要速度环使能才出力 */
-        s_route.trigger_mm = mm;
-        s_route.dir = s_dir;
-        s_route.brake_mm = 0.0f;
-        s_entry_heading = imu_heading();
-        bb_record_avoidance(BB_AVOID_TRIGGER_MM, (int16_t)mm);
-        s_st = 1U; s_t0 = now;
-        if (!wall_guard_on()) tof_start_roi_scan();
-        printf("AUTO: 障碍 %u mm ⇒ ①制动（吃掉前冲）\r\n", (unsigned)mm);
-      } else {
-        s_hit = 0U;
-      }
+    case 0U:
+      detect_obstacle(now);
       break;
-    }
 
     case 1U:   /* ① 制动并记录从触发起的前移 */
       s_route.brake_mm += forward_mm(al, ar);
@@ -545,7 +549,7 @@ void auto_tick(void)
       s_route.forward_mm += forward_mm(al, ar);
       if (start_drive(now)) {
         if ((float)s_route.trigger_mm - s_route.forward_mm <= s_reserve) {
-          abort_avoidance("转出后斜行前方余量不足");
+          abort_avoidance(RACE_STOP_AVOID_CLEARANCE, "转出后斜行前方余量不足");
           break;
         }
         printf("AUTO: ③斜行A %.0f mm（%.2f m/s）\r\n", (double)s_route.diagonal_mm, (double)s_v);
@@ -596,6 +600,16 @@ void auto_tick(void)
 
     case 9U:   /* 灰度跟线并收车头 */
       follow_rejoin_line(now, travel_mm(al, ar));
+      if (s_st != 9U) break;
+      /* Keep the low-speed handoff active. Resume probing after the grace
+       * period while on the line, and let any active recovery finish first. */
+      if ((uint32_t)(now - s_t0) >= AUTO_REJOIN_PROBE_RESUME_MS &&
+          !track_recovery_active() && track_bitmap() != 0U) {
+        detect_obstacle(now);
+      } else {
+        s_tof_seen = tof_frame_seq();
+        s_hit = 0U;
+      }
       break;
 
     default:

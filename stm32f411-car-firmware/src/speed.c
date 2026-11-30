@@ -15,6 +15,7 @@
 #include "speed.h"
 #include "encoder.h"
 #include "bsp.h"
+#include "race.h"
 #include <math.h>
 #include <string.h>
 
@@ -325,6 +326,7 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
       (fabsf(pv)  < SPD_STALL_PV)) {
     w->stall_ms += (int32_t)(dt * 1000.0f);
     if (w->stall_ms > SPD_STALL_MS) {
+      if (race_local()) race_note_stop(RACE_STOP_STALL);
       w->sp = 0.0f; w->out = 0.0f; w->integ = 0.0f; w->stall_ms = 0;
       s_stall |= (uint8_t)(1U << idx);
       s_stall_cnt++;

@@ -11,6 +11,7 @@
  */
 #include "board.h"
 #include "app.h"
+#include "race.h"
 #include "speed.h"
 #include "track.h"
 
@@ -91,6 +92,7 @@ void hmi_tft_test(void) {}
 void hmi_tft_fill(uint16_t color) { (void)color; }
 void race_display_invalidate(void) {}
 void race_odom_reset(void) {}
+void race_note_stop(race_stop_reason_t reason) { (void)reason; }
 static char s_profile_sub;
 static uint8_t s_profile_slot;
 static unsigned s_profile_calls;
@@ -140,8 +142,9 @@ void track_set_limits(float a, float b, uint32_t c) { (void)a; (void)b; (void)c;
 void track_set_yaw(float K, uint8_t on) { (void)K; (void)on; }
 void track_get_yaw(float *K, uint8_t *on) { if (K) *K = 0.0f; if (on) *on = 0U; }
 /* 🔴 2026-10-06：数到第几条黑横带停车（`M X <n>`）+ 不限量实时流（`O W 1`）*/
-void    track_set_cross_stop(uint8_t n) { (void)n; }
-uint8_t track_cross_stop(void) { return 3U; }
+static uint8_t s_cross_stop = 3U;
+void    track_set_cross_stop(uint8_t n) { s_cross_stop = n; }
+uint8_t track_cross_stop(void) { return s_cross_stop; }
 void    track_raw_stream(uint8_t on) { (void)on; }
 uint8_t track_raw_on(void) { return 0U; }
 float track_last_error(void) { return 0.0f; }
@@ -673,6 +676,20 @@ int main(void) {
   cmd_wifi("F H 3 45");
   ck("F H 拒绝缺失角度、小数、多余参数和非法档位", s_profile_calls == 4U);
 
+  cmd_wifi("F W 1");
+  ck("F W 1 请求关闭 KEY1 的独立防撞", s_profile_calls == 5U &&
+      s_profile_sub == 'W' && s_profile_slot == 1U);
+  cmd_wifi("F W 1 0");
+  cmd_wifi("F W 0");
+  ck("F W 拒绝额外参数和非法档位", s_profile_calls == 5U);
+
+  cmd("M X 0");
+  cmd("M X");
+  ck("M X 0 关闭终点停车，查询保留设定", track_cross_stop() == 0U);
+  cmd("M X 4");
+  cmd("M X 256");
+  cmd("M X 0.5");
+  ck("非法 M X 不覆盖有效横带目标", track_cross_stop() == 4U);
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;

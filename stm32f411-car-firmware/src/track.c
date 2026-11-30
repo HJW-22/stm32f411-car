@@ -15,6 +15,7 @@
 #include "bsp.h"
 #include "encoder.h"
 #include "imu.h"        /* P2 十字锁航向：imu_heading / imu_calibrated */
+#include "race.h"
 #include "speed.h"
 #include "auto.h"       /* 🔴 避障横向避让：没原型 ⇒ 返回 float 的函数会被当成 int（UB，值全是垃圾）*/
 #include <math.h>
@@ -103,7 +104,7 @@ static uint8_t  s_bitmap = 0;
  *    K 的单位是 m/s per 度：K=0.01 ⇒ 差 5° 给 0.05 m/s 差速，±0.18 限幅在 ±18° 处饱和。*/
 #define TRK_CROSS_HDG_K    0.010f
 #define TRK_CROSS_HDG_CLAMP 15.0f  /* 偏差超过这么多度就放弃纠偏（直着走更安全）*/
-static int8_t   s_cross;       /* 已数过几条黑横带 */
+static uint16_t s_cross;      /* 已数过几条黑横带 */
 static uint8_t s_finished;
 static uint16_t s_recovery_entries[3];
 static uint8_t  s_cross_stop = TRK_CROSS_STOP;   /* 数到几条停（`M X <n>` 运行时可变）*/
@@ -485,9 +486,9 @@ float   track_last_error(void)   { return s_last_err; }
 /* 🔴 2026-10-06：**数到第几条黑横带停车**（`M X <n>` 可改，`Q` 可读）。
  *   为什么要可变：一圈实际有 **4 条**（起始线/十字A/十字B/起始线），
  *   数 3 条会停在"十字B"、数 4 条才停在起始线 —— 得在车上试出来。*/
-void    track_set_cross_stop(uint8_t n) { if (n >= 1U && n <= 9U) s_cross_stop = n; }
+void    track_set_cross_stop(uint8_t n) { if (n <= 9U) s_cross_stop = n; }
 uint8_t track_cross_stop(void)          { return s_cross_stop; }
-uint8_t track_cross_count(void)         { return (uint8_t)s_cross; }
+uint16_t track_cross_count(void)        { return s_cross; }
 uint8_t track_finished(void)            { return s_finished; }
 uint16_t track_recovery_entries(track_loss_mode_t mode)
 {
@@ -609,6 +610,7 @@ void track_sweep_tick(void)
 
   if (s_sweep_i >= SWEEP_N) {                   /* 扫完 */
     s_sweep_on = 0U;
+    race_note_stop(RACE_STOP_SWEEP_END);
     track_follow(0);
     speed_set_both(0.0f);
     speed_enable(0);
@@ -653,11 +655,21 @@ static uint8_t sway_tick(uint32_t now, float err)
   uint8_t seeing_line = !s_lost && bits && track_channel_count() < TRK_CROSS_ON;
   uint8_t centered = seeing_line && (bits & TRK_SWAY_CENTER_MASK) && fabsf(err) <= TRK_SWAY_CENTER_ERR;
   const char *stop_reason = NULL;
-  if (!imu_online() || !imu_calibrated()) stop_reason = "IMU 不可用";
-  else if ((uint32_t)(now - s_sway_start) >= s_lost_stop) stop_reason = "超时";
+  race_stop_reason_t reason = RACE_STOP_NONE;
+  if (!imu_online() || !imu_calibrated()) {
+    stop_reason = "IMU 不可用";
+    reason = RACE_STOP_LINE_IMU;
+  } else if ((uint32_t)(now - s_sway_start) >= s_lost_stop) {
+    stop_reason = "超时";
+    reason = RACE_STOP_SWAY_TIMEOUT;
+  }
   /* 摆角约束管搜线，居中时仍可在本次超时限内收角确认。 */
-  else if (!centered && fabsf(relative) > s_sway_angle + TRK_SWAY_YAW_EXTRA_DEG) stop_reason = "航向越界";
+  else if (!centered && fabsf(relative) > s_sway_angle + TRK_SWAY_YAW_EXTRA_DEG) {
+    stop_reason = "航向越界";
+    reason = RACE_STOP_SWAY_ANGLE;
+  }
   if (stop_reason) {
+    race_note_stop(reason);
     track_follow(0U);
     s_p4_fail++;
     printf("TRK: 摆动找线%s（相对航向 %+.1f°），已停车\r\n", stop_reason, (double)relative);
@@ -792,6 +804,7 @@ void track_tick(void)
             sway_tick(now, err);
           } else {
             ++s_recovery_entries[TRK_LOSS_STOP];
+            race_note_stop(loss_mode == TRK_LOSS_SWAY ? RACE_STOP_LINE_IMU : RACE_STOP_LINE_WHITE);
             track_follow(0U);
             printf("TRK: 连续 %u 拍全白，已停车\r\n", (unsigned)confirm);
           }
@@ -870,6 +883,7 @@ void track_tick(void)
     if (s_lost) {
       s_lost_ms += (uint32_t)(dt * 1000.0f);
       if (s_lost_ms > s_lost_stop) {
+        race_note_stop(RACE_STOP_LINE_TIMEOUT);
         speed_set_both(0.0f);
         speed_enable(0);
         s_on = 0;
@@ -879,6 +893,7 @@ void track_tick(void)
       /* 累计保护：丢线"重新获得"太多次（每次摸到线都会把上面的计时器清零）
        * ⇒ 判定已经追不回线，直接停车。*/
       if (s_relost >= TRK_RELOST_MAX) {
+        race_note_stop(RACE_STOP_RELOST);
         speed_set_both(0.0f);
         speed_enable(0);
         s_on = 0;
@@ -974,6 +989,7 @@ void track_tick(void)
         s_p4_prev = hdg;
       }
       if (s_p4_pos > s_p4_maxdeg) {       /* 转够了还没找到 ⇒ 放弃（防原地打转）*/
+        race_note_stop(RACE_STOP_SPIN_ANGLE);
         speed_set_both(0.0f);
         speed_enable(0);
         s_on = 0;
@@ -1074,10 +1090,11 @@ void track_tick(void)
           if (s_seen_white && !s_black_prev) {
             if (s_black_cnt >= TRK_CROSS_DEBOUNCE) {      /* 连续 2 拍 ≥7 ⇒ 确认是新的一条 */
               s_black_prev = 1U;                          /* 这条带子已计过，等它离开再复位 */
-              s_cross++;
-              printf("TRK: 第 %d 条黑横带（%u 路，偏差 %+.3f）\r\n",
-                     (int)s_cross, (unsigned)n, (double)track_error(s_v));
-              if (s_cross >= (int8_t)s_cross_stop) {
+              if (s_cross < UINT16_MAX) ++s_cross;
+              printf("TRK: 第 %u 条黑横带（%u 路，偏差 %+.3f）\r\n",
+                     (unsigned)s_cross, (unsigned)n, (double)track_error(s_v));
+              if (s_cross_stop != 0U && s_cross >= s_cross_stop) {
+                race_note_stop(RACE_STOP_FINISH);
                 s_finished = 1U;
                 track_follow(0);                          /* 关巡线 + 停轮，保留当前横带计数 */
                 printf("TRK: 回到起始线 → 已跑完一圈，停车\r\n");

@@ -265,6 +265,7 @@ static void cmd_help(void) {
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
   printf("  F       查看赛用档位 · F S 1|2 停车后保存当前参数\r\n");
   printf("  F H <1|2> <摆角>  停车后单独修改档位的左右摆角\r\n");
+  printf("  F W 1|2 停车后单独关闭已保存档位的独立防撞\r\n");
   printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
   printf("  B P [斩波Hz] [占空%%]  蜂鸣器 PWM：无参查询 · 有参设置（200~8000Hz / 1~100%%）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
@@ -480,6 +481,7 @@ void cmd_handle(char *s, uint8_t src) {
   }
 
   case 'X':
+    race_note_stop(src == CMD_SRC_SER ? RACE_STOP_SERIAL_X : RACE_STOP_WIFI_X);
     auto_enable(0);  /* 急停也要关自动避障 */
     track_follow(0); /* 以及巡线 */
     turn_stop();     /* 以及定角转弯 */
@@ -533,12 +535,12 @@ void cmd_handle(char *s, uint8_t src) {
       break;
     }
     char sub = (char)toupper((unsigned char)*arg);
-    if (sub == 'S' || sub == 'H') {
+    if (sub == 'S' || sub == 'H' || sub == 'W') {
       ++arg;
       while (*arg == ' ' || *arg == '\t') ++arg;
       if (*arg == '1' || *arg == '2') {
         uint8_t slot = (uint8_t)(*arg++ - '0');
-        if (sub == 'S') {
+        if (sub != 'H') {
           while (*arg == ' ' || *arg == '\t') ++arg;
           if (*arg == '\0') {
             race_profile_command(sub, slot, 0);
@@ -557,7 +559,7 @@ void cmd_handle(char *s, uint8_t src) {
         }
       }
     }
-    printf("ERR F | F S 1|2 | F H <1|2> <摆角>\r\n");
+    printf("ERR F | F S 1|2 | F H <1|2> <摆角> | F W 1|2\r\n");
     break;
   }
 
@@ -836,6 +838,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  堵转标志已清除（累计 %lu 次）\r\n", (unsigned long)speed_stall_count());
       break;
     }
+    race_note_stop(RACE_STOP_SPEED_COMMAND);
     speed_enable(0);
     printf("OK  速度环 OFF（占空比已归零，可用 L/R 直接给）\r\n");
     break;
@@ -887,6 +890,7 @@ void cmd_handle(char *s, uint8_t src) {
         /* 🔴 执行后喂狗：`A 1` 的内部会 speed_enable(1)，命令执行**前**看不出来 */
         wd_feed_after(1U);
       } else {
+        race_note_stop(RACE_STOP_AVOID_COMMAND);
         auto_enable(0);
         printf("OK  自动避障 OFF（已停车）\r\n");
       }
@@ -1019,6 +1023,7 @@ void cmd_handle(char *s, uint8_t src) {
        *    `G 0`（关巡线）**不拦** —— "关"永远是安全方向。*/
       if ((sub == '1') && lock_gate("G 1"))
         break;
+      if (sub == '0') race_note_stop(RACE_STOP_TRACK_COMMAND);
       track_follow((uint8_t)(sub - '0'));
       printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n", track_following() ? "ON" : "OFF", (double)track_speed());
       if (sub == '1')
@@ -1329,15 +1334,19 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  陀螺领弯 %s K=%.5f（0 = 关；调大＝压得更狠）\r\n",
              on ? "ON" : "OFF", (double)K);
     } else if (sub == 'X') {
-      /* 🔴 2026-10-06：`M X <n>` = **数到第几条黑横带停车**（默认 3）。
-       *   为什么需要可变：一圈实际有 **4 条**（起始线 / 十字A / 十字B / 起始线），
-       *   数 3 条会停在"十字B"、数 4 条才停在起始线 —— 得在车上试出来。
-       *  ⚠️ 用 `X`：`M W` 是看门狗、`M Z` 是停车斜坡、`M L/S` 是巡线，都被占了。*/
-      if (parse_count(s + 1) != 0) {
+      int count = parse_count(s + 1);
+      if (count != 0) {
+        if (count != 1 || !(val >= 0.0f && val <= 9.0f) || val != (float)(uint8_t)val) {
+          printf("ERR M X 须为 0–9 的整数（0 = 关闭终点停车）\r\n");
+          break;
+        }
         track_set_cross_stop((uint8_t)val);
       }
-      printf("OK  跑完一圈的判据：数到第 %u 条黑横带就停（M X <n>；一圈实际 4 条）\r\n",
-             (unsigned)track_cross_stop());
+      if (track_cross_stop() == 0U)
+        printf("OK  横带继续计数，终点停车已关闭（M X 0）\r\n");
+      else
+        printf("OK  跑完一圈的判据：数到第 %u 条黑横带就停（M X <n>）\r\n",
+               (unsigned)track_cross_stop());
     } else if (sub == 'N') {
       int count = parse_count(s + 1);
       if (count != 0) {

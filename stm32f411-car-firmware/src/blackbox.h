@@ -25,6 +25,8 @@ void bb_record(void);
 void bb_record_tof(int16_t distance_mm, uint8_t status);
 void bb_record_tof_roi(uint8_t region, int16_t distance_mm, uint8_t status);
 void bb_record_wall(uint16_t distance_mm);
+void bb_clear_race_stop(void);
+void bb_record_race_stop(uint32_t now, uint32_t elapsed_ms, int8_t stage, const char *reason);
 
 typedef enum {
   BB_AVOID_TRIGGER_MM = 1,

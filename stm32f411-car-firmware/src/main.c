@@ -199,6 +199,7 @@ void motor_drive(float duty_l, float duty_r) {
  *     斜坡停车（默认 150 ms）+ **上锁**（要回中位才能再给动力）。
  *     原来这里是硬停 + 不上锁：硬停会点头，不上锁则下一条心跳就把车点着了。*/
 void link_guard_stop(void) {
+  race_note_stop(RACE_STOP_TCP);
   watchdog_stop();
   printf("[链路守护] TCP 断开 → 斜坡停车 + 上锁（回中位：X 或 L 0 + R 0）\r\n");
 }

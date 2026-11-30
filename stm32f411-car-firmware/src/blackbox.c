@@ -95,6 +95,12 @@ static bb_sample_t s_buf[BB_CAP];
 static bb_event_t s_events[BB_EVENT_CAP];
 static uint16_t s_event_n;
 static uint8_t s_event_full;
+/* A whole race can outlast the sample and event buffers. */
+static struct {
+  uint32_t t_ms, elapsed_ms;
+  int8_t stage;
+  const char *reason;
+} s_race_stop;
 static uint8_t s_manual;
 static int8_t s_last_auto_stage;
 static uint16_t    s_n;
@@ -153,6 +159,19 @@ void bb_record_tof_roi(uint8_t region, int16_t distance_mm, uint8_t status)
 void bb_record_wall(uint16_t distance_mm)
 {
   record_event('W', (int16_t)distance_mm, 0U);
+}
+
+void bb_clear_race_stop(void)
+{
+  s_race_stop.reason = NULL;
+}
+
+void bb_record_race_stop(uint32_t now, uint32_t elapsed_ms, int8_t stage, const char *reason)
+{
+  s_race_stop.t_ms = now;
+  s_race_stop.elapsed_ms = elapsed_ms;
+  s_race_stop.stage = stage;
+  s_race_stop.reason = reason;
 }
 
 void bb_record_avoidance(bb_avoid_measure_t kind, int16_t value)
@@ -227,7 +246,7 @@ void bb_dump(void)
 {
   uint16_t i;
 
-  if (s_n == 0U && s_event_n == 0U) {
+  if (s_n == 0U && s_event_n == 0U && s_race_stop.reason == NULL) {
     printf("BB: 没有数据（先发 O 1 开始记录）\r\n");
     return;
   }
@@ -250,7 +269,7 @@ void bb_dump(void)
            (unsigned)b->track_adc[4], (unsigned)b->track_adc[5],
            (unsigned)b->track_adc[6], (unsigned)b->track_adc[7]);
   }
-  printf("BB: 事件 %u 条%s\r\n", (unsigned)s_event_n,
+  printf("BB: 事件 %u 条%s\r\n", (unsigned)s_event_n + (s_race_stop.reason != NULL),
          s_event_full ? "（缓冲已满，后续事件未记录）" : "");
   for (i = 0U; i < s_event_n; i++) {
     const bb_event_t *e = &s_events[i];
@@ -265,6 +284,11 @@ void bb_dump(void)
     } else {
       printf("B%c,%lu,%d\r\n", (int)e->type, (unsigned long)e->t_ms, (int)e->value);
     }
+  }
+  if (s_race_stop.reason != NULL) {
+    wait_for_tx_room();
+    printf("BSTOP,%lu,%lu,%d,%s\r\n", (unsigned long)s_race_stop.t_ms,
+           (unsigned long)s_race_stop.elapsed_ms, (int)s_race_stop.stage, s_race_stop.reason);
   }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
   if (!s_on) s_manual = 0U;
