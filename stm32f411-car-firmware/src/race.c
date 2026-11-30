@@ -50,6 +50,7 @@ static uint8_t s_saved[2];
 static uintptr_t s_next_record;
 static uint8_t s_slot;
 static uint8_t s_offline, s_pending_key;
+static uint8_t s_test_ram;
 static uint32_t s_selection_at;
 static const char *s_status = "SELECT KEY 1 OR 2";
 static uint8_t s_ready, s_running, s_result, s_start_line_missing;
@@ -189,20 +190,19 @@ static uint8_t stationary(void)
          bsp_millis() - s_last_motion >= 250U;
 }
 
+static const char *apply_profile(const race_profile_t *p);
+
 void race_profile_command(char sub, uint8_t slot, long angle_deg)
 {
   if (sub == 0) {
-    char details[2][88];
-    for (unsigned i = 0; i < 2U; ++i) {
-      const race_profile_t *p = &s_profiles[i];
-      if (s_saved[i])
-        snprintf(details[i], sizeof(details[i]), "KEY%u %.3f m/s MX=%u MN=%u TOF=%u mm 摆角 ±%.1f° WALL=%u",
-                 i + 1U, (double)p->base, p->crosses, p->loss_mode, p->obstacle_mm, (double)p->sway_deg,
-                 (unsigned)p->wall_on);
-      else
-        snprintf(details[i], sizeof(details[i]), "KEY%u EMPTY", i + 1U);
-    }
-    printf("OK  %s | %s\r\n", details[0], details[1]);
+    const race_profile_t *p = &s_profiles[0];
+    if (s_saved[0])
+      printf("OK  KEY1 %.3f m/s MX=%u MN=%u TOF=%u mm 摆角 ±%.1f° WALL=%u | KEY2 继承 KEY1\r\n",
+             (double)p->base, p->crosses, p->loss_mode, p->obstacle_mm, (double)p->sway_deg,
+             (unsigned)p->wall_on);
+    else
+      printf("OK  KEY1 EMPTY | KEY2 需要 KEY1\r\n");
+    printf("    当前冲刺目标 %.2f m/s（0 = 关闭）\r\n", (double)track_sprint_speed());
     if (race_local() || s_pending_key)
       printf("LOCAL KEY%u %s | IMU=%u | LOCK=%u | WALL=%u STOP=%u\r\n",
                        (unsigned)(s_pending_key ? s_pending_key : s_slot), s_status, (unsigned)imu_calibrated(),
@@ -210,12 +210,35 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
                        (unsigned)wall_stopped());
     return;
   }
-  if ((sub != 'S' && sub != 'H' && sub != 'W') || slot < 1U || slot > 2U) {
-    printf("ERR F | F S 1|2 | F H <1|2> <摆角> | F W 1|2\r\n");
+  if ((sub != 'S' && sub != 'H' && sub != 'W' && sub != 'T') ||
+      slot != (sub == 'T' ? 2U : 1U)) {
+    printf("ERR F | F T 2 | F S 1 | F H 1 <摆角> | F W 1\r\n");
+    return;
+  }
+  if (sub != 'T' && s_test_ram) {
+    printf("ERR RAM 试跑期间 KEY1 禁止写入，重启退出试跑\r\n");
     return;
   }
   if (!stationary()) {
-    printf("ERR PARK BEFORE SAVE\r\n");
+    printf("ERR %s\r\n", sub == 'T' ? "PARK BEFORE LOAD" : "PARK BEFORE SAVE");
+    return;
+  }
+  if (sub == 'T') {
+    if (!s_saved[0]) {
+      printf("ERR KEY1 EMPTY\r\n");
+      return;
+    }
+    s_test_ram = 1U;
+    track_set_sprint(0U);
+    const char *error = apply_profile(&s_profiles[0]);
+    if (error != NULL) {
+      printf("ERR %s\r\n", error);
+      return;
+    }
+    track_set_sprint(1U);
+    printf("OK  TEST KEY2 RAM | 基准 %.2f m/s | 冲刺 %.2f m/s | TOF=%u mm | WALL=%u\r\n",
+           (double)track_speed(), (double)track_sprint_speed(),
+           (unsigned)auto_threshold(), (unsigned)wall_guard_on());
     return;
   }
   profile_record_t record;
@@ -412,8 +435,9 @@ void race_key(uint8_t key)
     s_slot = 0U;
     s_ready = 0U;
     s_start_line_missing = 0U;
+    track_set_sprint(0U);
     reset_stats();
-    if (!s_saved[key - 1U]) {
+    if (!s_saved[0]) {
       s_status = "PROFILE EMPTY";
       return;
     }
@@ -423,10 +447,13 @@ void race_key(uint8_t key)
       g_tune = 0U;
       g_telemetry = 0U;
     }
-    const char *error = apply_profile(&s_profiles[key - 1U]);
+    const char *error = apply_profile(&s_profiles[0]);
     s_selection_at = bsp_millis();
     s_ready = (error == NULL);
-    if (s_ready) s_slot = key;
+    if (s_ready) {
+      s_slot = key;
+      if (key == KEY2) track_set_sprint(1U);
+    }
     if (s_ready && failsafe_locked()) failsafe_release();
     if (s_ready) error = prepared_error();
     s_status = error != NULL ? error : "READY KEY4";
@@ -634,7 +661,9 @@ static void format_parameters(void)
 
   snprintf(CELL(0, 0), "%s", s_slot == 1U ? "稳妥档参数" : s_slot == 2U ? "冲刺档参数" : "当前参数");
   snprintf(CELL(0, 1), "%s", display_status());
-  format_speed(CELL(1, 0), "循迹", (unsigned)lroundf(track_speed() * 1000.0f));
+  float sprint = track_sprint_speed();
+  format_speed(CELL(1, 0), sprint > 0.0f ? "冲刺" : "循迹",
+               (unsigned)lroundf((sprint > 0.0f ? sprint : track_speed()) * 1000.0f));
   format_speed(CELL(1, 1), "绕行", (unsigned)lroundf(auto_speed() * 1000.0f));
   snprintf(CELL(2, 0), "触发 %u MM", (unsigned)auto_threshold());
   snprintf(CELL(2, 1), "斜行 %u MM", diag);
@@ -651,7 +680,7 @@ static void format_parameters(void)
   else snprintf(CELL(7, 0), "防撞 关");
   snprintf(CELL(7, 1), "%s", race_local() ? "离线" : "");
   snprintf(CELL(8, 0), "KEY1 %s", s_saved[0] ? "稳妥" : "空档");
-  snprintf(CELL(8, 1), "KEY2 %s", s_saved[1] ? "冲刺" : "空档");
+  snprintf(CELL(8, 1), "KEY2 %s", s_saved[0] ? "冲刺" : "空档");
 }
 
 static void format_performance(void)
