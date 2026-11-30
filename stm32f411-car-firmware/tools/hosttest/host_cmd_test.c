@@ -660,13 +660,19 @@ int main(void) {
   ck("F 查询两个档位", s_profile_calls == 1U && s_profile_sub == 0);
   cmd_wifi("F S 1");
   ck("F S 1 写稳妥档", s_profile_calls == 2U && s_profile_sub == 'S' && s_profile_slot == 1U);
-  cmd_wifi("F s 2");
-  ck("F S 2 写冲刺档", s_profile_calls == 3U && s_profile_sub == 'S' && s_profile_slot == 2U);
+  cmd_wifi("F t 2");
+  ck("F T 2 请求 RAM 冲刺", s_profile_calls == 3U && s_profile_sub == 'T' && s_profile_slot == 2U);
+  cmd_wifi("F T 1");
+  ck("F T 1 拒绝载入稳妥档，试跑入口只接 KEY2", s_profile_calls == 3U);
+  cmd_wifi("F S 2");
+  cmd_wifi("F H 2 40");
+  cmd_wifi("F W 2");
+  cmd_wifi("F T 2 1");
   cmd_wifi("F S 0");
   cmd_wifi("F S 2.5");
   cmd_wifi("F S 1junk");
   cmd_wifi("F S 2 1");
-  ck("拒绝非法档位，不写 Flash", s_profile_calls == 3U);
+  ck("拒绝 KEY2 写入、非法档位和额外参数", s_profile_calls == 3U);
   cmd_wifi("F H 1 45");
   ck("F H 1 45 只请求调整 KEY1 摆角", s_profile_calls == 4U && s_profile_sub == 'H' &&
       s_profile_slot == 1U && s_profile_angle == 45L);

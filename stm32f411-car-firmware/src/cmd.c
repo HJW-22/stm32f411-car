@@ -263,9 +263,9 @@ static void cmd_help(void) {
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
-  printf("  F       查看赛用档位 · F S 1|2 停车后保存当前参数\r\n");
-  printf("  F H <1|2> <摆角>  停车后单独修改档位的左右摆角\r\n");
-  printf("  F W 1|2 停车后单独关闭已保存档位的独立防撞\r\n");
+  printf("  F       查看赛用档位 · F T 2 停车后加载冲刺试跑 · F S 1 保存稳妥档\r\n");
+  printf("  F H 1 <摆角>  停车后单独修改稳妥档的左右摆角\r\n");
+  printf("  F W 1   停车后单独关闭稳妥档的独立防撞\r\n");
   printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
   printf("  B P [斩波Hz] [占空%%]  蜂鸣器 PWM：无参查询 · 有参设置（200~8000Hz / 1~100%%）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
@@ -535,11 +535,12 @@ void cmd_handle(char *s, uint8_t src) {
       break;
     }
     char sub = (char)toupper((unsigned char)*arg);
-    if (sub == 'S' || sub == 'H' || sub == 'W') {
+    if (sub == 'S' || sub == 'H' || sub == 'W' || sub == 'T') {
       ++arg;
       while (*arg == ' ' || *arg == '\t') ++arg;
       if (*arg == '1' || *arg == '2') {
         uint8_t slot = (uint8_t)(*arg++ - '0');
+        if (slot != (sub == 'T' ? 2U : 1U)) break;
         if (sub != 'H') {
           while (*arg == ' ' || *arg == '\t') ++arg;
           if (*arg == '\0') {
@@ -559,7 +560,7 @@ void cmd_handle(char *s, uint8_t src) {
         }
       }
     }
-    printf("ERR F | F S 1|2 | F H <1|2> <摆角> | F W 1|2\r\n");
+    printf("ERR F | F T 2 | F S 1 | F H 1 <摆角> | F W 1\r\n");
     break;
   }
 
