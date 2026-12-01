@@ -29,7 +29,7 @@
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
 #define TRK_SPRINT_MPS    0.85f
-#define TRK_SPRINT_KP_BONUS 0.005f
+#define TRK_SPRINT_KP_BONUS 0.025f
 #define TRK_CURVE_EDGE_ERR 0.23f
 #define TRK_CURVE_STRONG_EDGE_ERR 0.30f
 #define TRK_CURVE_CENTER_ERR 0.18f
@@ -1426,8 +1426,12 @@ void track_tick(void)
 
     float base_mps = auto_track_speed(target_mps, now);
     float kp = s_kp;
-    if (s_sprint && base_mps > s_base && TRK_SPRINT_MPS > s_base) {
-      float fraction = fminf(1.0f, (base_mps - s_base) / (TRK_SPRINT_MPS - s_base));
+    if (s_sprint && TRK_SPRINT_MPS > s_base) {
+      float measured_mps = (speed_actual(SPD_WHEEL_L) + speed_actual(SPD_WHEEL_R)) *
+                           (0.5f / SPD_COUNTS_PER_MPS);
+      /* 入弯限速刚生效时，实车仍可能在快档，等轮速降下来再收回增益。 */
+      float gain_mps = fmaxf(base_mps, measured_mps);
+      float fraction = fminf(1.0f, fmaxf(0.0f, (gain_mps - s_base) / (TRK_SPRINT_MPS - s_base)));
       kp += TRK_SPRINT_KP_BONUS * fraction;
     }
     steer = kp * err + s_kd * d;
