@@ -80,6 +80,8 @@
 #define AUTO_RESERVE_DEF_MM  50.0f
 #define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
+#define AUTO_PASS_DRIVE_MPS 0.45f  /* ③斜行和⑤平行直行的巡航目标 */
+#define AUTO_PASS_SLOWDOWN_MM 60.0f /* 段末提前收回 A S，降低入转和入回线的惯性 */
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
 #define AUTO_REJOIN_HANDOFF_TICKS 2U
 #define AUTO_REJOIN_STABLE_TICKS 3U
@@ -291,13 +293,15 @@ static void start_turn(uint8_t stage, float heading, uint32_t now)
   s_t0 = now;
 }
 
-static void drive_heading(void)
+static void drive_heading(float remaining_mm)
 {
-  float max_correction = fminf(AUTO_HEADING_MAX, s_v * 0.35f);
+  float fraction = fminf(1.0f, fmaxf(0.0f, remaining_mm / AUTO_PASS_SLOWDOWN_MM));
+  float base_mps = s_v + (fmaxf(s_v, AUTO_PASS_DRIVE_MPS) - s_v) * fraction;
+  float max_correction = fminf(AUTO_HEADING_MAX, base_mps * 0.35f);
   float correction = (s_target_heading - imu_heading()) * AUTO_HEADING_KP;
   correction = fmaxf(-max_correction, fminf(max_correction, correction));
-  speed_set_target(SPD_WHEEL_L, (s_v - correction) * SPD_COUNTS_PER_MPS);
-  speed_set_target(SPD_WHEEL_R, (s_v + correction) * SPD_COUNTS_PER_MPS);
+  speed_set_target(SPD_WHEEL_L, (base_mps - correction) * SPD_COUNTS_PER_MPS);
+  speed_set_target(SPD_WHEEL_R, (base_mps + correction) * SPD_COUNTS_PER_MPS);
 }
 
 static uint8_t turn_ready(uint32_t now)
@@ -317,7 +321,6 @@ static uint8_t start_drive(uint32_t now)
   s_st++;
   s_t0 = now;
   s_dist_mm = 0.0f;
-  drive_heading();
   return 1U;
 }
 
@@ -367,7 +370,7 @@ static uint8_t drive_done(int32_t al, int32_t ar, float want_mm, uint32_t now)
     abort_avoidance(RACE_STOP_AVOID_DISTANCE, "绕行直行段超时，未达到目标里程");
     return 0U;
   }
-  drive_heading();
+  drive_heading(want_mm - s_dist_mm);
   return 0U;
 }
 
@@ -602,7 +605,9 @@ void auto_tick(void)
           abort_avoidance(RACE_STOP_AVOID_CLEARANCE, "转出后斜行前方余量不足");
           break;
         }
-        printf("AUTO: ③斜行A %.0f mm（%.2f m/s）\r\n", (double)s_route.diagonal_mm, (double)s_v);
+        drive_heading(s_route.diagonal_mm);
+        printf("AUTO: ③斜行A %.0f mm（巡航目标 %.2f m/s）\r\n", (double)s_route.diagonal_mm,
+               (double)fmaxf(s_v, AUTO_PASS_DRIVE_MPS));
       }
       break;
 
@@ -620,10 +625,11 @@ void auto_tick(void)
       if (start_drive(now)) {
         s_route.parallel_mm = fmaxf(0.0f, (float)s_route.trigger_mm + s_route.exit_clearance_mm
                                       - s_route.forward_mm);
+        drive_heading(s_route.parallel_mm);
         bb_record_avoidance(BB_AVOID_PARALLEL_PLAN_MM, (int16_t)lroundf(s_route.parallel_mm));
-        printf("AUTO: ⑤直行B %.0f mm（已前移 %.0f mm，过障余量 %.0f mm）\r\n",
+        printf("AUTO: ⑤直行B %.0f mm（已前移 %.0f mm，过障余量 %.0f mm，巡航目标 %.2f m/s）\r\n",
                (double)s_route.parallel_mm, (double)s_route.forward_mm,
-               (double)s_route.exit_clearance_mm);
+               (double)s_route.exit_clearance_mm, (double)fmaxf(s_v, AUTO_PASS_DRIVE_MPS));
       }
       break;
 
