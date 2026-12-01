@@ -82,6 +82,8 @@
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 #define AUTO_PASS_DRIVE_MPS 0.45f  /* ③斜行和⑤平行直行的巡航目标 */
 #define AUTO_PASS_SLOWDOWN_MM 60.0f /* 段末提前收回 A S，降低入转和入回线的惯性 */
+#define AUTO_SPRINT_TURN_SPEED_SCALE 1.25f
+#define AUTO_SPRINT_TURN_LIMIT_DEG 60.0f /* 快档仅用于常规转出和转回 */
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
 #define AUTO_REJOIN_HANDOFF_TICKS 2U
 #define AUTO_REJOIN_STABLE_TICKS 3U
@@ -284,7 +286,10 @@ static void abort_avoidance(race_stop_reason_t stop, const char *reason)
 static void start_turn(uint8_t stage, float heading, uint32_t now)
 {
   turn_stop();
-  if (!turn_to(heading - imu_heading())) {
+  float delta_deg = heading - imu_heading();
+  float cruise_scale = track_sprint_speed() > 0.0f && fabsf(delta_deg) <= AUTO_SPRINT_TURN_LIMIT_DEG ?
+                       AUTO_SPRINT_TURN_SPEED_SCALE : 1.0f;
+  if (!turn_to_with_cruise_scale(delta_deg, cruise_scale)) {
     abort_avoidance(RACE_STOP_AVOID_TURN, "转向无法启动（检查 IMU 标定）");
     return;
   }
