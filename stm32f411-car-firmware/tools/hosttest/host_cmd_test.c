@@ -209,15 +209,23 @@ void odom_reset(void) {}
  * 速度环的真代码在 speed.c（含编码器/斜坡），这里只需要**记录状态**：
  *  - enabled / target[] 就够验证"喂狗规则"和"上锁拦截"了 */
 static uint8_t s_spd_on = 0;
+static uint8_t s_spd_manual = 0;
 static float   s_spd_tgt[2] = {0.0f, 0.0f};
 static float   s_spd_out[2] = {0.0f, 0.0f};
 
 void speed_init(void) {}
-void speed_enable(uint8_t on) { s_spd_on = on ? 1U : 0U; if (!on) { s_spd_tgt[0] = s_spd_tgt[1] = 0.0f; s_spd_out[0] = s_spd_out[1] = 0.0f; } }
+void speed_enable(uint8_t on) { s_spd_on = on ? 1U : 0U; if (!on) { s_spd_tgt[0] = s_spd_tgt[1] = 0.0f; s_spd_out[0] = s_spd_out[1] = 0.0f; s_spd_manual = 0U; } }
 uint8_t speed_enabled(void) { return s_spd_on; }
-void speed_set_target(int w, float cps) { if (w >= 0 && w <= 1) s_spd_tgt[w] = cps; }
+void speed_set_target(int w, float cps) { s_spd_manual = 0U; if (w >= 0 && w <= 1) s_spd_tgt[w] = cps; }
 void speed_set_both(float cps) { speed_set_target(0, cps); speed_set_target(1, cps); }
 void speed_set_mps(float mps) { speed_set_both(mps * 1.0f); }   /* 换算不重要，测试只看非零 */
+void speed_set_manual_mps(float left, float right) {
+  speed_enable(1U);
+  s_spd_tgt[0] = left * SPD_COUNTS_PER_MPS;
+  s_spd_tgt[1] = right * SPD_COUNTS_PER_MPS;
+  s_spd_manual = 1U;
+}
+uint8_t speed_manual_active(void) { return s_spd_manual; }
 void speed_set_gains(float a, float b, float c) { (void)a; (void)b; (void)c; }
 void speed_get_gains(float *a, float *b, float *c) { if (a) *a = 0.00012f; if (b) *b = 0.002f; if (c) *c = 0.0f; }
 void speed_tick(void) {}
@@ -696,6 +704,33 @@ int main(void) {
   cmd("M X 256");
   cmd("M X 0.5");
   ck("非法 M X 不覆盖有效横带目标", track_cross_stop() == 4U);
+
+  printf("\n=== 13. 串口双轮闭环遥控\n");
+  cmd("X");
+  g_last_cmd_ms = 0;
+  cmd("V D 0.133 0.247");
+  ck("两轮独立闭环且首次给动力即喂狗", speed_manual_active() &&
+      speed_target(0) == 0.133f * SPD_COUNTS_PER_MPS &&
+      speed_target(1) == 0.247f * SPD_COUNTS_PER_MPS && g_last_cmd_ms == s_tick);
+  g_last_cmd_ms = 0;
+  cmd("V D 0.3");
+  cmd("V D nan 0.2");
+  cmd("V D 0.2 0.3 extra");
+  cmd("V D 0.7 0.2");
+  cmd_wifi("V D 0.2 0.2");
+  ck("不完整、非法、越界或 WiFi 命令不改目标或喂狗",
+      speed_target(0) == 0.133f * SPD_COUNTS_PER_MPS && g_last_cmd_ms == 0);
+  cmd("V D 0 0");
+  ck("换向零速关掉速度环", !speed_enabled() && !speed_manual_active());
+  g_safe_lock = 1U;
+  cmd("V D 0 0");
+  cmd("V D -0.2 -0.2");
+  ck("换向零速不解锁，保护锁拦截动力", g_safe_lock && !speed_enabled() && g_last_cmd_ms == 0);
+  cmd("X");
+  track_follow(1U);
+  cmd("V D 0.2 0.2");
+  ck("巡线中拒绝串口速度接管", !speed_manual_active());
+  cmd("X");
 
   printf("\n=== 结果：%d 通过 / %d 失败\n", s_pass, s_fail);
   return s_fail ? 1 : 0;

@@ -40,9 +40,8 @@ static void task_enc(void) {
   if (g_wd_ms && !g_wd_tripped && !g_safe_lock) {
     uint8_t busy = (g_duty_l != 0.0f) || (g_duty_r != 0.0f) ||
                    (speed_target(0) != 0.0f) || (speed_target(1) != 0.0f);
-    /* 🔴 2026-10-06：**只管串口**。最后一条动力命令来自 WiFi（g_power_src==2）时，
-     *    这辆车就不是"串口在开"⇒ 看门狗不管（网页让它动多久就动多久）。*/
-    if (busy && (g_power_src == 1U) &&
+    /* 串口双轮速度遥控持有速度环时，WiFi 查询不改变看门狗归属。 */
+    if (busy && ((g_power_src == 1U) || speed_manual_active()) &&
         ((int32_t)(HAL_GetTick() - g_last_cmd_ms) > (int32_t)g_wd_ms)) {
       g_wd_tripped = 1U;                    /* 先置位：避免重复触发/刷屏 */
       race_note_stop(RACE_STOP_WATCHDOG);

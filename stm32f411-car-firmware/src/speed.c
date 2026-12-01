@@ -115,6 +115,7 @@ static float       s_ff_duty   = SPD_FF_DUTY_DEF;
                                      *   啃齿轮、烧碳刷。0.50 已经足够把 0.65 m/s 快速吃掉
                                      *   （车轮惯性小，不需要满舵反接）。*/
 static uint8_t     s_brake_on = 0U;
+static uint8_t     s_manual_on = 0U;
 static float       s_duty_max  = SPD_DUTY_MAX_DEF;
 static float       s_int_max   = SPD_INT_MAX_DEF;
 static float       s_int_rate  = SPD_INT_RATE_DEF;
@@ -131,6 +132,7 @@ void speed_init(void)
 {
   memset(s_w, 0, sizeof(s_w));
   s_on = 0;
+  s_manual_on = 0U;
   s_stall = 0;
   s_stall_cnt = 0;
   s_t_last = bsp_millis();
@@ -140,6 +142,7 @@ void speed_enable(uint8_t on)
 {
   s_on = on ? 1U : 0U;
   if (!s_on) {
+    s_manual_on = 0U;
     for (int i = 0; i < 2; i++) {
       s_w[i].sp = 0.0f;
       s_w[i].integ = 0.0f;
@@ -165,7 +168,7 @@ void speed_enable(uint8_t on)
 
 uint8_t speed_enabled(void) { return s_on; }
 
-void speed_set_target(int wheel, float cps)
+static void set_target(int wheel, float cps, uint8_t preload)
 {
   float old;
 
@@ -179,11 +182,32 @@ void speed_set_target(int wheel, float cps)
   /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间。
    * ⚠️ 斜坡也要从 0 重新爬（下面 run_wheel 会做），这里只处理积分。*/
   if ((fabsf(old) < 1.0f) && (fabsf(cps) >= 1.0f)) {
-    s_w[wheel].integ    = (cps > 0.0f) ? s_ff_duty : -s_ff_duty;
+    s_w[wheel].integ    = preload ? ((cps > 0.0f) ? s_ff_duty : -s_ff_duty) : 0.0f;
     s_w[wheel].sp_ramp  = 0.0f;     /* 斜坡重新起步 */
     s_w[wheel].stall_ms = 0;
   }
 }
+
+void speed_set_target(int wheel, float cps)
+{
+  s_manual_on = 0U;
+  set_target(wheel, cps, 1U);
+}
+
+void speed_set_manual_mps(float left, float right)
+{
+  if (!s_manual_on) {
+    speed_enable(0);
+    speed_brake(0);
+    speed_enable(1);
+    s_manual_on = 1U;
+  }
+  /* 遥控以小目标逐步起步，保留前馈，积分从零开始。 */
+  set_target(SPD_WHEEL_L, left * SPD_COUNTS_PER_MPS, 0U);
+  set_target(SPD_WHEEL_R, right * SPD_COUNTS_PER_MPS, 0U);
+}
+
+uint8_t speed_manual_active(void) { return s_manual_on; }
 
 void speed_set_both(float cps)
 {
