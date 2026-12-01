@@ -1386,7 +1386,8 @@ void cmd_handle(char *s, uint8_t src) {
         track_set_sway(angle, count >= 2 ? requested_ratio : ratio);
         track_get_sway(&angle, &ratio);
       }
-      printf("OK  摆动找线：摆角 ±%.1f°，速度比例 %.2f\r\n", (double)angle, (double)ratio);
+      printf("OK  摆动找线：最大摆角 ±%.1f°，速度比例 %.2f（0.50 为标准，低于 0.50 进一步降速）\r\n",
+             (double)angle, (double)ratio);
     } else if (sub == 'G') {
       /* 🔴 2026-10-07：`M G [自旋] [一级] [阻尼拍数] [上限度]` —— P4（脱线找回）参数。
        *   为什么用 G：`M` 里 A/B/E/H/J/K/N/Q/U/V 都空着，G 与"巡线 G"不冲突（这是 M 的子命令）。
@@ -1447,7 +1448,7 @@ void cmd_handle(char *s, uint8_t src) {
       /* 🔴 2026-10-07 加：**P4 参数**这次一并进 M 的帮助，别让"看不见"的东西继续看不见。*/
       printf("  M N [0|1|2|3] 丢线策略：停车 / 自旋 / 摆动 / 按场景（默认 2）\r\n");
       printf("  M N 1 [拍数]  设置 P4 自旋进入确认（当前 %u 拍）\r\n", (unsigned)track_spin_lost_ticks());
-      printf("  M H [摆角] [速度比例]   查询或调整摆动找线参数\r\n");
+      printf("  M H [最大摆角] [速度比例]   查询或调整摆动找线参数\r\n");
       printf("  M G [自旋][一级][阻尼拍][上限度]  P4 脱线找回（默认 0.13 / 0.11 / 3 拍 / 100°）\r\n");
       printf("  M S <m/s2>  巡线转向斜率（**默认自动 = 36xbase**；手设过才固定）\r\n");
       printf("  M C <cps>   转向环轮速（默认 1200）\r\n");

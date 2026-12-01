@@ -62,9 +62,10 @@
 #define AUTO_HANDOFF_QUIET_MS 300U /* 避开障碍刚离开车旁时的重复触发 */
 #define AUTO_APPROACH_FRAME_TIMEOUT_MS 120U
 #define AUTO_APPROACH_DROPOUT_FRAMES 3U
-#define AUTO_APPROACH_DELAY_S 0.080f
-#define AUTO_APPROACH_MARGIN_M 0.030f
-#define AUTO_APPROACH_DECEL_MPS2 1.0f /* 首轮起算值，落地用轮速和位移校核 */
+#define AUTO_APPROACH_DELAY_S 0.140f
+#define AUTO_APPROACH_MARGIN_M 0.050f
+#define AUTO_APPROACH_DECEL_MPS2 0.80f /* 冲刺档提前降回稳妥档速度，落地用轮速和位移校核 */
+#define AUTO_APPROACH_NEAR_MARGIN_MM 650U
 #define AUTO_HANDOFF_STEER_MS 300U /* 进入提速后逐渐放开差速限制 */
 #define AUTO_HANDOFF_RAMP_DEF_MS 300U
 #define AUTO_BRAKE_MAX_MS 150U     /* ① 制动的**时间上限**（刹到轮子慢下来就提前结束）*/
@@ -94,7 +95,7 @@
 #define AUTO_REJOIN_YAW_ERROR_FULL_DPS 90.0f
 #define AUTO_REJOIN_CENTER_ERR 0.20f
 #define AUTO_REJOIN_STABLE_MM 15.0f
-#define AUTO_REJOIN_SETTLED_YAW_DPS 35.0f /* 尚未前进时，等原地转向的惯性收住 */
+#define AUTO_REJOIN_ACCEL_YAW_DPS 35.0f /* 巡线接手后，收住偏航才开始提速 */
 
 static uint8_t  s_on  = 0U;
 static uint8_t  s_st  = 0U;   /* 0=守候 1=制动 2=转出 3=斜行A 4=转回 5=直行B 7=行进回线 8=交回 9=回线跟随 */
@@ -231,6 +232,7 @@ float auto_approach_speed_limit(float sprint_mps, float entry_mps, uint32_t now)
   if (!s_on || (s_st != 0U && s_st != 8U) || !s_approach_frame_seen ||
       now - s_tof_seen_ms >= AUTO_APPROACH_FRAME_TIMEOUT_MS) return entry_mps;
   if (s_approach_mm == TOF_MM_INVALID) return sprint_mps;
+  if (s_approach_invalid_frames >= AUTO_APPROACH_DROPOUT_FRAMES) return entry_mps;
 
   float measured_mps = (speed_actual(SPD_WHEEL_L) + speed_actual(SPD_WHEEL_R)) *
                        (0.5f / SPD_COUNTS_PER_MPS);
@@ -405,8 +407,7 @@ static void search_line(uint32_t now, float moved_mm)
 {
   uint8_t moving = speed_enabled();
   float yaw_rate = imu_yaw_rate();
-  uint8_t settled = moving || fabsf(yaw_rate) <= AUTO_REJOIN_SETTLED_YAW_DPS;
-  uint8_t bits = settled ? rejoin_bitmap() : 0U;
+  uint8_t bits = rejoin_bitmap();
   if (moving) s_dist_mm += moved_mm;
   if (s_rejoin_edge_ticks >= AUTO_REJOIN_EDGE_TICKS) {
     if ((uint32_t)(now - s_rejoin_last_line_ms) > AUTO_REJOIN_LINE_HOLD_MS) s_rejoin_edge_ticks = 0U;
@@ -438,12 +439,13 @@ static void search_line(uint32_t now, float moved_mm)
     s_rejoin_stable_ticks = 0U;
     return;
   }
-  if (s_dist_mm >= auto_rejoin_limit() || (uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS) {
+  if (!rejoin_centered(bits) &&
+      (s_dist_mm >= auto_rejoin_limit() || (uint32_t)(now - s_t0) >= AUTO_PHASE_MAX_MS)) {
     abort_avoidance(RACE_STOP_AVOID_SEARCH, "已达回线搜索上限，未确认黑线");
     return;
   }
-  /* 转回后仍有转动惯性，或中间已见线时，保持停轮直到确认。 */
-  if (!settled || (!moving && rejoin_centered(bits))) return;
+  /* 尚未前进且中间已经见线时，留一拍确认再交回巡线。 */
+  if (!moving && rejoin_centered(bits)) return;
   if (!moving) speed_enable(1U);
   float target_yaw;
   /* 短暂看不见线时先收住转动；确认丢线后才恢复原搜线航向。 */
@@ -474,6 +476,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
     if (s_rejoin_stable_ticks > 0U) s_rejoin_stable_ticks--;
   }
   if (s_rejoin_stable_ticks < AUTO_REJOIN_STABLE_TICKS || s_rejoin_stable_mm < AUTO_REJOIN_STABLE_MM) return;
+  if (!imu_online() || !imu_calibrated() || fabsf(imu_yaw_rate()) > AUTO_REJOIN_ACCEL_YAW_DPS) return;
 
   printf("AUTO: ⑧回线已稳定，开始恢复巡线速度（%lu ms）\r\n", (unsigned long)s_handoff_ramp_ms);
   s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
@@ -496,9 +499,13 @@ static void detect_obstacle(uint32_t now)
   if (mm != TOF_MM_INVALID) {
     s_approach_mm = mm;
     s_approach_invalid_frames = 0U;
-  } else if (s_approach_invalid_frames < AUTO_APPROACH_DROPOUT_FRAMES &&
-             ++s_approach_invalid_frames == AUTO_APPROACH_DROPOUT_FRAMES) {
-    s_approach_mm = TOF_MM_INVALID;
+  } else if (s_approach_invalid_frames < AUTO_APPROACH_DROPOUT_FRAMES) {
+    ++s_approach_invalid_frames;
+    /* 近处有障碍后连续丢测，继续限制冲刺，直到收到新的有效距离。 */
+    if (s_approach_invalid_frames == AUTO_APPROACH_DROPOUT_FRAMES &&
+        s_approach_mm > (uint32_t)s_thr + AUTO_APPROACH_NEAR_MARGIN_MM) {
+      s_approach_mm = TOF_MM_INVALID;
+    }
   }
   if (mm != TOF_MM_INVALID && mm < s_thr) {
     if (++s_hit < AUTO_CONFIRM_N) return;
