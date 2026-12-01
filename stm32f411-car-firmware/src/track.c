@@ -28,8 +28,10 @@
  *    统一到 10 ms 基准后两环永远同时刻触发，**抖动为 0**。
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
-#define TRK_SPRINT_MPS    1.0f
+#define TRK_SPRINT_MPS    0.85f
+#define TRK_SPRINT_KP_BONUS 0.005f
 #define TRK_CURVE_EDGE_ERR 0.23f
+#define TRK_CURVE_STRONG_EDGE_ERR 0.30f
 #define TRK_CURVE_CENTER_ERR 0.18f
 #define TRK_CURVE_YAW_ENTER_DPS 25.0f
 #define TRK_CURVE_YAW_EXIT_DPS 16.0f
@@ -40,6 +42,7 @@
 #define TRK_SPRINT_WHITE_TICKS 2U
 #define TRK_RECOVERY_ACCEL_YAW_DPS 15.0f
 #define TRK_TARGET_ACCEL_MPS2 0.60f
+#define TRK_SPRINT_STRAIGHT_ACCEL_MPS2 1.00f
 #define TRK_SPIN_RECOVERY_MPS 0.45f
 #define TRK_RECOVERY_STABLE_TICKS 6U /* 对齐避障的 3 × 20 ms */
 #define TRK_RECOVERY_STABLE_MM 15.0f
@@ -931,13 +934,17 @@ static float sprint_curve_limit(float straight, float raw_error, float yaw_rate,
       s_curve_straight_ticks = 0U;
     }
   } else {
-    int8_t side = edge >= TRK_CURVE_EDGE_ERR ? (raw_error > 0.0f ? 1 : -1) : 0;
+    /* 中间还能看到线时，普通纠偏靠偏航率确认；较强的外移直接限速。 */
+    uint8_t off_center = (s_bitmap & TRK_RECOVERY_CENTER_MASK) == 0U;
+    uint8_t strong_edge = off_center && edge >= TRK_CURVE_STRONG_EDGE_ERR;
+    int8_t side = off_center && edge >= TRK_CURVE_EDGE_ERR ? (raw_error > 0.0f ? 1 : -1) : 0;
     s_curve_edge_ticks = side == 0 ? 0U : (side == s_curve_edge_side ? s_curve_edge_ticks + 1U : 1U);
     s_curve_edge_side = side;
     s_curve_yaw_ticks = yaw >= TRK_CURVE_YAW_ENTER_DPS ? s_curve_yaw_ticks + 1U : 0U;
-    if (s_curve_edge_ticks >= TRK_CURVE_EDGE_TICKS || s_curve_yaw_ticks >= TRK_CURVE_YAW_TICKS) {
+    uint8_t edge_turn = strong_edge || s_curve_edge_ticks >= TRK_CURVE_EDGE_TICKS;
+    if (edge_turn || s_curve_yaw_ticks >= TRK_CURVE_YAW_TICKS) {
       s_curve_active = 1U;
-      printf("TRK: KEY2 入弯限速（%s）\r\n", s_curve_edge_ticks >= TRK_CURVE_EDGE_TICKS ? "灰度" : "偏航率");
+      printf("TRK: KEY2 入弯限速（%s）\r\n", edge_turn ? "灰度" : "偏航率");
     }
   }
   return s_curve_active ? s_base : straight;
@@ -976,7 +983,9 @@ static float track_target(float raw_error, float dt, uint32_t now)
     limit = fminf(limit, s_track_target_mps);
 
   /* 限速下降立即提交，解除限速时逐拍提速。 */
-  s_track_target_mps = fminf(limit, s_track_target_mps + TRK_TARGET_ACCEL_MPS2 * fminf(dt, 0.020f));
+  float accel = s_sprint && !s_curve_active && !s_recovering_speed && s_pressed < TRK_CROSS_ON ?
+                TRK_SPRINT_STRAIGHT_ACCEL_MPS2 : TRK_TARGET_ACCEL_MPS2;
+  s_track_target_mps = fminf(limit, s_track_target_mps + accel * fminf(dt, 0.020f));
   if (s_recovering_speed == RECOVERY_SPEED_RAMP && s_track_target_mps >= s_base)
     s_recovering_speed = RECOVERY_SPEED_OFF;
   return s_track_target_mps;
@@ -1415,7 +1424,13 @@ void track_tick(void)
     s_prev_err = err;
     s_last_err = err;
 
-    steer = s_kp * err + s_kd * d;
+    float base_mps = auto_track_speed(target_mps, now);
+    float kp = s_kp;
+    if (s_sprint && base_mps > s_base && TRK_SPRINT_MPS > s_base) {
+      float fraction = fminf(1.0f, (base_mps - s_base) / (TRK_SPRINT_MPS - s_base));
+      kp += TRK_SPRINT_KP_BONUS * fraction;
+    }
+    steer = kp * err + s_kd * d;
     /* 🔴 P2.5 陀螺领弯（**修正版**）：横摆率只做**阻尼**，不抢位置环的主导权。
      *  第一版写成 `steer = K·(w_target − w)`，K 同时管"内环响应"和"阻尼"，
      *  一个参数不可能同时满足 ⇒ 实测 K=0.0007 在 0.25 上 3.3 s 就丢线
@@ -1446,9 +1461,8 @@ void track_tick(void)
       s_steer_prev = steer;
     }
 
-    base_cps = auto_track_speed(target_mps, now) * SPD_COUNTS_PER_MPS;
+    base_cps = base_mps * SPD_COUNTS_PER_MPS;
     if (s_sprint || s_recovering_speed) {
-      float base_mps = base_cps / SPD_COUNTS_PER_MPS;
       steer = fmaxf(-base_mps, fminf(base_mps, steer));
     }
     lt = base_cps + steer * SPD_COUNTS_PER_MPS;
