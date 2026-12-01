@@ -331,7 +331,7 @@ static float forward_mm(int32_t al, int32_t ar)
   return distance * cosf((imu_heading() - s_entry_heading) * AUTO_DEG_TO_RAD);
 }
 
-static uint8_t plan_route(void)
+static void plan_route(void)
 {
   const float nominal_angle = s_deg * AUTO_DEG_TO_RAD;
   const float lateral = s_diag * sinf(nominal_angle);
@@ -340,12 +340,8 @@ static uint8_t plan_route(void)
   bb_record_avoidance(BB_AVOID_BRAKE_MM, (int16_t)lroundf(s_route.brake_mm));
   printf("AUTO: 制动起点 %u mm，净前移 %.0f mm，估计余距 %.0f mm\r\n",
          (unsigned)s_route.trigger_mm, (double)s_route.brake_mm, (double)remaining);
-  if (remaining <= s_reserve) {
-    abort_avoidance(RACE_STOP_AVOID_CLEARANCE, "制动后斜行前方余量不足");
-    return 0U;
-  }
-
-  const float planned_forward = fminf(nominal_forward, remaining - s_reserve);
+  /* 余量只限制前移。空间不足时保留侧移，斜行方向最多转到 90°。 */
+  const float planned_forward = fminf(nominal_forward, fmaxf(0.0f, remaining - s_reserve));
   s_route.angle_deg = atan2f(lateral, planned_forward) / AUTO_DEG_TO_RAD;
   s_route.diagonal_mm = hypotf(lateral, planned_forward);
   s_route.exit_clearance_mm = s_exit_clearance_override > 0.0f ? s_exit_clearance_override
@@ -353,7 +349,6 @@ static uint8_t plan_route(void)
   s_route.forward_mm = s_route.brake_mm;
   bb_record_avoidance(BB_AVOID_ANGLE_TENTHS, (int16_t)lroundf(s_route.angle_deg * 10.0f));
   bb_record_avoidance(BB_AVOID_DIAG_PLAN_MM, (int16_t)lroundf(s_route.diagonal_mm));
-  return 1U;
 }
 
 static float travel_mm(int32_t al, int32_t ar)
@@ -591,7 +586,7 @@ void auto_tick(void)
         if (!stopped && !t_out) break;
         speed_brake_hold(0);
         speed_set_both(0.0f);
-        if (!plan_route()) break;
+        plan_route();
         printf("AUTO: ①制动完成（%lums）⇒ ②转出 %.1f°（往%s）\r\n",
                (unsigned long)(now - s_t0), (double)s_route.angle_deg, (s_route.dir < 0) ? "右" : "左");
         start_turn(2U, s_entry_heading + (float)s_route.dir * s_route.angle_deg, now);
@@ -601,10 +596,6 @@ void auto_tick(void)
     case 2U:   /* ② 转出 */
       s_route.forward_mm += forward_mm(al, ar);
       if (start_drive(now)) {
-        if ((float)s_route.trigger_mm - s_route.forward_mm <= s_reserve) {
-          abort_avoidance(RACE_STOP_AVOID_CLEARANCE, "转出后斜行前方余量不足");
-          break;
-        }
         drive_heading(s_route.diagonal_mm);
         printf("AUTO: ③斜行A %.0f mm（巡航目标 %.2f m/s）\r\n", (double)s_route.diagonal_mm,
                (double)fmaxf(s_v, AUTO_PASS_DRIVE_MPS));
