@@ -27,6 +27,7 @@ void    speed_enable(uint8_t on);           /* 关时会把占空比归 0（安�
 uint8_t speed_enabled(void);
 
 void    speed_set_target(int wheel, float counts_per_s);
+void    speed_set_targets_fast_ramp(float left_cps, float right_cps); /* KEY2 普通巡线的轮速目标 */
 void    speed_set_both(float counts_per_s);
 void    speed_set_mps(float mps);           /* 直接按 m/s 设两轮目标 */
 

@@ -29,7 +29,7 @@
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
 #define TRK_SPRINT_MPS    0.85f
-#define TRK_SPRINT_KP_BONUS 0.025f
+#define TRK_SPRINT_KP_BONUS 0.040f
 #define TRK_CURVE_EDGE_ERR 0.23f
 #define TRK_CURVE_STRONG_EDGE_ERR 0.30f
 #define TRK_CURVE_CENTER_ERR 0.18f
@@ -38,11 +38,11 @@
 #define TRK_CURVE_YAW_FILTER_S 0.050f
 #define TRK_CURVE_EDGE_TICKS 2U
 #define TRK_CURVE_YAW_TICKS 3U
-#define TRK_CURVE_EXIT_TICKS 16U
+#define TRK_CURVE_EXIT_TICKS 12U
 #define TRK_SPRINT_WHITE_TICKS 2U
 #define TRK_RECOVERY_ACCEL_YAW_DPS 15.0f
 #define TRK_TARGET_ACCEL_MPS2 0.60f
-#define TRK_SPRINT_STRAIGHT_ACCEL_MPS2 1.00f
+#define TRK_SPRINT_STRAIGHT_ACCEL_MPS2 1.50f
 #define TRK_SPIN_RECOVERY_MPS 0.45f
 #define TRK_RECOVERY_STABLE_TICKS 6U /* 对齐避障的 3 × 20 ms */
 #define TRK_RECOVERY_STABLE_MM 15.0f
@@ -983,7 +983,7 @@ static float track_target(float raw_error, float dt, uint32_t now)
     limit = fminf(limit, s_track_target_mps);
 
   /* 限速下降立即提交，解除限速时逐拍提速。 */
-  float accel = s_sprint && !s_curve_active && !s_recovering_speed && s_pressed < TRK_CROSS_ON ?
+  float accel = s_sprint && auto_stage() == 0 && !s_curve_active && !s_recovering_speed && s_pressed < TRK_CROSS_ON ?
                 TRK_SPRINT_STRAIGHT_ACCEL_MPS2 : TRK_TARGET_ACCEL_MPS2;
   s_track_target_mps = fminf(limit, s_track_target_mps + accel * fminf(dt, 0.020f));
   if (s_recovering_speed == RECOVERY_SPEED_RAMP && s_track_target_mps >= s_base)
@@ -1475,7 +1475,11 @@ void track_tick(void)
     if (lt < 0.0f) lt = 0.0f;
     if (rt < 0.0f) rt = 0.0f;
 
-    speed_set_target(SPD_WHEEL_L, lt);
-    speed_set_target(SPD_WHEEL_R, rt);
+    if (s_sprint && auto_stage() == 0 && !s_recovering_speed) {
+      speed_set_targets_fast_ramp(lt, rt);
+    } else {
+      speed_set_target(SPD_WHEEL_L, lt);
+      speed_set_target(SPD_WHEEL_R, rt);
+    }
   }
 }
