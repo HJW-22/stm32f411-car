@@ -244,6 +244,10 @@ static float    s_track_turn_evidence;
 #define TRK_SWAY_START_DEG 12.0f
 #define TRK_SWAY_STEP_DEG 8.0f
 #define TRK_SWAY_BLIND_TURN_MS 450U
+#define TRK_SWAY_SEARCH_MAX_MS 3000U
+#define TRK_SWAY_SEARCH_MAX_MM 800.0f
+#define TRK_SWAY_BRAKE_MAX_MS 180U
+#define TRK_SWAY_BRAKE_DONE_CPS 800.0f
 #define TRK_SWAY_BASE_MPS 0.45f
 #define TRK_SWAY_SPEED_RATIO_DEF 0.50f
 #define TRK_SWAY_LINE_TICKS 2U
@@ -258,6 +262,11 @@ static uint8_t  s_spin_lost_ticks = 3U;  /* M N 1 [拍数] */
 static float    s_sway_angle = TRK_SWAY_MAX_DEG;   /* M H：相对丢线时航向的最大摆角 */
 static float    s_sway_speed_ratio = TRK_SWAY_SPEED_RATIO_DEF;
 static uint32_t s_sway_leg_start;
+static uint32_t s_sway_search_start;
+static int32_t  s_sway_last_left, s_sway_last_right;
+static float    s_sway_search_mm;
+static uint8_t  s_sway_braking;
+static uint32_t s_sway_brake_start;
 static float    s_sway_heading;
 static float    s_sway_leg_angle;
 static float    s_sway_base_mps;
@@ -414,6 +423,7 @@ void track_follow(uint8_t on)
   s_track_target_mps = s_base;
   s_recovering_speed = RECOVERY_SPEED_OFF;
   s_sway_dir = 0;
+  s_sway_braking = 0U;
   s_loss_episode = TRK_LOSS_STOP;
   s_track_turn_evidence = 0.0f;
   if (s_on) {
@@ -457,6 +467,7 @@ void track_follow(uint8_t on)
 
 uint8_t track_following(void)   { return s_on; }
 uint8_t track_recovery_active(void) { return s_p4_on || s_p4_damp || s_sway_dir; }
+uint8_t track_recovery_braking(void) { return s_sway_braking; }
 
 /* 转向限幅跟基础速度成比例：过弯需要的转向量 = v × 轮距 ÷ (2R)。
  *  R≈16.5、轮距≈0.10 时，0.9 × v 有足够余量（0.2 m/s → 0.18，与旧值相同；
@@ -743,6 +754,10 @@ static void start_sway_search(uint32_t now)
   s_lost_ms = 0U;
   s_relost = 0U;
   s_sway_leg_start = now;
+  s_sway_search_start = now;
+  s_sway_search_mm = 0.0f;
+  s_sway_last_left = odom_left_counts();
+  s_sway_last_right = odom_right_counts();
   s_sway_heading = imu_heading();
   s_sway_have_heading = imu_online() && imu_calibrated();
   s_sway_leg_angle = fminf(s_sway_angle, TRK_SWAY_START_DEG);
@@ -757,8 +772,32 @@ static void start_sway_search(uint32_t now)
          (double)s_sway_base_mps);
 }
 
+static race_stop_reason_t sway_stop_reason(uint32_t now)
+{
+  if ((uint32_t)(now - s_sway_search_start) >= TRK_SWAY_SEARCH_MAX_MS) return RACE_STOP_SWAY_TIMEOUT;
+
+  int32_t left = odom_left_counts();
+  int32_t right = odom_right_counts();
+  s_sway_search_mm += (fabsf((float)left - s_sway_last_left) +
+                       fabsf((float)right - s_sway_last_right)) * (500.0f / SPD_COUNTS_PER_MPS);
+  s_sway_last_left = left;
+  s_sway_last_right = right;
+  if (s_sway_search_mm >= TRK_SWAY_SEARCH_MAX_MM) return RACE_STOP_SWAY_DISTANCE;
+  return RACE_STOP_NONE;
+}
+
 static uint8_t sway_tick(uint32_t now, float err)
 {
+  race_stop_reason_t reason = sway_stop_reason(now);
+  if (reason != RACE_STOP_NONE) {
+    race_note_stop(reason);
+    s_sway_braking = 1U;
+    s_sway_brake_start = now;
+    ++s_p4_fail;
+    speed_set_both(0.0f);
+    speed_brake(1U);
+    return 0U;
+  }
   s_last_err = err;
   uint8_t bits = track_bitmap();
   uint8_t seeing_line = !s_lost && bits && track_channel_count() < TRK_CROSS_ON;
@@ -910,6 +949,16 @@ void track_tick(void)
 
   if (!s_on && !avoiding) return;
   if ((uint32_t)(now - s_t_last) < TRK_PERIOD_MS) return;
+  if (s_sway_braking) {
+    s_t_last = now;
+    if ((fabsf(speed_actual(SPD_WHEEL_L)) <= TRK_SWAY_BRAKE_DONE_CPS &&
+         fabsf(speed_actual(SPD_WHEEL_R)) <= TRK_SWAY_BRAKE_DONE_CPS) ||
+        (uint32_t)(now - s_sway_brake_start) >= TRK_SWAY_BRAKE_MAX_MS) {
+      track_follow(0U);
+      auto_enable(0U);
+    }
+    return;
+  }
 
   {
     float dt = (float)(now - s_t_last) * 0.001f;

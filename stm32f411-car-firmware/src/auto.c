@@ -550,7 +550,7 @@ void auto_tick(void)
   uint32_t now = bsp_millis();
   int32_t  al, ar;
 
-  if (!s_on) return;
+  if (!s_on || track_recovery_braking()) return;
   if ((s_st == 8U || s_st == 9U) && !track_following()) {
     auto_enable(0U);
     return;
