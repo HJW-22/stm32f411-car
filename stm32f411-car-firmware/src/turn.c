@@ -11,7 +11,7 @@
 #include "bsp.h"
 #include "imu.h"
 #include "speed.h"
-#include "blackbox.h"   /* bb_start()：每次转弯自动记 100 Hz 波形 */
+#include "blackbox.h"   /* 转向开始时按需自动开录 */
 #include <math.h>
 #include <stdio.h>
 
@@ -21,9 +21,9 @@
 /* 🔴 2026-10-04：从编译期宏改成"默认值 + 运行时变量"
    （`M C` / `M T` / `M O` / `M P` 可改、`Q` 可读）—— 原来网页**根本调不了**转向环。*/
 #define TURN_CPS_DEF        1200.0f /* 原地转的轮速（counts/s）≈ 0.17 m/s，约 155°/s */
+#define TURN_CPS_MAX        6000.0f
 #define TURN_TOL_DEG_DEF    2.0f    /* 到位容差 */
 #define TURN_TIMEOUT_MS_DEF 6000U   /* 超时保护 */
-#define TURN_PRED_K_DEF     0.15f   /* 预测系数：pred = err − 偏航率 × k */
 
 static uint8_t  s_busy   = 0;
 static float    s_target = 0.0f;
@@ -31,19 +31,29 @@ static uint32_t s_t0     = 0;
 static float    s_err    = 0.0f;
 static float    s_start  = 0.0f;
 static float    s_cps        = TURN_CPS_DEF;         /* 🔴 运行时可变 */
+static float    s_cruise_scale = 1.0f;              /* 只作用于当前转弯的高速段 */
 static float    s_tol_deg    = TURN_TOL_DEG_DEF;     /* 🔴 运行时可变 */
 static uint32_t s_timeout_ms = TURN_TIMEOUT_MS_DEF;  /* 🔴 运行时可变 */
 static float    s_pred_k     = TURN_PRED_K_DEF;      /* 🔴 运行时可变 */
 
+static uint8_t s_reached;
+
 void turn_init(void)
 {
   s_busy = 0;
+  s_reached = 0U;
   s_err = 0.0f;
 }
 
 uint8_t turn_busy(void) { return s_busy; }
+uint8_t turn_reached(void) { return s_reached; }
 
 uint8_t turn_to(float delta_deg)
+{
+  return turn_to_with_cruise_scale(delta_deg, 1.0f);
+}
+
+uint8_t turn_to_with_cruise_scale(float delta_deg, float cruise_scale)
 {
   if (!imu_online())        return 0;
   if (!imu_calibrated())    return 0;      /* 必须先 J C 标定，否则积分不可信 */
@@ -52,7 +62,9 @@ uint8_t turn_to(float delta_deg)
 
   s_start  = imu_heading();
   s_target = s_start + delta_deg;
+  s_cruise_scale = fmaxf(1.0f, cruise_scale);
   s_busy   = 1;
+  s_reached = 0U;
   s_t0     = bsp_millis();
   speed_enable(1);
 
@@ -61,7 +73,7 @@ uint8_t turn_to(float delta_deg)
    *    只看"停稳后的终点误差"会把整个过冲/回摆过程漏掉（用户点破过）。
    *    黑匣子按 100 Hz 记航向/偏航率/输出，事后 O D 倒出来就能看到完整曲线。
    *    记录上限 20 秒，一次转弯远远用不完。*/
-  bb_start();
+  bb_start_turn();
 
   return 1;
 }
@@ -69,6 +81,7 @@ uint8_t turn_to(float delta_deg)
 void turn_stop(void)
 {
   s_busy = 0;
+  s_reached = 0U;
   speed_set_both(0.0f);
   speed_enable(0);
 }
@@ -82,13 +95,14 @@ void turn_tick(void)
   err = s_target - imu_heading();
   s_err = err;
 
-  /* 到位 或 超时 → 停 */
-  if ((fabsf(err) <= s_tol_deg) || ((uint32_t)(bsp_millis() - s_t0) > s_timeout_ms)) {
+  /* 结束时保留到位结果，让避障能区分超时和成功。 */
+  s_reached = fabsf(err) <= s_tol_deg;
+  if (s_reached || ((uint32_t)(bsp_millis() - s_t0) > s_timeout_ms)) {
     speed_set_both(0.0f);
     speed_enable(0);
     s_busy = 0;
-    printf("TURN: 完成 起始 %.1f° → 现在 %.1f°（目标 %.1f°，误差 %.1f°）\r\n",
-           (double)s_start, (double)imu_heading(), (double)s_target, (double)err);
+    printf("TURN: %s 起始 %.1f° → 现在 %.1f°（目标 %.1f°，误差 %.1f°）\r\n",
+           s_reached ? "完成" : "超时停车", (double)s_start, (double)imu_heading(), (double)s_target, (double)err);
     return;
   }
 
@@ -104,6 +118,9 @@ void turn_tick(void)
   if (scale > 1.0f)  scale = 1.0f;
   if (scale < 0.30f) scale = 0.30f;
   cps = s_cps * scale;
+  /* 预测误差小于 10° 时沿用原收角速度；较大误差才逐渐加入快档增量。 */
+  if (s_cruise_scale > 1.0f && scale > 0.5f)
+    cps = fminf(TURN_CPS_MAX, cps + s_cps * (s_cruise_scale - 1.0f) * (2.0f * scale - 1.0f));
 
   if (pred > 0.0f) {                      /* 还要往左转：左轮后退、右轮前进 */
     speed_set_target(SPD_WHEEL_L, -cps);
@@ -120,7 +137,7 @@ float turn_last_error(void) { return s_err; }
 void turn_set_cfg(float cps, float tol_deg, uint32_t timeout_ms, float pred_k)
 {
   if (cps < 200.0f)    cps = 200.0f;
-  if (cps > 6000.0f)   cps = 6000.0f;
+  if (cps > TURN_CPS_MAX) cps = TURN_CPS_MAX;
   if (tol_deg < 0.3f)  tol_deg = 0.3f;
   if (tol_deg > 20.0f) tol_deg = 20.0f;
   if (timeout_ms < 500U)   timeout_ms = 500U;

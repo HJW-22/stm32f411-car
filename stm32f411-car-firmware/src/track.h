@@ -24,17 +24,36 @@
 
 #define TRK_CHANNELS    8
 
+/* 关闭自旋找线时的全白停车确认。控制拍为 10 ms，可由编译器 -D 覆盖。 */
+#ifndef TRK_NO_SPIN_LOST_TICKS
+#define TRK_NO_SPIN_LOST_TICKS 20U
+#endif
+#define TRK_SWAY_LOST_TICKS 5U
+#define TRK_SWAY_MIN_DEG 4
+#define TRK_SWAY_MAX_DEG 45
+#if TRK_NO_SPIN_LOST_TICKS < 1U || TRK_NO_SPIN_LOST_TICKS > 255U
+#error "TRK_NO_SPIN_LOST_TICKS must be between 1 and 255"
+#endif
+
 void   track_init(void);
 void   track_read_all(uint16_t *v);          /* v[0..7] = X1..X8 的 ADC 值 (0~4095) */
 uint16_t track_raw(uint8_t ch);              /* 上一次读数里第 ch 路的原始值（网页画图用）*/
 uint8_t  track_bitmap(void);                 /* 8 路压线位图：bit0=X1 … bit7=X8 */
+void     track_adc_snapshot(uint8_t *values); /* X1…X8：ADC / 16，供黑匣子记录 */
 float  track_error(const uint16_t *v);       /* 偏差：-1.0(线在最左) ~ +1.0(最右)，0=居中 */
 
 /* ---- 巡线闭环（叠加在速度环之上：基础速度 ± 转向量）---- */
+void   track_resume_after_avoidance(float steer);
 void   track_follow(uint8_t on);             /* 开/关巡线 */
 uint8_t track_following(void);
+uint8_t track_recovery_active(void);
+uint8_t track_recovery_braking(void);
 void   track_set_speed(float mps);           /* 基础速度 */
 float  track_speed(void);
+typedef enum { TRK_SPRINT_OFF, TRK_SPRINT_NORMAL, TRK_SPRINT_TEST } track_sprint_mode_t;
+void   track_set_sprint(track_sprint_mode_t mode);
+float  track_sprint_speed(void);
+uint8_t track_sprint_test(void);
 void   track_set_gains(float kp, float kd);  /* 转向 P / D */
 void   track_get_gains(float *kp, float *kd);
 /* 🔴 P2.5「陀螺领弯」：舵改成对横摆角速度的内环（`M Y <K>` / `M Y 0` 关）*/
@@ -44,6 +63,18 @@ void   track_get_yaw(float *K, uint8_t *on);
 void   track_set_limits(float steer_max, float slew, uint32_t lost_stop_ms);
 void   track_get_limits(float *steer_max, float *slew, uint32_t *lost_stop_ms);
 /* 🔴 2026-10-07：P4（脱线找回）参数运行时可调 + 找回/放弃计数（`M G` 改、`Q` 读）*/
+typedef enum {
+  TRK_LOSS_STOP = 0,
+  TRK_LOSS_SPIN = 1,
+  TRK_LOSS_SWAY = 2,
+  TRK_LOSS_AUTO = 3
+} track_loss_mode_t;
+void   track_set_loss_mode(track_loss_mode_t mode);
+track_loss_mode_t track_loss_mode(void);
+void   track_set_spin_lost_ticks(uint8_t ticks);
+uint8_t track_spin_lost_ticks(void);
+void   track_set_sway(float angle_deg, float speed_ratio);
+void   track_get_sway(float *angle_deg, float *speed_ratio);
 void   track_p4_set(float spin_mps, float spin_s1_mps, uint8_t damp_ticks, float max_deg);
 void   track_p4_get(float *spin_mps, float *spin_s1_mps, uint8_t *damp_ticks, float *max_deg);
 void   track_p4_stats(uint32_t *ok, uint32_t *fail);
@@ -61,5 +92,8 @@ uint8_t track_channel_count(void);           /* 上一次读数里"压线"的通
  *   一圈实际有 4 条（起始线/十字A/十字B/起始线）⇒ 数 4 才停在起始线。*/
 void    track_set_cross_stop(uint8_t n);
 uint8_t track_cross_stop(void);
+uint16_t track_cross_count(void);
+uint8_t track_finished(void);
+uint16_t track_recovery_entries(track_loss_mode_t mode);
 
 #endif /* __TRACK_H */

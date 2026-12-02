@@ -6,7 +6,7 @@ try:  # 🔴 2026-10-10 UTF-8 兜底：本机 Python 3.12 stdout=GBK，打 emoji
 except Exception:
     pass
 # -*- coding: utf-8 -*-
-"""P8 连续绕圈（发夹弯验收，按 `赛道/赛道说明.md` §7）
+"""P8 连续绕圈（发夹弯验收，历史验收见 `归档/2026-10/国庆练习赛道/赛道说明.md` §7）
 
 用法:
     python tools/multilap.py [总秒数] [速度]

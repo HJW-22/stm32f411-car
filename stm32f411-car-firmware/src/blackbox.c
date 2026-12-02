@@ -32,6 +32,7 @@
  */
 #include "blackbox.h"
 #include "board.h"
+#include "auto.h"
 #include "bsp.h"
 #include "speed.h"      /* speed_target/speed_actual/speed_output + SPD_WHEEL_L */
 #include "imu.h"        /* imu_heading / imu_yaw_rate（转弯模式要记）*/
@@ -40,19 +41,9 @@
 #include "odom.h"       /* 🔴 P1：里程（odom_left_mm / odom_right_mm）*/
 #include <stdio.h>
 
-/* 2000 条 × 10 ms = 完整 20 秒 @100 Hz。
- * 每条 **36 字节**（`sizeof(bb_sample_t)`）⇒ 静态 **70 KB**（RAM 128 KB，够；
- * 但这是最大的一块，见 TFT 资源账）。
- * ⚠️ 这个数被算错过两次，记在这里免得再来一次：
- *    字段是 `uint32_t t_ms` + **15** 个 `int16_t`（tgt/act/out/err/act_r/out_r/heading/
- *    yawrate/turn/trk_err/trk_steer/trk_bits/tag/odom_l_cm/odom_r_cm）
- *    ⇒ 字段累加 = 4 + 30 = **34 B**，但因为 uint32 要求 4 字节对齐，
- *      **编译器实际的 `sizeof` = 36 B**（尾部补 2 B padding）。
- *    ✅ **对外一律用 36 B / 70 KB**（那是 `sizeof` 的口径，也是 RAM 账的口径）；
- *       34 B 只是"字段累加"，**不要**拿它算内存。
- *    📌 别再手数：`tools/snapshot.py` 会按**对齐规则**自动算出 36 B 并写进
- *       `交接/现状-自动.md`。*/
+/* 2000 条 × 10 ms = 20 秒。每条 44 字节，含 8 路 ADC 高 8 位和 2 字节对齐填充。 */
 #define BB_CAP   2000U
+#define BB_EVENT_CAP 640U   /* 20 s 内约 500 帧 ToF，另留空间记录状态变化 */
 
 typedef struct {
   uint32_t t_ms;    /* 采样时刻（bsp_millis）*/
@@ -90,9 +81,28 @@ typedef struct {
                          *    原因：int16 按 mm 存到 ±32.8 m 就静默绕回；
                          *    换成 cm 后量程 ±327 m，列数与结构体大小都不变。*/
   int16_t  odom_r_cm;
+  uint8_t  track_adc[TRK_CHANNELS];  /* X1…X8 的 ADC 高 8 位 */
 } bb_sample_t;
 
+typedef struct {
+  uint32_t t_ms;
+  int16_t value;
+  uint8_t type;
+  uint8_t status;
+} bb_event_t;
+
 static bb_sample_t s_buf[BB_CAP];
+static bb_event_t s_events[BB_EVENT_CAP];
+static uint16_t s_event_n;
+static uint8_t s_event_full;
+/* A whole race can outlast the sample and event buffers. */
+static struct {
+  uint32_t t_ms, elapsed_ms;
+  int8_t stage;
+  const char *reason;
+} s_race_stop;
+static uint8_t s_manual;
+static int8_t s_last_auto_stage;
 static uint16_t    s_n;
 static uint8_t     s_on;
 static uint8_t     s_full;
@@ -100,21 +110,80 @@ static int16_t     s_tag;      /* 当前标号（哪组参数在跑）*/
 
 void bb_set_tag(int16_t tag) { s_tag = tag; }
 int16_t bb_tag(void)         { return s_tag; }
+uint8_t bb_recording(void)   { return s_on; }
 
 void bb_start(void)
 {
   s_n    = 0U;
   s_full = 0U;
+  s_event_n = 0U;
+  s_event_full = 0U;
+  s_manual = 0U;
+  s_last_auto_stage = -2; /* 首个控制样本记录当前避障阶段 */
   s_on   = 1U;
   printf("BB: 开始记录（%u 条 @10 ms ≈ %.1f 秒）\r\n",
          (unsigned)BB_CAP, (double)BB_CAP * 0.01);
+}
+
+void bb_start_manual(void)
+{
+  bb_start();
+  s_manual = 1U;
+}
+
+void bb_start_turn(void)
+{
+  if (!s_manual) bb_start();
+}
+
+static void record_event(uint8_t type, int16_t value, uint8_t status)
+{
+  if (!s_on) return;
+  if (s_event_n >= BB_EVENT_CAP) {
+    s_event_full = 1U;
+    return;
+  }
+  s_events[s_event_n++] = (bb_event_t){bsp_millis(), value, type, status};
+}
+
+void bb_record_tof(int16_t distance_mm, uint8_t status)
+{
+  record_event('F', distance_mm, status);
+}
+
+void bb_record_tof_roi(uint8_t region, int16_t distance_mm, uint8_t status)
+{
+  record_event((uint8_t)('0' + region), distance_mm, status);
+}
+
+void bb_record_wall(uint16_t distance_mm)
+{
+  record_event('W', (int16_t)distance_mm, 0U);
+}
+
+void bb_clear_race_stop(void)
+{
+  s_race_stop.reason = NULL;
+}
+
+void bb_record_race_stop(uint32_t now, uint32_t elapsed_ms, int8_t stage, const char *reason)
+{
+  s_race_stop.t_ms = now;
+  s_race_stop.elapsed_ms = elapsed_ms;
+  s_race_stop.stage = stage;
+  s_race_stop.reason = reason;
+}
+
+void bb_record_avoidance(bb_avoid_measure_t kind, int16_t value)
+{
+  record_event('A', value, (uint8_t)kind);
 }
 
 void bb_stop(void)
 {
   s_on = 0U;
   printf("BB: 停止，共 %u 条（%.2f 秒）%s\r\n",
-         (unsigned)s_n, (double)s_n * 0.01, s_full ? "  ⚠️ 缓冲已满，早期数据被覆盖" : "");
+         (unsigned)s_n, (double)s_n * 0.01, s_full ? "  ⚠️ 缓冲已满，已停止记录" : "");
 }
 
 void bb_record(void)
@@ -145,12 +214,19 @@ void bb_record(void)
   b->trk_err   = (int16_t)(track_last_error() * 1000.0f);
   b->trk_steer = (int16_t)(track_last_steer() * 1000.0f);
   b->trk_bits  = (int16_t)track_bitmap();
+  track_adc_snapshot(b->track_adc);
   b->tag       = s_tag;
   /* P1 里程：累计值（从 O M 清零起），最后一行的值就是总里程 */
   b->odom_l_cm = (int16_t)(odom_left_mm() / 10);   /* mm → cm，见结构体里的说明 */
   b->odom_r_cm = (int16_t)(odom_right_mm() / 10);
 
   s_n++;
+
+  int8_t stage = auto_stage();
+  if (stage != s_last_auto_stage) {
+    record_event('S', stage, 0U);
+    s_last_auto_stage = stage;
+  }
 }
 
 void bb_status(void)
@@ -160,34 +236,60 @@ void bb_status(void)
          (double)s_n * 0.01, s_full ? "  ⚠️ 已满" : "");
 }
 
+static void wait_for_tx_room(void)
+{
+  /* Wi-Fi 串口发送缓冲为 2 KB，逐行限流，避免倾倒丢字符。 */
+  while (bsp_tx6_pending() > 512U) {}
+}
+
 void bb_dump(void)
 {
   uint16_t i;
 
-  if (s_n == 0U) {
+  if (s_n == 0U && s_event_n == 0U && s_race_stop.reason == NULL) {
     printf("BB: 没有数据（先发 O 1 开始记录）\r\n");
     return;
   }
 
   printf("BB: 共 %u 条\r\n", (unsigned)s_n);
-  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_cm,odomR_cm\r\n");
+  printf("BB: 格式 B,t_ms,tgt,act,out,err,actR,outR,hdg10,yaw10,turn,trkErr,trkSteer,trkBits,tag,odomL_cm,odomR_cm,x1,x2,x3,x4,x5,x6,x7,x8（ADC / 16）\r\n");
   for (i = 0U; i < s_n; i++) {
     bb_sample_t *b = &s_buf[i];
 
-    /* 🔴 流控：串口发送缓冲只有 2 KB，一次倾倒数 KB 必然溢出丢字符
-     *    （踩过：307 条只收到 97 条、最后一行断在 "BBBBBBBB…"）。
-     *    这里每写一行就等缓冲排空到 1/4 以下再写下一行。
-     *    倾倒总共也就一两秒，属于诊断路径，占住主循环可以接受。*/
-    while (bsp_tx6_pending() > 512U) {
-      /* 空转等中断把缓冲发出去（TXE 中断在后台干活）*/
-    }
+    wait_for_tx_room();
 
-    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+    printf("B,%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u\r\n",
            (unsigned long)b->t_ms, (int)b->tgt, (int)b->act, (int)b->out,
            (int)b->err, (int)b->act_r, (int)b->out_r,
            (int)b->heading, (int)b->yawrate, (int)b->turn,
            (int)b->trk_err, (int)b->trk_steer, (int)b->trk_bits, (int)b->tag,
-           (int)b->odom_l_cm, (int)b->odom_r_cm);
+           (int)b->odom_l_cm, (int)b->odom_r_cm,
+           (unsigned)b->track_adc[0], (unsigned)b->track_adc[1],
+           (unsigned)b->track_adc[2], (unsigned)b->track_adc[3],
+           (unsigned)b->track_adc[4], (unsigned)b->track_adc[5],
+           (unsigned)b->track_adc[6], (unsigned)b->track_adc[7]);
+  }
+  printf("BB: 事件 %u 条%s\r\n", (unsigned)s_event_n + (s_race_stop.reason != NULL),
+         s_event_full ? "（缓冲已满，后续事件未记录）" : "");
+  for (i = 0U; i < s_event_n; i++) {
+    const bb_event_t *e = &s_events[i];
+    wait_for_tx_room();
+    if (e->type == 'F') {
+      printf("BF,%lu,%d,%u\r\n", (unsigned long)e->t_ms, (int)e->value, (unsigned)e->status);
+    } else if (e->type >= '1' && e->type <= '3') {
+      printf("BR,%lu,%u,%d,%u\r\n", (unsigned long)e->t_ms, (unsigned)(e->type - '0'),
+             (int)e->value, (unsigned)e->status);
+    } else if (e->type == 'A') {
+      printf("BA,%lu,%u,%d\r\n", (unsigned long)e->t_ms, (unsigned)e->status, (int)e->value);
+    } else {
+      printf("B%c,%lu,%d\r\n", (int)e->type, (unsigned long)e->t_ms, (int)e->value);
+    }
+  }
+  if (s_race_stop.reason != NULL) {
+    wait_for_tx_room();
+    printf("BSTOP,%lu,%lu,%d,%s\r\n", (unsigned long)s_race_stop.t_ms,
+           (unsigned long)s_race_stop.elapsed_ms, (int)s_race_stop.stage, s_race_stop.reason);
   }
   printf("BB: 倾倒完毕（丢弃字节 %lu，应为 0）\r\n", (unsigned long)bsp_tx_drop());
+  if (!s_on) s_manual = 0U;
 }

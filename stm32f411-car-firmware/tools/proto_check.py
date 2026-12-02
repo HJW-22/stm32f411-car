@@ -17,6 +17,7 @@
 import re
 import sys
 from pathlib import Path
+from bb import latest_event_dump
 
 # 🔴 2026-10-10：本机（台式机）Python 3.12 的 stdout 是 **GBK（cp936）**，
 #   而本脚本要打 🔴/✅ 这些字符 ⇒ 直接 `UnicodeEncodeError` **崩掉**（不是乱码，是终止）。
@@ -339,6 +340,14 @@ check('只看串口来源（g_power_src == 1U 才判死）',
       'busy && (g_power_src == 1U) &&' in _taskc)
 check('判死那一段还在（busy 判据 + 超时停车 + 上锁）',
       'uint8_t busy = (g_duty_l != 0.0f)' in _taskc and 'watchdog_stop();' in _taskc)
+
+print('\n=== 8. 整趟停车事件')
+stop_event = 'BSTOP,13450,1250,-1,SERIAL-X'
+check('没有控制采样时也能读取停车事件，未倾倒完的记录不覆盖上一次',
+      latest_event_dump([
+          'BB: 共 0 条', 'BB: 事件 1 条', stop_event, 'BB: 倾倒完毕',
+          'BB: 共 0 条', 'BSTOP,23450,8000,9,LINE-TIMEOUT',
+      ]) == ['BB: 事件 1 条', stop_event])
 
 print(f'\n=== 结果：{ok} 通过 / {fail} 失败')
 print('提示：改了 index.html 的回读正则、或改了固件的回执 printf，都要重跑这个脚本。')

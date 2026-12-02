@@ -13,10 +13,14 @@
 #include "board.h"
 #include <stdint.h>
 
+#define TURN_PRED_K_DEF 0.08f   /* pred = 角度误差 − 偏航率 × k */
+
 void    turn_init(void);
 uint8_t turn_to(float delta_deg);   /* 相对当前航向转 delta_deg（正 = 左转）；1 = 已启动，0 = 条件不满足 */
+uint8_t turn_to_with_cruise_scale(float delta_deg, float cruise_scale);
 void    turn_tick(void);            /* 主循环里反复调用 */
 uint8_t turn_busy(void);
+uint8_t turn_reached(void);         /* 最近一次转向进入到位容差 */
 void    turn_stop(void);
 float   turn_last_error(void);      /* 最近一次的角度误差（度）*/
 

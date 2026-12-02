@@ -228,6 +228,7 @@ void imu_calibrate(void)
   int   n   = 0;
   struct bmi2_sens_data d = {0};
 
+  s_cal = 0U;
   if (!s_online) return;
 
   for (int i = 0; i < 100; i++) {
@@ -241,6 +242,8 @@ void imu_calibrate(void)
 
   s_gz_bias = sum / (float)n;
   s_heading = 0.0f;
-  s_cal = 1;
+  s_yaw_rate = 0.0f;
+  s_t_last = bsp_millis();
+  s_cal = 1U;
   printf("IMU: 零偏标定完成 gz_bias=%.3f dps（航向已清零）\n", (double)s_gz_bias);
 }

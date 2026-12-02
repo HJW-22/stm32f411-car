@@ -27,8 +27,11 @@ void    speed_enable(uint8_t on);           /* 关时会把占空比归 0（安�
 uint8_t speed_enabled(void);
 
 void    speed_set_target(int wheel, float counts_per_s);
+void    speed_set_targets_with_ramp(float left_cps, float right_cps, float scale);
 void    speed_set_both(float counts_per_s);
 void    speed_set_mps(float mps);           /* 直接按 m/s 设两轮目标 */
+void    speed_set_manual_mps(float left, float right);
+uint8_t speed_manual_active(void);
 
 void    speed_set_gains(float kp, float ki, float kd);
 void    speed_get_gains(float *kp, float *ki, float *kd);

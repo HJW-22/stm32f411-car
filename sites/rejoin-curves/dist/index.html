@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="比较阶段 7 的回线差速、轮速目标和理想轨迹。">
+  <meta name="theme-color" content="#10161d">
+  <title>回线轨迹 · F411</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="intro">
+      <div><p class="eyebrow">F411 / 阶段 7 → 9</p><h1>回线轨迹</h1></div>
+      <p>看小车怎样拐向黑线、见线后收角，以及交给巡线时车头还斜多少。</p>
+    </header>
+    <div class="layout">
+      <section class="panel plot-panel" aria-labelledby="plot-title">
+        <div class="panel-head">
+          <h2 id="plot-title">俯视轨迹</h2>
+          <div class="tabs" role="group" aria-label="对照方式">
+            <button type="button" data-mode="rejoin" aria-pressed="true">回线过程</button>
+            <button type="button" data-mode="speed" aria-pressed="false">单拍速度</button>
+            <button type="button" data-mode="error" aria-pressed="false">单拍误差</button>
+          </div>
+        </div>
+        <canvas id="plot" aria-label="小车轨迹。详细位置和轮速见下方表格。" role="img"></canvas>
+        <div id="legend" class="legend"></div>
+      </section>
+      <section class="panel settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">控制输入</h2>
+        <div id="error-field" class="field" hidden>
+          <div class="field-head"><label for="error">实测偏航率 − 目标偏航率</label><output id="error-value" for="error"></output></div>
+          <input type="range" id="error" min="-120" max="120" value="-45" step="1">
+          <div class="presets" role="group" aria-label="偏航率误差预设">
+            <button type="button" data-error="-75">−75</button><button type="button" data-error="-45">−45</button><button type="button" data-error="-30">−30</button><button type="button" data-error="0">0</button><button type="button" data-error="30">+30</button><button type="button" data-error="75">+75</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="speed">对照基础速度</label><output id="speed-value" for="speed"></output></div>
+          <input type="range" id="speed" min="0.10" max="0.55" value="0.30" step="0.01">
+        </div>
+        <div id="duration-field" class="field" hidden>
+          <div class="field-head"><label for="duration">保持轮速的时间</label><output id="duration-value" for="duration"></output></div>
+          <input type="range" id="duration" min="0.10" max="1.20" value="0.45" step="0.01">
+        </div>
+        <div id="geometry-fields">
+          <div class="field">
+            <div class="field-head"><label for="offset">车轴到左侧黑线</label><output id="offset-value" for="offset"></output></div>
+            <input type="range" id="offset" min="50" max="180" value="100" step="1">
+          </div>
+          <div class="number-grid">
+            <label for="lead">探头前伸（mm）<input type="number" id="lead" min="20" max="150" value="65" step="1"></label>
+            <label for="response">轮速响应（ms）<input type="number" id="response" min="20" max="200" value="60" step="1"></label>
+          </div>
+          <p class="note">模型假设黑线宽 20 mm，8 路探头间隔 8 mm，拐回航向为左 50°。</p>
+        </div>
+        <div class="number-grid">
+          <label for="as">绕行速度 A S（m/s）<input type="number" id="as" min="0.05" max="1.20" value="0.35" step="0.01"></label>
+          <label for="width">轮距（mm）<input type="number" id="width" min="40" max="300" value="100" step="1"></label>
+        </div>
+        <p class="note">轮距默认 100 mm，取自仓库里的近似值。可填实测的左右轮中心距。</p>
+      </section>
+    </div>
+    <section class="panel results" aria-labelledby="results-title">
+      <div class="panel-head"><h2 id="results-title">轮速与位移</h2><span class="note" id="result-time"></span></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="轮速和位移对照表">
+        <table>
+          <thead><tr id="columns"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="insight" class="insight"></p>
+    </section>
+    <details class="panel model">
+      <summary>计算方式与适用范围</summary>
+      <div>
+        <p><strong>轮速目标</strong>　误差 e = 实测偏航率 − 目标偏航率。差速比例 = 限幅(e ÷ 90 × A S ÷ 基础速度, ±0.90)。固件再按单轮 12000 counts/s 上限约束均速，最终将左右轮目标设为均速 × (1 + 比例) 和均速 × (1 − 比例)。</p>
+        <p><strong>回线过程</strong>　每 20 ms 用当前航向或模拟灰度重算偏航率目标，并用一阶响应近似轮速。两拍见线后降速收角，两拍居中时标记交权。实线和虚线均画到交权或搜线到限；浅灰参考线只示意最终沿赛道前进的形态。</p>
+        <p><strong>单拍模式</strong>　保持算出的左右轮目标，画出该指令对应的圆弧。转弯角速度 = (右轮 − 左轮) ÷ 轮距。负误差给出左拐指令，正误差给出右拐指令。转 50° 一列是理论外推。</p>
+        <p><strong>实车差异</strong>　轮距、探头位置和轮速响应都应以测量为准。回线模型使用直线赛道和理想抓地，阶段 9 的实际巡线、脱线找回与轮胎打滑留待实车数据验证。</p>
+      </div>
+    </details>
+  </main>
+</body>
+</html>

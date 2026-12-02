@@ -43,8 +43,11 @@ uint16_t hmi_key_raw(void)
   if (HAL_ADC_ConfigChannel(&hadc1, &ch) != HAL_OK) return 4095U;
 
   for (int i = 0; i < 3; i++) {
-    HAL_ADC_Start(&hadc1);
-    HAL_ADC_PollForConversion(&hadc1, 10);
+    if (HAL_ADC_Start(&hadc1) != HAL_OK) return 4095U;
+    if (HAL_ADC_PollForConversion(&hadc1, 10) != HAL_OK) {
+      HAL_ADC_Stop(&hadc1);
+      return 4095U;
+    }
     v[i] = (uint16_t)HAL_ADC_GetValue(&hadc1);
     HAL_ADC_Stop(&hadc1);
   }
@@ -110,17 +113,26 @@ static void tft_dat(uint8_t d)
   TFT_CS_H();
 }
 
+/* Clockwise landscape maps logical (x, y) to native (TFT_H - 1 - y, x). */
+static uint16_t tft_native_column(uint16_t y)
+{
+  return (uint16_t)(TFT_H - 1U - y);
+}
+
 static void tft_set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
 {
+  uint16_t col_start = tft_native_column(y1);
+  uint16_t col_end = tft_native_column(y0);
   tft_cmd(0x2A);
   TFT_DC_H(); TFT_CS_L();
-  { uint8_t b[4] = { (uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1 };
+  { uint8_t b[4] = { (uint8_t)(col_start >> 8), (uint8_t)col_start,
+                     (uint8_t)(col_end >> 8), (uint8_t)col_end };
     HAL_SPI_Transmit(&hspi2, b, 4, 50); }
   TFT_CS_H();
 
   tft_cmd(0x2B);
   TFT_DC_H(); TFT_CS_L();
-  { uint8_t b[4] = { (uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1 };
+  { uint8_t b[4] = { (uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1 };
     HAL_SPI_Transmit(&hspi2, b, 4, 50); }
   TFT_CS_H();
 }
@@ -140,7 +152,7 @@ void hmi_tft_init(void)
   bsp_delay_ms(120);
   tft_cmd(0x3A); tft_dat(0x05);        /* 65k 色，16 bit */
   tft_cmd(0xC5); tft_dat(0x1A);        /* VCOM */
-  tft_cmd(0x36); tft_dat(0x00);        /* 显示方向 */
+  tft_cmd(0x36); tft_dat(0x00);        /* 原生地址顺序，由窗口坐标旋转画面 */
   tft_cmd(0xB2); tft_dat(0x05); tft_dat(0x05); tft_dat(0x00); tft_dat(0x33); tft_dat(0x33);
   tft_cmd(0xB7); tft_dat(0x05);        /* Gate Control */
   tft_cmd(0xBB); tft_dat(0x3F);        /* VCOM */
@@ -220,6 +232,49 @@ void hmi_tft_test(void)
     bsp_delay_ms(300);
   }
   hmi_tft_bars();
+}
+
+/* One RGB565 scanline per task invocation, with a deadline for the entire transaction. */
+static uint8_t tft_row_write(uint8_t data, const uint8_t *bytes, uint16_t length,
+                             uint32_t start, uint32_t budget)
+{
+  SPI_TypeDef *spi = hspi2.Instance;
+  HAL_GPIO_WritePin(LCD_GPIO_PORT, LCD_DC_PIN, data ? GPIO_PIN_SET : GPIO_PIN_RESET);
+  while (length-- != 0U) {
+    while ((spi->SR & SPI_SR_TXE) == 0U) {
+      if (DWT->CYCCNT - start >= budget) return 0U;
+    }
+    *(__IO uint8_t *)&spi->DR = *bytes++;
+  }
+  while ((spi->SR & (SPI_SR_TXE | SPI_SR_BSY)) != SPI_SR_TXE) {
+    if (DWT->CYCCNT - start >= budget) return 0U;
+  }
+  __HAL_SPI_CLEAR_OVRFLAG(&hspi2);
+  return 1U;
+}
+
+uint8_t hmi_tft_row(uint16_t x, uint16_t y, const uint8_t *pixels, uint16_t width)
+{
+  if (x >= TFT_W || y >= TFT_H || width == 0U || width > TFT_W - x) return 0U;
+  if ((DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0U) return 0U;
+  uint16_t native_col = tft_native_column(y);
+  uint16_t end = x + width - 1U;
+  const uint8_t col[] = {(uint8_t)(native_col >> 8), (uint8_t)native_col,
+                         (uint8_t)(native_col >> 8), (uint8_t)native_col};
+  const uint8_t row[] = {(uint8_t)(x >> 8), (uint8_t)x, (uint8_t)(end >> 8), (uint8_t)end};
+  const uint8_t x_cmd = 0x2A, y_cmd = 0x2B, write_cmd = 0x2C;
+  uint32_t start = DWT->CYCCNT;
+  uint32_t budget = (SystemCoreClock / 1000000U) * 450U;
+  __HAL_SPI_ENABLE(&hspi2);
+  TFT_CS_L();
+  uint8_t ok = tft_row_write(0U, &x_cmd, 1U, start, budget) &&
+               tft_row_write(1U, col, 4U, start, budget) &&
+               tft_row_write(0U, &y_cmd, 1U, start, budget) &&
+               tft_row_write(1U, row, 4U, start, budget) &&
+               tft_row_write(0U, &write_cmd, 1U, start, budget) &&
+               tft_row_write(1U, pixels, width * 2U, start, budget);
+  TFT_CS_H();
+  return ok;
 }
 
 /* ================================================================ WS2812B (PB2) */

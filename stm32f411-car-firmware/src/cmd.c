@@ -15,6 +15,7 @@
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "hmi.h"
+#include "race.h"
 #include "imu.h"
 #include "speed.h"
 #include "tof.h"
@@ -22,6 +23,7 @@
 #include "turn.h"
 #include "wifi_config.h"
 #include "sched.h"
+#include <ctype.h>
 #include <math.h> /* fabsf：死区自测判"轮子动了没有" */
 #include <stdio.h>
 #include <stdlib.h>
@@ -261,6 +263,9 @@ static void cmd_help(void) {
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
+  printf("  F       查看赛用档位 · F T 2 原冲刺 · F T 3 全速巡线 · F S 1 保存稳妥档\r\n");
+  printf("  F H 1 <摆角>  停车后单独修改稳妥档的左右摆角\r\n");
+  printf("  F W 1   停车后单独关闭稳妥档的独立防撞\r\n");
   printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
   printf("  B P [斩波Hz] [占空%%]  蜂鸣器 PWM：无参查询 · 有参设置（200~8000Hz / 1~100%%）\r\n");
   printf("  W 0/1   诊断：把 WS2812B 数据线钉在低/释放（万用表量 LED1 脚4）\r\n");
@@ -271,6 +276,7 @@ static void cmd_help(void) {
   printf("  M D     死区自测（⚠️ 轮子会转，先架空）；M ? = 全部子命令（可运行时改限幅/斜坡/转向环）\r\n");
   printf("  D       测一次距离（mm）+ I2C 总线扫描\r\n");
   printf("  I       查看 IMU（姿态/航向/标定状态）· J C 标定 · J R 航向清零\r\n");
+  printf("  D M [0|1]  查/设 ToF 测距模式：长距 / 短距快测（停车后设置）\r\n");
   printf("  Y <度>  定角度原地转弯（正=左转），例：Y 90 / Y -90；只发 Y 查航向\r\n");
   printf("  ---- 自动避障（依赖 TOF + 速度环）----\r\n");
   printf("  A 1/0   开/关自动避障（前进→遇障停车→后退→转向→继续）\r\n");
@@ -280,6 +286,7 @@ static void cmd_help(void) {
   printf("  G 1/0   开/关巡线；G S <m/s> 基础速度；G K <kp> <kd> 转向参数\r\n");
   printf("  ---- 速度环 S3（闭环，会覆盖 L/R）----\r\n");
   printf("  V <m/s> 两轮按这个速度闭环，例：V 0.5\r\n");
+  printf("  V D <左 m/s> <右 m/s>  串口双轮闭环遥控（各轮 ±0.60 m/s）\r\n");
   printf("  U L|R|B <counts/s>  原始目标（调参用），例：U B 3000\r\n");
   printf("  P <kp> <ki> [kd]    设 PID 参数，例：P 0.0002 0.002\r\n");
   printf("  Q       一次打印三环全部参数（对账用）/ Z 退出速度环 / Z C 清堵转标志\r\n");
@@ -441,8 +448,12 @@ void cmd_handle(char *s, uint8_t src) {
              *  ⚠️ 它和 `D`（测距）/ `D R`（重扫 I2C）共用字母，所以按"数到几个数字"分派：
              *     0 个数字 = 测距 · 只有 `R` = 重扫 I2C · **2 个数字 = 驾驶**。*/
   {
+    const char *args = s + 1;
     float g2[2];
-    int n = parse_floats(s + 1, g2, 2);
+    while (*args == ' ' || *args == '\t') args++;
+    /* 数值解析会把字母当成 0，先分派测距模式命令。 */
+    if (*args == 'M' || *args == 'm') goto do_diag;
+    int n = parse_floats(args, g2, 2);
 
     if (n >= 2) { /* ---- D <l> <r> 驾驶 ---- */
       float dl = clampf(g2[0], -CMD_DUTY_MAX, CMD_DUTY_MAX);
@@ -471,6 +482,7 @@ void cmd_handle(char *s, uint8_t src) {
   }
 
   case 'X':
+    race_note_stop(src == CMD_SRC_SER ? RACE_STOP_SERIAL_X : RACE_STOP_WIFI_X);
     auto_enable(0);  /* 急停也要关自动避障 */
     track_follow(0); /* 以及巡线 */
     turn_stop();     /* 以及定角转弯 */
@@ -516,9 +528,47 @@ void cmd_handle(char *s, uint8_t src) {
     break;
   }
 
+  case 'F': {
+    const char *arg = s + 1;
+    while (*arg == ' ' || *arg == '\t') ++arg;
+    if (*arg == '\0') {
+      race_profile_command(0, 0U, 0);
+      break;
+    }
+    char sub = (char)toupper((unsigned char)*arg);
+    if (sub == 'S' || sub == 'H' || sub == 'W' || sub == 'T') {
+      ++arg;
+      while (*arg == ' ' || *arg == '\t') ++arg;
+      if (sub == 'T' ? (*arg == '2' || *arg == '3') : *arg == '1') {
+        uint8_t slot = (uint8_t)(*arg++ - '0');
+        if (sub != 'H') {
+          while (*arg == ' ' || *arg == '\t') ++arg;
+          if (*arg == '\0') {
+            race_profile_command(sub, slot, 0);
+            break;
+          }
+        } else if (*arg == ' ' || *arg == '\t') {
+          char *end;
+          long angle_deg = strtol(arg, &end, 10);
+          if (end != arg) {
+            while (*end == ' ' || *end == '\t') ++end;
+            if (*end == '\0') {
+              race_profile_command(sub, slot, angle_deg);
+              break;
+            }
+          }
+        }
+      }
+    }
+    printf("ERR F | F T 2/3 | F S 1 | F H 1 <摆角> | F W 1\r\n");
+    break;
+  }
+
   case 'S': /* TFT 简单测试 */
     printf("OK  TFT 测试中（红/绿/蓝/白/黑 + 彩条）…\r\n");
     hmi_tft_test();
+    hmi_tft_fill(C_BLACK);
+    race_display_invalidate();
     printf("OK  TFT 测试完成\r\n");
     break;
 
@@ -578,6 +628,46 @@ void cmd_handle(char *s, uint8_t src) {
 
   case 'V': /* V <m/s>  闭环：两轮按这个速度走 */
   {
+    const char *args = s + 1;
+    while (isspace((unsigned char)*args)) args++;
+    if (*args == 'D' || *args == 'd') {
+      char *end;
+      double left, right;
+      if (src != CMD_SRC_SER) {
+        printf("ERR V D 仅供串口遥控\r\n");
+        break;
+      }
+      if (!isspace((unsigned char)args[1])) goto bad_drive_speed;
+      args++;
+      left = strtod(args, &end);
+      if (end == args || !isspace((unsigned char)*end)) goto bad_drive_speed;
+      args = end;
+      right = strtod(args, &end);
+      if (end == args) goto bad_drive_speed;
+      while (isspace((unsigned char)*end)) end++;
+      if (*end || !(left >= -0.60 && left <= 0.60 && right >= -0.60 && right <= 0.60))
+        goto bad_drive_speed;
+      if (left == 0.0 && right == 0.0) {
+        /* 换向过零不解锁，也不打断车端正在执行的保护停车。 */
+        if (speed_manual_active() && !g_safe_lock && !failsafe_ramp_active())
+          speed_enable(0);
+      } else {
+        if (lock_gate("V D 非零")) break;
+        if (track_following() || auto_enabled() || turn_busy() || failsafe_ramp_active()) {
+          printf("ERR V D 当前控制模式忙，请停车后再试\r\n");
+          break;
+        }
+        g_duty_l = 0.0f;
+        g_duty_r = 0.0f;
+        speed_set_manual_mps((float)left, (float)right);
+        wd_feed_after(1U);
+      }
+      printf("OK  V D L=%+.3f R=%+.3f m/s\r\n", left, right);
+      break;
+    bad_drive_speed:
+      printf("ERR 用法: V D <左 m/s> <右 m/s>（各轮 ±0.60）\r\n");
+      break;
+    }
     if (g_safe_lock && ((float)atof(s + 1) != 0.0f)) { /* 闭环给速度 = 给动力 */
       if (lock_gate("V 非零")) break;
     }
@@ -743,11 +833,15 @@ void cmd_handle(char *s, uint8_t src) {
         /* 🔴 2026-10-07：P4（脱线找回）以前**一行都没有** —— 参数改不了、找回次数也看不见。
          *   这一行同时喂 `tools/laplog.py` 的 q_p4()（它要 `找到=` / `失败=`）。*/
         float p4s, p4s1, p4deg; uint8_t p4n; uint32_t p4ok, p4fail;
+        track_loss_mode_t loss_mode = track_loss_mode();
+        const char *spin_status = loss_mode == TRK_LOSS_SPIN ? "ON" : "OFF";
+        if (loss_mode == TRK_LOSS_AUTO) spin_status = "AUTO";
         track_p4_get(&p4s, &p4s1, &p4n, &p4deg);
         track_p4_stats(&p4ok, &p4fail);
-        printf("    P4 脱线找回 找到=%lu 失败=%lu | 自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f°\r\n",
+        printf("    P4 脱线找回 找到=%lu 失败=%lu | 自旋=%.2f 一级=%.2f 阻尼=%u拍 上限=%.0f° | 自旋找线=%s | 丢线策略=%u\r\n",
                (unsigned long)p4ok, (unsigned long)p4fail,
-               (double)p4s, (double)p4s1, (unsigned)p4n, (double)p4deg);
+               (double)p4s, (double)p4s1, (unsigned)p4n, (double)p4deg,
+               spin_status, (unsigned)loss_mode);
       }
       printf("    里程 %ld/%ldmm | 堵转 标志=%u 累计=%lu（清标志 Z C）\r\n",
              (long)odom_left_mm(), (long)odom_right_mm(),
@@ -785,6 +879,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  堵转标志已清除（累计 %lu 次）\r\n", (unsigned long)speed_stall_count());
       break;
     }
+    race_note_stop(RACE_STOP_SPEED_COMMAND);
     speed_enable(0);
     printf("OK  速度环 OFF（占空比已归零，可用 L/R 直接给）\r\n");
     break;
@@ -819,6 +914,10 @@ void cmd_handle(char *s, uint8_t src) {
       if (sub == '1') {
         if (lock_gate("A 1")) /* 🔴 上锁拦截（A 0 关避障永远放行）*/
           break;
+        if (wall_stopped()) {
+          printf("ERR 防撞停车未复位，请移开障碍后发 A C\r\n");
+          break;
+        }
         if (!tof_online()) {
           printf("ERR TOF 未就绪，不能开自动避障（先发 D 看距离）\r\n");
           break;
@@ -832,6 +931,7 @@ void cmd_handle(char *s, uint8_t src) {
         /* 🔴 执行后喂狗：`A 1` 的内部会 speed_enable(1)，命令执行**前**看不出来 */
         wd_feed_after(1U);
       } else {
+        race_note_stop(RACE_STOP_AVOID_COMMAND);
         auto_enable(0);
         printf("OK  自动避障 OFF（已停车）\r\n");
       }
@@ -844,22 +944,54 @@ void cmd_handle(char *s, uint8_t src) {
       if (parse_count(s + 1) != 0)
         auto_set_threshold((uint16_t)val);
       printf("OK  避障状态机的障碍阈值 = %u mm\r\n", (unsigned)auto_threshold());
+    } else if (sub == 'I') {
+      int count = parse_count(s + 1);
+      if (count > 1 || (count == 1 && val != 0.0f && val != 1.0f)) {
+        printf("ERR 用法: A I [0|1]\r\n");
+      } else {
+        if (count == 1) tof_set_roi_scan_enabled(val == 1.0f);
+        printf("OK  ToF ROI 记录 %s%s\r\n", tof_roi_scan_enabled() ? "ON" : "OFF",
+               wall_guard_on() ? "（独立防撞开启，暂不分区扫描）" : "");
+      }
     } else if (sub == 'D') {
       /* A D <deg>：绕行转角（①转出 / ③转回）。✅ 无参 = 查询 */
       if (parse_count(s + 1) != 0)
         auto_set_turn_deg(val);
       printf("OK  避障绕行转角 = %.0f°（②转出 / ④⑥转回）\r\n", (double)auto_turn_deg());
     } else if (sub == 'E') {
-      /* A E <mm>：③⑦ 斜行段长度（横移 = 斜行 × sinθ）。✅ 无参 = 查询 */
+      /* A E <mm>：③ 斜行段长度（横移 = 斜行 × sinθ）。✅ 无参 = 查询 */
       if (parse_count(s + 1) != 0)
         auto_set_diag_mm(val);
       printf("OK  避障斜行段 = %.0f mm（横移 %.0f mm）\r\n",
              (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
+    } else if (sub == 'B') {
+      if (parse_count(s + 1) != 0) auto_set_reserve_mm(val);
+      printf("OK  斜行前方余量 = %.0f mm\r\n", (double)auto_reserve_mm());
     } else if (sub == 'F') {
-      /* A F <mm>：⑤ 平行过障段长度（这一段决定"整车过障"）。✅ 无参 = 查询 */
+      /* A F <mm>：在 A T 阈值处触发时的平行段基准。无参查询。 */
       if (parse_count(s + 1) != 0)
         auto_set_para_mm(val);
       printf("OK  避障平行过障段 = %.0f mm\r\n", (double)auto_para_mm());
+    } else if (sub == 'H') {
+      if (parse_count(s + 1) != 0) {
+        if (!(val >= 300.0f && val <= 3000.0f) || val != (float)(uint32_t)val) {
+          printf("ERR A H 参数须为 300–3000 ms 的整数\r\n");
+          break;
+        }
+        if (track_following()) {
+          printf("ERR 请先停止巡线，再调整回线提速时间\r\n");
+          break;
+        }
+        auto_set_handoff_ramp_ms((uint32_t)val);
+      }
+      printf("OK  回线提速时间 = %lu ms\r\n", (unsigned long)auto_handoff_ramp_ms());
+    } else if (sub == 'J') {
+      if (parse_count(s + 1) != 0) auto_set_exit_clearance_mm(val);
+      printf("OK  拐回前过障余量 = %.0f mm（0 = 沿用 A F 规划）\r\n",
+             (double)auto_exit_clearance_override_mm());
+    } else if (sub == 'L') {
+      if (parse_count(s + 1) != 0) auto_set_rejoin_limit(val);
+      printf("OK  回线搜索上限 = %.0f mm（0 = 沿用 A E）\r\n", (double)auto_rejoin_limit());
     } else if (sub == 'R') {
       /* 🔴 2026-10-07：`A R <n>` = 连续绕行 n 次仍被堵 ⇒ 停车（0 = 关护栏 = 无限绕）。
        *   ✅ 无参 = 查询 */
@@ -875,7 +1007,7 @@ void cmd_handle(char *s, uint8_t src) {
       /* A C：清除防撞停车标志（被防撞停住之后靠它复位）*/
       wall_clear();
     } else if (sub == 'W') {
-      /* A W 0/1：防撞保护开关（默认开）。
+      /* A W 0/1：独立防撞停车开关（默认关闭）。
        * ⚠️ 关掉它车就会一路跑到贴墙 —— 除非明确要测这个，否则别关。
        * 🔴 2026-10-04：无参 = **查询**（原来无参是把防撞**关掉**，这一条最危险）*/
       if (parse_count(s + 1) != 0)
@@ -889,15 +1021,21 @@ void cmd_handle(char *s, uint8_t src) {
     } else {
       printf("---- A 命令 ----\r\n");
       printf("  A 1 / A 0   自动避障 开/关（七段：制动→转出→斜行→转回→过障→拐回→斜行→交回）\r\n");
-      printf("  A S <m/s>   绕行直行速度（当前 %.2f）\r\n", (double)auto_speed());
+      printf("  A S <m/s>   绕行及回线速度（当前 %.2f）\r\n", (double)auto_speed());
       printf("  A T <mm>    障碍阈值（当前 %u）\r\n", (unsigned)auto_threshold());
+      printf("  A I [0|1]  避障触发时记录 ToF 分区（默认 OFF，O 1 录制）\r\n");
       printf("  A D <deg>   绕行转角（当前 %.0f°）\r\n", (double)auto_turn_deg());
       printf("  A E <mm>    斜行段长度（当前 %.0f mm ⇒ 横移 %.0f mm）\r\n",
              (double)auto_diag_mm(), (double)auto_diag_mm() * 0.7071);
-      printf("  A F <mm>    平行过障段（当前 %.0f mm）\r\n", (double)auto_para_mm());
+      printf("  A F <mm>    平行过障段基准（当前 %.0f mm）\r\n", (double)auto_para_mm());
+      printf("  A H [ms]    回线后恢复巡线速度用时（当前 %lu ms）\r\n", (unsigned long)auto_handoff_ramp_ms());
+      printf("  A J [mm]    拐回前过障余量（当前 %.0f mm，0 = 沿用 A F 规划）\r\n",
+             (double)auto_exit_clearance_override_mm());
+      printf("  A B <mm>    斜行前方余量（当前 %.0f mm）\r\n", (double)auto_reserve_mm());
+      printf("  A L [mm]    查询或设置回线搜索上限（当前 %.0f mm，0 = 沿用 A E）\r\n", (double)auto_rejoin_limit());
       printf("  A X 1/0     绕行方向（当前往%s）\r\n", auto_dir_right() ? "右" : "左");
       printf("  A R <n>     连续绕行几次仍被堵就停车（当前 %u；0 = 关护栏）\r\n", (unsigned)auto_redo_max());
-      printf("  A W 0/1     **防撞保护** 开/关（默认 ON，巡线时兜底停车）\r\n");
+      printf("  A W 0/1     独立防撞停车 关/开（默认 OFF）\r\n");
       printf("  A P <mm>    防撞阈值（默认 %u mm）\r\n", (unsigned)WALL_GUARD_MM);
       printf("  A C         清除防撞停车标志\r\n");
       printf("---------------\r\n");
@@ -926,6 +1064,7 @@ void cmd_handle(char *s, uint8_t src) {
        *    `G 0`（关巡线）**不拦** —— "关"永远是安全方向。*/
       if ((sub == '1') && lock_gate("G 1"))
         break;
+      if (sub == '0') race_note_stop(RACE_STOP_TRACK_COMMAND);
       track_follow((uint8_t)(sub - '0'));
       printf("OK  巡线 %s（基础速度 %.2f m/s）\r\n", track_following() ? "ON" : "OFF", (double)track_speed());
       if (sub == '1')
@@ -994,6 +1133,29 @@ void cmd_handle(char *s, uint8_t src) {
     const char *p = s + 1;
     while ((*p == ' ') || (*p == '\t'))
       p++;
+
+    if (*p == 'M' || *p == 'm') {
+      do { p++; } while (*p == ' ' || *p == '\t');
+      if (*p != '\0') {
+        char mode = *p++;
+        while (*p == ' ' || *p == '\t') p++;
+        if ((mode != '0' && mode != '1') || *p != '\0') {
+          printf("ERR 用法: D M [0|1]\r\n");
+          break;
+        }
+        if (wd_power_on() || track_following() || auto_enabled() || turn_busy()) {
+          printf("ERR 请先停车并关闭自动避障，再切换 ToF 测距模式\r\n");
+          break;
+        }
+        if (!tof_set_short_mode(mode == '1')) {
+          printf("ERR ToF 测距模式切换失败（模块%s）\r\n", tof_online() ? "在线" : "未就绪");
+          break;
+        }
+      }
+      printf("OK  ToF 测距模式 %s（模块%s）\r\n", tof_short_mode() ? "SHORT" : "LONG",
+             tof_online() ? "在线" : "未就绪");
+      break;
+    }
 
     /* ----------------------------------------------------------------
      * D R：重新初始化 IMU + TOF
@@ -1089,7 +1251,7 @@ void cmd_handle(char *s, uint8_t src) {
     sub = parse_sub(s + 1, &val, 0);
 
     if (sub == '1')
-      bb_start();
+      bb_start_manual();
     else if (sub == '0')
       bb_stop();
     else if (sub == 'D' || sub == 'd')
@@ -1100,6 +1262,7 @@ void cmd_handle(char *s, uint8_t src) {
      *    而且黑匣子和里程本来就是配套用的：清零 → 推车 → 倒数据）。*/
     else if (sub == 'M' || sub == 'm') {
       odom_reset();
+      race_odom_reset();
       printf("OK  里程已清零（L=0 R=0）—— 现在推车，推完发 O S 或 O D\r\n");
     } else if (sub == 'P' || sub == 'p') {
       printf("OK  里程 L=%ld mm  R=%ld mm  平均=%ld mm\r\n", (long)odom_left_mm(), (long)odom_right_mm(),
@@ -1212,15 +1375,59 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  陀螺领弯 %s K=%.5f（0 = 关；调大＝压得更狠）\r\n",
              on ? "ON" : "OFF", (double)K);
     } else if (sub == 'X') {
-      /* 🔴 2026-10-06：`M X <n>` = **数到第几条黑横带停车**（默认 3）。
-       *   为什么需要可变：一圈实际有 **4 条**（起始线 / 十字A / 十字B / 起始线），
-       *   数 3 条会停在"十字B"、数 4 条才停在起始线 —— 得在车上试出来。
-       *  ⚠️ 用 `X`：`M W` 是看门狗、`M Z` 是停车斜坡、`M L/S` 是巡线，都被占了。*/
-      if (parse_count(s + 1) != 0) {
+      int count = parse_count(s + 1);
+      if (count != 0) {
+        if (count != 1 || !(val >= 0.0f && val <= 9.0f) || val != (float)(uint8_t)val) {
+          printf("ERR M X 须为 0–9 的整数（0 = 关闭终点停车）\r\n");
+          break;
+        }
         track_set_cross_stop((uint8_t)val);
       }
-      printf("OK  跑完一圈的判据：数到第 %u 条黑横带就停（M X <n>；一圈实际 4 条）\r\n",
-             (unsigned)track_cross_stop());
+      if (track_cross_stop() == 0U)
+        printf("OK  横带继续计数，终点停车已关闭（M X 0）\r\n");
+      else
+        printf("OK  跑完一圈的判据：数到第 %u 条黑横带就停（M X <n>）\r\n",
+               (unsigned)track_cross_stop());
+    } else if (sub == 'N') {
+      int count = parse_count(s + 1);
+      if (count != 0) {
+        if (val != 0.0f && val != 1.0f && val != 2.0f && val != 3.0f) {
+          printf("ERR M N 参数须为 0、1、2 或 3\r\n");
+          break;
+        }
+        if (track_following()) {
+          printf("ERR 请先停止巡线，再切换丢线策略\r\n");
+          break;
+        }
+        if (count > 1) {
+          float ticks;
+          parse_sub(s + 1, &val, &ticks);
+          if (count != 2 || val != 1.0f || !(ticks >= 1.0f && ticks <= 20.0f) || ticks != (float)(uint8_t)ticks) {
+            printf("ERR 用 M N 1 <1–20 的整数> 设置自旋确认拍数\r\n");
+            break;
+          }
+          track_set_spin_lost_ticks((uint8_t)ticks);
+        }
+        track_set_loss_mode((track_loss_mode_t)val);
+      }
+      printf("OK  丢线策略=%u（0 停车，1 自旋，2 摆动，3 按场景；自旋确认 %u 拍，摆动 %u 拍，停车 %u 拍）\r\n",
+             (unsigned)track_loss_mode(), (unsigned)track_spin_lost_ticks(),
+             (unsigned)TRK_SWAY_LOST_TICKS, (unsigned)TRK_NO_SPIN_LOST_TICKS);
+    } else if (sub == 'H') {
+      float angle, ratio, requested_ratio;
+      track_get_sway(&angle, &ratio);
+      int count = parse_count(s + 1);
+      if (count != 0) {
+        if (track_following()) {
+          printf("ERR 请先停止巡线，再调整摆动参数\r\n");
+          break;
+        }
+        parse_sub(s + 1, &angle, &requested_ratio);
+        track_set_sway(angle, count >= 2 ? requested_ratio : ratio);
+        track_get_sway(&angle, &ratio);
+      }
+      printf("OK  摆动找线：最大摆角 ±%.1f°，速度比例 %.2f（0.50 为标准，低于 0.50 进一步降速）\r\n",
+             (double)angle, (double)ratio);
     } else if (sub == 'G') {
       /* 🔴 2026-10-07：`M G [自旋] [一级] [阻尼拍数] [上限度]` —— P4（脱线找回）参数。
        *   为什么用 G：`M` 里 A/B/E/H/J/K/N/Q/U/V 都空着，G 与"巡线 G"不冲突（这是 M 的子命令）。
@@ -1279,12 +1486,15 @@ void cmd_handle(char *s, uint8_t src) {
       printf("  M R <ramp>  速度环目标斜坡 counts/s2（默认 20000）\r\n");
       printf("  M L <m/s>   巡线转向限幅（**默认自动 = 0.9xbase**；手设过才固定）\r\n");
       /* 🔴 2026-10-07 加：**P4 参数**这次一并进 M 的帮助，别让"看不见"的东西继续看不见。*/
+      printf("  M N [0|1|2|3] 丢线策略：停车 / 自旋 / 摆动 / 按场景（默认 2）\r\n");
+      printf("  M N 1 [拍数]  设置 P4 自旋进入确认（当前 %u 拍）\r\n", (unsigned)track_spin_lost_ticks());
+      printf("  M H [最大摆角] [速度比例]   查询或调整摆动找线参数\r\n");
       printf("  M G [自旋][一级][阻尼拍][上限度]  P4 脱线找回（默认 0.13 / 0.11 / 3 拍 / 100°）\r\n");
       printf("  M S <m/s2>  巡线转向斜率（**默认自动 = 36xbase**；手设过才固定）\r\n");
       printf("  M C <cps>   转向环轮速（默认 1200）\r\n");
       printf("  M T <deg>   转向环到位容差（默认 2.0）\r\n");
       printf("  M O <ms>    转向环超时（默认 6000）\r\n");
-      printf("  M P <k>     转向环预测系数（默认 0.15）\r\n");
+      printf("  M P <k>     转向环预测系数（默认 %.2f）\r\n", (double)TURN_PRED_K_DEF);
       printf("  建议   配合 tools/tune.py 抓数据，自动算超调/上升时间\r\n");
       printf("----------------------\r\n");
     }
@@ -1299,8 +1509,14 @@ void cmd_handle(char *s, uint8_t src) {
       p++;
     sub = *p;
     if ((sub == 'C') || (sub == 'c')) {
-      printf("IMU: 标定中…请保持小车静止 1 秒\r\n");
+      if (wd_power_on() || track_following() || auto_avoid_active() ||
+          turn_busy() || failsafe_ramp_active()) {
+        printf("ERR 请先停车再标定 IMU\r\n");
+        break;
+      }
+      printf("IMU: 标定中…请保持小车静止\r\n");
       imu_calibrate();
+      if (!imu_calibrated()) printf("ERR IMU 标定未完成\r\n");
     } else if ((sub == 'R') || (sub == 'r')) {
       imu_reset_heading();
       printf("OK  航向已清零\r\n");

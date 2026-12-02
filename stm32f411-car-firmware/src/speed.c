@@ -15,6 +15,7 @@
 #include "speed.h"
 #include "encoder.h"
 #include "bsp.h"
+#include "race.h"
 #include <math.h>
 #include <string.h>
 
@@ -89,6 +90,7 @@ typedef struct {
   float   prev_pv;
   float   out;         /* 本周期输出占空比 */
   int32_t stall_ms;
+  float ramp_scale;
 } spd_wheel_t;
 
 static spd_wheel_t s_w[2];
@@ -114,6 +116,7 @@ static float       s_ff_duty   = SPD_FF_DUTY_DEF;
                                      *   啃齿轮、烧碳刷。0.50 已经足够把 0.65 m/s 快速吃掉
                                      *   （车轮惯性小，不需要满舵反接）。*/
 static uint8_t     s_brake_on = 0U;
+static uint8_t     s_manual_on = 0U;
 static float       s_duty_max  = SPD_DUTY_MAX_DEF;
 static float       s_int_max   = SPD_INT_MAX_DEF;
 static float       s_int_rate  = SPD_INT_RATE_DEF;
@@ -130,6 +133,7 @@ void speed_init(void)
 {
   memset(s_w, 0, sizeof(s_w));
   s_on = 0;
+  s_manual_on = 0U;
   s_stall = 0;
   s_stall_cnt = 0;
   s_t_last = bsp_millis();
@@ -139,11 +143,13 @@ void speed_enable(uint8_t on)
 {
   s_on = on ? 1U : 0U;
   if (!s_on) {
+    s_manual_on = 0U;
     for (int i = 0; i < 2; i++) {
       s_w[i].sp = 0.0f;
       s_w[i].integ = 0.0f;
       s_w[i].out = 0.0f;
       s_w[i].stall_ms = 0;
+      s_w[i].ramp_scale = 1.0f;
       /* 🔴 2026-10-04 第二轮补：**实测值也要清**。
        *    原来只清 sp/integ/out，pv 留着上一次的实测 —— 于是 `Q` 会打出
        *    "速度环 OFF | L 目标 +0 实测 +3600 输出+0.000"这种自相矛盾的行
@@ -164,7 +170,7 @@ void speed_enable(uint8_t on)
 
 uint8_t speed_enabled(void) { return s_on; }
 
-void speed_set_target(int wheel, float cps)
+static void set_target(int wheel, float cps, uint8_t preload)
 {
   float old;
 
@@ -174,20 +180,50 @@ void speed_set_target(int wheel, float cps)
 
   old = s_w[wheel].sp;
   s_w[wheel].sp = cps;
+  s_w[wheel].ramp_scale = 1.0f;
 
   /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间。
    * ⚠️ 斜坡也要从 0 重新爬（下面 run_wheel 会做），这里只处理积分。*/
   if ((fabsf(old) < 1.0f) && (fabsf(cps) >= 1.0f)) {
-    s_w[wheel].integ    = (cps > 0.0f) ? s_ff_duty : -s_ff_duty;
+    s_w[wheel].integ    = preload ? ((cps > 0.0f) ? s_ff_duty : -s_ff_duty) : 0.0f;
     s_w[wheel].sp_ramp  = 0.0f;     /* 斜坡重新起步 */
     s_w[wheel].stall_ms = 0;
   }
 }
 
+void speed_set_target(int wheel, float cps)
+{
+  s_manual_on = 0U;
+  set_target(wheel, cps, 1U);
+}
+
+void speed_set_manual_mps(float left, float right)
+{
+  if (!s_manual_on) {
+    speed_enable(0);
+    speed_brake(0);
+    speed_enable(1);
+    s_manual_on = 1U;
+  }
+  /* 遥控以小目标逐步起步，保留前馈，积分从零开始。 */
+  set_target(SPD_WHEEL_L, left * SPD_COUNTS_PER_MPS, 0U);
+  set_target(SPD_WHEEL_R, right * SPD_COUNTS_PER_MPS, 0U);
+}
+
+uint8_t speed_manual_active(void) { return s_manual_on; }
+
 void speed_set_both(float cps)
 {
   speed_set_target(SPD_WHEEL_L, cps);
   speed_set_target(SPD_WHEEL_R, cps);
+}
+
+void speed_set_targets_with_ramp(float left_cps, float right_cps, float scale)
+{
+  speed_set_target(SPD_WHEEL_L, left_cps);
+  speed_set_target(SPD_WHEEL_R, right_cps);
+  s_w[SPD_WHEEL_L].ramp_scale = scale;
+  s_w[SPD_WHEEL_R].ramp_scale = scale;
 }
 
 void speed_set_mps(float mps) { speed_set_both(mps * SPD_COUNTS_PER_MPS); }
@@ -249,7 +285,7 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
 
   /* ---------- 目标斜坡（见 SPD_RAMP_CPS_PER_S 的说明）
    * 把"阶跃"变成"斜坡"，误差就不会一步变得很大 ⇒ 输出不打满 ⇒ 不超调。*/
-  step = s_ramp_cps * dt;
+  step = s_ramp_cps * dt * w->ramp_scale;
   if (w->sp_ramp < w->sp) {
     w->sp_ramp += step;
     if (w->sp_ramp > w->sp) w->sp_ramp = w->sp;
@@ -325,6 +361,7 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
       (fabsf(pv)  < SPD_STALL_PV)) {
     w->stall_ms += (int32_t)(dt * 1000.0f);
     if (w->stall_ms > SPD_STALL_MS) {
+      if (race_local()) race_note_stop(RACE_STOP_STALL);
       w->sp = 0.0f; w->out = 0.0f; w->integ = 0.0f; w->stall_ms = 0;
       s_stall |= (uint8_t)(1U << idx);
       s_stall_cnt++;

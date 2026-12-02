@@ -4,12 +4,13 @@
  *
  *  初始化顺序照抄 ST 官方 SimpleRanging 例程：
  *    WaitDeviceBooted → DataInit → StaticInit → SetDistanceMode(LONG)
- *    → TimingBudget(50ms) → InterMeasurementPeriod(100ms) → StartMeasurement
+ *    → 配置短距或长距测量周期 → StartMeasurement
  *
  *  ⚠️ 之后每次取完数据必须 ClearInterruptAndStartMeasurement()，否则不会出下一帧。
- *  ⚠️ 全部用**非阻塞**接口（GetMeasurementDataReady），不要把主循环卡 50 ms。
+ *  ⚠️ 全部用**非阻塞**接口（GetMeasurementDataReady），测距期间不阻塞主循环。
  */
 #include "tof.h"
+#include "blackbox.h"
 #include "bsp.h"
 #include "vl53l1_api.h"
 #include "vl53l1_platform.h"
@@ -20,6 +21,11 @@
 #define TOF_XSHUT_L()       HAL_GPIO_WritePin(TOF_XSHUT_PORT, VL53_XSHUT_PIN, GPIO_PIN_RESET)
 #define TOF_XSHUT_H()       HAL_GPIO_WritePin(TOF_XSHUT_PORT, VL53_XSHUT_PIN, GPIO_PIN_SET)
 
+#define TOF_SHORT_BUDGET_US  20000U
+#define TOF_SHORT_PERIOD_MS  30U
+#define TOF_LONG_BUDGET_US   33000U
+#define TOF_LONG_PERIOD_MS   40U
+
 #define TOF_I2C_SCL_PIN     GPIO_PIN_8      /* PB8 */
 #define TOF_I2C_SDA_PIN     GPIO_PIN_9      /* PB9 */
 
@@ -29,6 +35,51 @@ static VL53L1_DEV        s_Dev = &s_dev;
 static uint8_t           s_online = 0;
 static uint8_t           s_status = 0xFF;
 static uint16_t          s_last_mm = TOF_MM_INVALID;
+static uint32_t          s_frame_seq;
+static uint8_t           s_short_mode = 1U;
+static uint8_t           s_roi_scan_enabled;
+
+enum { ROI_FULL, ROI_LEFT, ROI_CENTER, ROI_RIGHT, ROI_UNKNOWN };
+static uint8_t s_current_roi = ROI_FULL;
+static uint8_t s_next_roi = ROI_FULL;
+
+static VL53L1_Error set_roi(uint8_t region)
+{
+  /* 坐标是接收阵列列号，车体上的左右方向由安装方向决定。 */
+  static const uint8_t left_column[] = {0U, 0U, 4U, 8U};
+  const uint8_t x = left_column[region];
+  VL53L1_UserRoi_t roi = {
+    .TopLeftX = x,
+    .TopLeftY = 15U,
+    .BotRightX = (region == ROI_FULL) ? 15U : (uint8_t)(x + 7U),
+    .BotRightY = 0U
+  };
+  return VL53L1_SetUserROI(s_Dev, &roi);
+}
+
+static void reset_ranging_cache(void)
+{
+  s_current_roi = ROI_FULL;
+  s_next_roi = ROI_FULL;
+  s_status = 0xFFU;
+  s_last_mm = TOF_MM_INVALID;
+}
+
+static VL53L1_Error start_ranging(uint8_t short_mode)
+{
+  const uint32_t budget = short_mode ? TOF_SHORT_BUDGET_US : TOF_LONG_BUDGET_US;
+  const uint32_t period = short_mode ? TOF_SHORT_PERIOD_MS : TOF_LONG_PERIOD_MS;
+  VL53L1_Error st = VL53L1_SetDistanceMode(s_Dev, short_mode ? VL53L1_DISTANCEMODE_SHORT
+                                                           : VL53L1_DISTANCEMODE_LONG);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetMeasurementTimingBudgetMicroSeconds(s_Dev, budget);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetInterMeasurementPeriodMilliSeconds(s_Dev, period);
+  if (st == VL53L1_ERROR_NONE) st = set_roi(ROI_FULL);
+  if (st == VL53L1_ERROR_NONE) st = VL53L1_StartMeasurement(s_Dev);
+  if (st == VL53L1_ERROR_NONE)
+    printf("TOF: VL53L1X 就绪（%s 模式 / %lu ms 预算 / %lu ms 周期）\r\n",
+           short_mode ? "SHORT" : "LONG", (unsigned long)(budget / 1000U), (unsigned long)period);
+  return st;
+}
 
 /* ---------------------------------------------------------------- I2C 总线恢复
  * 🔴 2026-10-02 加。解决的问题：**每次烧录固件（MCU 复位）之后传感器就掉线**，
@@ -175,6 +226,8 @@ void tof_init(void)
 {
   VL53L1_Error st;
 
+  s_online = 0U;
+  reset_ranging_cache();
   tof_xshut_init();
   tof_i2c_init();
 
@@ -196,10 +249,7 @@ void tof_init(void)
 
   st = VL53L1_DataInit(s_Dev);
   if (st == VL53L1_ERROR_NONE) st = VL53L1_StaticInit(s_Dev);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetDistanceMode(s_Dev, VL53L1_DISTANCEMODE_LONG);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetMeasurementTimingBudgetMicroSeconds(s_Dev, 50000);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_SetInterMeasurementPeriodMilliSeconds(s_Dev, 100);
-  if (st == VL53L1_ERROR_NONE) st = VL53L1_StartMeasurement(s_Dev);
+  if (st == VL53L1_ERROR_NONE) st = start_ranging(s_short_mode);
 
   if (st != VL53L1_ERROR_NONE) {
     printf("TOF: 初始化失败 (err=%d)\r\n", (int)st);
@@ -208,28 +258,33 @@ void tof_init(void)
   }
 
   s_online = 1;
-  printf("TOF: VL53L1X 就绪（LONG 模式 / 50 ms 预算 / 100 ms 周期）\r\n");
 }
 
 uint8_t tof_online(void) { return s_online; }
+uint8_t tof_short_mode(void) { return s_short_mode; }
+uint32_t tof_frame_seq(void) { return s_frame_seq; }
 
-/* ---------------------------------------------------------------- 读数
- * 🔴 2026-10-04 重构：**读数走 I2C，取数只读缓存**。
- *
- *  实测（`E R` → 静置 16 s → `E`）：一次 `tof_poll()` 要 **~2.6 ms**（ULD 的
- *  `GetMeasurementDataReady` + `GetRangingMeasurementData` + `ClearInterrupt`，
- *  每个都是好几条 I2C 事务）。而它原来被 `wall_guard_tick()` 放在 **10 ms 的 `steer` 任务**里，
- *  于是控制环的耗时曲线被这个 2.6 ms 的尖峰污染（avg 525 µs、165 次超预算）。
- *
- *  ⇒ 拆开：
- *      `tof_poll()`    —— 真正走 I2C，由**独立的 50 ms `tof` 任务**调用；
- *      `tof_read_mm()` —— **纯取缓存**，不碰 I2C（防撞和遥测都调它）；
- *      `tof_read_mm_force()` —— 立刻 poll 一次再取。⚠️ **2026-10-10 更正：目前没有任何调用点**
- *          —— `D` 命令读的是**缓存**（`cmd.c` 的 `D` 分支调 `tof_read_mm()`），
- *          所以"发 `D` 会立刻重新测一次"是**错的**，它给你的是最近一次 50 ms 轮询的结果。
- *          留着这个函数是为了以后要"按需立刻测"时用（要用就显式接上）。
- *    这样：控制环只花几个周期读一个变量；ToF 的 2.6 ms 记在它自己头上（预算 3000 µs）。
- *    传感器周期本来就是 100 ms，50 ms 轮询仍是它的 2 倍，不漏帧。*/
+uint8_t tof_set_short_mode(uint8_t enabled)
+{
+  uint8_t short_mode = enabled != 0U;
+  if (!s_online) {
+    s_short_mode = short_mode;
+    tof_init();
+    return s_online;
+  }
+  if (short_mode == s_short_mode) return 1U;
+  if (VL53L1_StopMeasurement(s_Dev) != VL53L1_ERROR_NONE) return 0U;
+  reset_ranging_cache();
+  if (start_ranging(short_mode) != VL53L1_ERROR_NONE) {
+    tof_init();  /* 恢复切换前的模式 */
+    return 0U;
+  }
+  s_short_mode = short_mode;
+  return 1U;
+}
+
+/* 任务每 10 ms 检查一次就绪标志。只有传感器完成一帧才读结果，
+ * 控制环和 D 命令从缓存取最近一次结果。 */
 void tof_poll(void)
 {
   VL53L1_RangingMeasurementData_t d;
@@ -241,10 +296,36 @@ void tof_poll(void)
   if (!ready) return;                         /* 还没测完：保留上一次的结果 */
 
   if (VL53L1_GetRangingMeasurementData(s_Dev, &d) != VL53L1_ERROR_NONE) return;
-  VL53L1_ClearInterruptAndStartMeasurement(s_Dev);   /* 必须清，否则不出下一帧 */
+  if (s_current_roi == ROI_FULL) {
+    s_frame_seq++;
+    s_status = (uint8_t)d.RangeStatus;
+    bb_record_tof(d.RangeMilliMeter, s_status);
+    s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;
+  } else if (s_current_roi != ROI_UNKNOWN) {
+    bb_record_tof_roi(s_current_roi, d.RangeMilliMeter, (uint8_t)d.RangeStatus);
+  }
 
-  s_status  = (uint8_t)d.RangeStatus;
-  s_last_mm = (d.RangeStatus == 0) ? (uint16_t)d.RangeMilliMeter : TOF_MM_INVALID;
+  /* 本帧使用原 ROI。ST API 在清中断并启动下一帧时提交新窗口。 */
+  uint8_t next = s_next_roi;
+  if (next != s_current_roi && set_roi(next) != VL53L1_ERROR_NONE) {
+    next = ROI_FULL;
+    s_next_roi = ROI_FULL;
+    if (set_roi(next) != VL53L1_ERROR_NONE) return;
+  }
+  if (VL53L1_ClearInterruptAndStartMeasurement(s_Dev) != VL53L1_ERROR_NONE) {
+    s_current_roi = ROI_UNKNOWN;
+    s_next_roi = ROI_FULL;
+    s_last_mm = TOF_MM_INVALID;
+    s_status = 0xFFU;
+    return;
+  }
+  s_current_roi = next;
+  s_next_roi = (next == ROI_LEFT || next == ROI_CENTER) ? (uint8_t)(next + 1U) : ROI_FULL;
+  if (next != ROI_FULL) {
+    /* 防撞、避障触发和遥测只消费全视野数据。 */
+    s_last_mm = TOF_MM_INVALID;
+    s_status = 0xFFU;
+  }
 }
 
 uint16_t tof_read_mm(void)
@@ -264,15 +345,18 @@ uint16_t tof_read_mm_force(void)
 /* BMI270（imu.c）要借用同一条 I2C1 */
 I2C_HandleTypeDef *board_i2c1(void) { return &hi2c1; }
 
-/* ---------------------------------------------------------------- ROI（一颗当三颗用的关键）*/
-void tof_set_roi(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
+void tof_set_roi_scan_enabled(uint8_t enabled)
 {
-  VL53L1_UserRoi_t roi;
-
-  if (!s_online) return;
-  roi.TopLeftX  = x;
-  roi.TopLeftY  = y;
-  roi.BotRightX = (uint8_t)(x + w - 1U);
-  roi.BotRightY = (uint8_t)(y + h - 1U);
-  VL53L1_SetUserROI(s_Dev, &roi);
+  s_roi_scan_enabled = enabled != 0U;
+  if (!s_roi_scan_enabled) tof_cancel_roi_scan();
 }
+
+uint8_t tof_roi_scan_enabled(void) { return s_roi_scan_enabled; }
+
+void tof_start_roi_scan(void)
+{
+  if (s_online && s_roi_scan_enabled && bb_recording() && s_current_roi == ROI_FULL)
+    s_next_roi = ROI_LEFT;
+}
+
+void tof_cancel_roi_scan(void) { s_next_roi = ROI_FULL; }

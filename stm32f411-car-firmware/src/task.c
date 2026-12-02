@@ -11,6 +11,7 @@
 #include "bsp.h"
 #include "encoder.h"
 #include "odom.h" /* 🔴 P1：里程积分（吃双编码器）*/
+#include "race.h"
 #include "esp8266.h"
 #include "blackbox.h" /* O 命令：控制环黑匣子 */
 #include "hmi.h"
@@ -39,11 +40,11 @@ static void task_enc(void) {
   if (g_wd_ms && !g_wd_tripped && !g_safe_lock) {
     uint8_t busy = (g_duty_l != 0.0f) || (g_duty_r != 0.0f) ||
                    (speed_target(0) != 0.0f) || (speed_target(1) != 0.0f);
-    /* 🔴 2026-10-06：**只管串口**。最后一条动力命令来自 WiFi（g_power_src==2）时，
-     *    这辆车就不是"串口在开"⇒ 看门狗不管（网页让它动多久就动多久）。*/
-    if (busy && (g_power_src == 1U) &&
+    /* 串口双轮速度遥控持有速度环时，WiFi 查询不改变看门狗归属。 */
+    if (busy && ((g_power_src == 1U) || speed_manual_active()) &&
         ((int32_t)(HAL_GetTick() - g_last_cmd_ms) > (int32_t)g_wd_ms)) {
       g_wd_tripped = 1U;                    /* 先置位：避免重复触发/刷屏 */
+      race_note_stop(RACE_STOP_WATCHDOG);
       watchdog_stop();                      /* 斜坡停车（默认 150 ms）→ 上锁 */
       printf("\r\n[看门狗] 超过 %lu ms 没收到给动力的命令 → 停车中（斜坡 %lu ms）\r\n",
              (unsigned long)g_wd_ms, (unsigned long)g_ramp_stop_ms);
@@ -57,13 +58,12 @@ static void task_enc(void) {
                 *    隔得越久，中间被覆盖的风险越大。*/
 } /* 编码器增量累加 + 里程积分：最频繁，放最前 */
 static void task_esp(void) {
-  esp_task();
+  if (!race_local()) esp_task();
 } /* WiFi 维护/重连（非阻塞）*/
-/* 🔴 2026-10-04 新增：ToF 单独一个任务（50 ms / 预算 3000 µs）。
- *    一次 poll ≈ 2.6 ms，放在这里记它自己的账，不再污染 10 ms 的 steer 环。*/
+/* ToF 独立轮询，只有数据就绪才读取完整测距结果。 */
 static void task_tof(void) {
   tof_poll();
-} /* VL53L1X 读数：走 I2C，50 ms 一次（传感器周期 100 ms）*/
+}
 static void task_imu(void) {
   imu_read();
 } /* BMI270 读取 + 航向积分（100 Hz）*/
@@ -74,23 +74,10 @@ static void task_auto(void) {
   auto_tick();
 } /* 自动避障状态机 */
 
-/* ================================================================ 防撞保护
- * 🔴 2026-10-02 加。**因为巡线测试时车撞墙了** —— 我第一次跑巡线完全没有
- *    管前方有什么，这是我的疏漏。以后任何"让车自己跑"的测试，
- *    默认必须有这一层兜底。
- *
- *  设计原则（故意做得又简单又硬）：
- *    · 位置：放在 `task_steer()` 里、**巡线和转弯之前** ——
- *      横向控制只有一个出口，防撞插在这里就能盖住所有自动行为。
- *    · 判据：TOF 有效读数 < 阈值就动作。读数无效（TOF=--）时**不动作**
- *      （否则测距一抖动就误停车，反而没法调试）。
- *    · 动作：**立刻停车 + 关巡线 + 关转弯**。不自动恢复 ——
- *      撞墙的代价远大于多按一次按钮，宁可停下来等人清标志。
- *
- *  ⚠️ 阈值可运行时改（命令 `A T <mm>`）；想让它晚点介入就调小，
- *     但**不建议关掉** —— 撞一次墙的成本比这高得多。
- */
-static uint8_t s_wall_on = 1U; /* 1 = 防撞生效（默认开）*/
+/* 独立防撞停车默认关闭，自动避障由 A 1 单独开启。
+ * A W 1 开启后，有效 ToF 读数低于 A P 阈值即停车并取消巡线、绕行。
+ * 标志锁存到 A C 或 A W 0，停车后不自动恢复运动。 */
+static uint8_t s_wall_on = 0U;
 static uint16_t s_wall_mm = WALL_GUARD_MM;
 static uint8_t s_wall_stop = 0U; /* 1 = 因为快撞上而停车了 */
 
@@ -105,6 +92,8 @@ uint8_t wall_stopped(void) {
 }
 void wall_guard_set(uint8_t on) {
   s_wall_on = on ? 1U : 0U;
+  if (s_wall_on)
+    tof_cancel_roi_scan();
   if (!s_wall_on)
     s_wall_stop = 0U;
 }
@@ -135,8 +124,11 @@ static uint8_t wall_guard_tick(void) {
     return 0U; /* 读数无效 -> 不动作，避免误停 */
 
   if (mm < s_wall_mm) {
+    race_note_stop(RACE_STOP_WALL);
     s_wall_stop = 1U;
+    bb_record_wall(mm);
     track_follow(0); /* 先关巡线，别再往前拱 */
+    if (auto_enabled()) auto_enable(0U);
     turn_stop();
     speed_set_both(0.0f);
     speed_enable(0);
@@ -159,23 +151,32 @@ static void task_steer(void) {
   if (wall_guard_tick())
     return; /* 防撞优先（最高优先级）*/
 
-  if (turn_busy())
+  if (turn_busy()) {
     turn_tick(); /* 定角转弯优先（它是一次性动作）*/
-  else
+  } else {
     track_tick(); /* 否则走巡线闭环 */
+  }
 }
 
 
-/* ---------- 按键轮询（50 ms）：键值一变就打一行 ---------- */
+/* Require a stable release before accepting a new press, including at boot. */
 static void task_key(void) {
-  static uint8_t last_key = 0;
-  uint16_t raw = hmi_key_raw();
-  uint8_t k = hmi_key_from_adc(raw);
-  if (k != last_key) {
-    printf("[KEY] %u -> %u  (raw=%u, %.3f V)\r\n", (unsigned)last_key, (unsigned)k, (unsigned)raw,
-           (double)raw * 3.3 / 4096.0);
-    last_key = k;
+  static uint8_t previous = UINT8_MAX;
+  static uint8_t armed;
+  if (track_following() || auto_avoid_active() || turn_busy()) {
+    previous = UINT8_MAX;
+    armed = 0U;
+    return;
   }
+  uint8_t key = hmi_key_poll();
+  if (key == previous) {
+    if (key == KEY_NONE) armed = 1U;
+    else if (armed) {
+      armed = 0U;
+      race_key(key);
+    }
+  }
+  previous = key;
 }
 
 /* ---------- 常规遥测（1 Hz）----------
@@ -277,6 +278,7 @@ static void task_tune(void) {
 #define DZ_MOVE_CPS 60.0f /* 认为"动了"的转速门限 counts/s */
 
 static uint8_t s_dz_on = 0U;
+uint8_t deadzone_busy(void) { return s_dz_on; }
 static float s_dz_duty = 0.0f;
 static uint32_t s_dz_t = 0U;
 static float s_dz_lo = -1.0f; /* 结果：左轮起转占空比（-1 = 未测出）*/
@@ -402,17 +404,17 @@ sched_task_t g_tasks[] = {
     {"bb", task_bb, 10, 200, 0, 0, 0, 0, 0, 0},             /* 100 Hz 黑匣子（只写 RAM，默认关）*/
     {"sweep", task_sweep, 100, 200, 0, 0, 0, 0, 0, 0},      /* 上车自动扫参：切组计时（默认闲）*/
     /* 🔴 2026-10-04：`task_steer` 里 `wall_guard_tick()` 原来每 10 ms 真读一次 ToF
-     *    （实测 626 µs/次、10% 超预算）。ToF 加了 50 ms 门控后应回落到 µs 级。
+     *    （实测 626 µs/次、10% 超预算）。ToF 独立轮询后，控制环只读缓存。
      *    剩下的开销只在"巡线真的在跑"时出现（8 路灰度 ADC ≈ 500 µs，属正常）。*/
     {"steer", task_steer, 10, 1200, 0, 0, 0, 0, 0, 0},      /* 100 Hz，巡线/转弯二选一 */
-    /* 🔴 2026-10-04 加：ToF 独立任务。实测一次 poll **avg 2621 µs / max 4937 µs**
-     *    （ULD 的 DataReady + 测量读 + 清中断，好几条 I2C 事务），50 ms 一次 ⇒ 约 5% CPU。
-     *    预算按**最坏值**给 5000：既符合实测，又还能抓住"以后更慢"的回归。*/
-    {"tof", task_tof, 50, 5000, 0, 0, 0, 0, 0, 0},          /* VL53L1X 读数（50 ms / 20 Hz，一次 ≈2.6 ms）*/
+    /* 短距周期 30 ms，长距周期 40 ms，每 10 ms 检查就绪。 */
+    {"tof", task_tof, 10, 5000, 0, 0, 0, 0, 0, 0},
     {"auto", task_auto, 20, 400, 0, 0, 0, 0, 0, 0},         /* 避障状态机 */
+    {"race", race_tick, 10, 150, 0, 0, 0, 0, 0, 0},
     {"tune", task_tune, 20, 800, 0, 0, 0, 0, 0, 0},         /* 调参模式（默认关）*/
     {"deadzone", task_deadzone, 50, 400, 0, 0, 0, 0, 0, 0}, /* 死区自测（默认关）*/
-    {"key", task_key, 50, 300, 0, 0, 0, 0, 0, 0},           /* 按键轮询 */
+    {"key", task_key, 25, 300, 0, 0, 0, 0, 0, 0},           /* 按键轮询 */
+    {"lcd", race_display_tick, 4, 600, 0, 0, 0, 0, 0, 0},
     {"telem", task_telem, 1000, 20000, 0, 0, 0, 0, 0, 0},   /* 1 Hz 遥测（最长）*/
 };
 const int g_task_n = (int)(sizeof(g_tasks) / sizeof(g_tasks[0]));
