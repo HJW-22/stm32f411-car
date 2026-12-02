@@ -28,18 +28,21 @@
  *    统一到 10 ms 基准后两环永远同时刻触发，**抖动为 0**。
  *    200 Hz → 100 Hz 对巡线毫无损失：1 m/s 时 10 ms 走 1 cm，黑线宽 2 cm。*/
 #define TRK_PERIOD_MS     10U       /* 巡线控制周期（与速度环对齐）*/
-#define TRK_SPRINT_MPS    1.0f
+#define TRK_SPRINT_MPS    0.85f
+#define TRK_SPRINT_KP_BONUS 0.040f
 #define TRK_CURVE_EDGE_ERR 0.23f
+#define TRK_CURVE_STRONG_EDGE_ERR 0.30f
 #define TRK_CURVE_CENTER_ERR 0.18f
 #define TRK_CURVE_YAW_ENTER_DPS 25.0f
 #define TRK_CURVE_YAW_EXIT_DPS 16.0f
 #define TRK_CURVE_YAW_FILTER_S 0.050f
 #define TRK_CURVE_EDGE_TICKS 2U
 #define TRK_CURVE_YAW_TICKS 3U
-#define TRK_CURVE_EXIT_TICKS 16U
+#define TRK_CURVE_EXIT_TICKS 12U
 #define TRK_SPRINT_WHITE_TICKS 2U
 #define TRK_RECOVERY_ACCEL_YAW_DPS 15.0f
 #define TRK_TARGET_ACCEL_MPS2 0.60f
+#define TRK_SPRINT_STRAIGHT_ACCEL_MPS2 1.50f
 #define TRK_SPIN_RECOVERY_MPS 0.45f
 #define TRK_RECOVERY_STABLE_TICKS 6U /* 对齐避障的 3 × 20 ms */
 #define TRK_RECOVERY_STABLE_MM 15.0f
@@ -82,7 +85,7 @@ static float    s_kp = 0.16f;          /* 🔴 2026-10-06：0.13 → 0.16（木�
                                         * 0.22 起直接丢线。用户现场观察 + 整圈验证都指向 0.16）。*/
 static float    s_kd = 0.03f;
 static float    s_base = 0.25f;         /* 🔴 2026-10-06：0.20 → 0.25（0.25 已能稳定跑完整圈）*/
-static uint8_t  s_sprint;
+static track_sprint_mode_t s_sprint;
 static uint8_t  s_curve_active;
 static uint8_t  s_curve_edge_ticks, s_curve_yaw_ticks, s_curve_straight_ticks;
 static uint8_t  s_sprint_white_ticks;
@@ -506,9 +509,9 @@ void    track_set_speed(float m) { if (m < 0.05f) m = 0.05f;
                                    track_auto_steer_max(); }
 float   track_speed(void)        { return s_base; }
 
-void track_set_sprint(uint8_t on)
+void track_set_sprint(track_sprint_mode_t mode)
 {
-  s_sprint = on != 0U;
+  s_sprint = mode;
   reset_sprint_curve(0U);
   s_sprint_white_ticks = 0U;
   s_sprint_tof_limited = 0U;
@@ -516,7 +519,12 @@ void track_set_sprint(uint8_t on)
   s_recovering_speed = RECOVERY_SPEED_OFF;
 }
 
-float track_sprint_speed(void) { return s_sprint ? fmaxf(s_base, TRK_SPRINT_MPS) : 0.0f; }
+float track_sprint_speed(void)
+{
+  if (s_sprint == TRK_SPRINT_OFF) return 0.0f;
+  return fmaxf(s_base, TRK_SPRINT_MPS);
+}
+uint8_t track_sprint_test(void) { return s_sprint == TRK_SPRINT_TEST; }
 void    track_set_gains(float kp, float kd) { if (kp < 0) kp = 0; if (kd < 0) kd = 0;
                                               s_kp = kp; s_kd = kd; }
 void    track_get_gains(float *kp, float *kd) { if (kp) *kp = s_kp; if (kd) *kd = s_kd; }
@@ -931,13 +939,17 @@ static float sprint_curve_limit(float straight, float raw_error, float yaw_rate,
       s_curve_straight_ticks = 0U;
     }
   } else {
-    int8_t side = edge >= TRK_CURVE_EDGE_ERR ? (raw_error > 0.0f ? 1 : -1) : 0;
+    /* 中间还能看到线时，普通纠偏靠偏航率确认；较强的外移直接限速。 */
+    uint8_t off_center = (s_bitmap & TRK_RECOVERY_CENTER_MASK) == 0U;
+    uint8_t strong_edge = off_center && edge >= TRK_CURVE_STRONG_EDGE_ERR;
+    int8_t side = off_center && edge >= TRK_CURVE_EDGE_ERR ? (raw_error > 0.0f ? 1 : -1) : 0;
     s_curve_edge_ticks = side == 0 ? 0U : (side == s_curve_edge_side ? s_curve_edge_ticks + 1U : 1U);
     s_curve_edge_side = side;
     s_curve_yaw_ticks = yaw >= TRK_CURVE_YAW_ENTER_DPS ? s_curve_yaw_ticks + 1U : 0U;
-    if (s_curve_edge_ticks >= TRK_CURVE_EDGE_TICKS || s_curve_yaw_ticks >= TRK_CURVE_YAW_TICKS) {
+    uint8_t edge_turn = strong_edge || s_curve_edge_ticks >= TRK_CURVE_EDGE_TICKS;
+    if (edge_turn || s_curve_yaw_ticks >= TRK_CURVE_YAW_TICKS) {
       s_curve_active = 1U;
-      printf("TRK: KEY2 入弯限速（%s）\r\n", s_curve_edge_ticks >= TRK_CURVE_EDGE_TICKS ? "灰度" : "偏航率");
+      printf("TRK: KEY2 入弯限速（%s）\r\n", edge_turn ? "灰度" : "偏航率");
     }
   }
   return s_curve_active ? s_base : straight;
@@ -952,13 +964,18 @@ static float track_target(float raw_error, float dt, uint32_t now)
   float yaw = fabsf(yaw_rate);
   if (s_sprint) {
     float cruise = track_sprint_speed();
-    float tof_limit = auto_approach_speed_limit(cruise, s_base, now);
-    float curve_limit = sprint_curve_limit(cruise, raw_error, yaw_rate, dt);
+    const char *tof_reason;
+    float tof_limit = auto_approach_speed_limit(cruise, s_base, now, &tof_reason);
+    float curve_limit = track_sprint_test() ? cruise :
+                        sprint_curve_limit(cruise, raw_error, yaw_rate, dt);
     /* 只在主限速来源切换时记录，留出迟滞避免反复刷串口。 */
     float difference = curve_limit - tof_limit;
     if (!s_sprint_tof_limited && difference >= 0.05f) {
       s_sprint_tof_limited = 1U;
-      printf("TRK: KEY2 ToF 限速 %.2f m/s\r\n", (double)tof_limit);
+      if (track_sprint_test())
+        printf("TRK: KEY2 ToF 限速 %.2f m/s（%s）\r\n", (double)tof_limit, tof_reason);
+      else
+        printf("TRK: KEY2 ToF 限速 %.2f m/s\r\n", (double)tof_limit);
     } else if (s_sprint_tof_limited && difference <= 0.02f) {
       s_sprint_tof_limited = 0U;
       printf("TRK: KEY2 ToF 已退出主限速\r\n");
@@ -976,7 +993,10 @@ static float track_target(float raw_error, float dt, uint32_t now)
     limit = fminf(limit, s_track_target_mps);
 
   /* 限速下降立即提交，解除限速时逐拍提速。 */
-  s_track_target_mps = fminf(limit, s_track_target_mps + TRK_TARGET_ACCEL_MPS2 * fminf(dt, 0.020f));
+  float accel = s_sprint && auto_stage() == 0 && (track_sprint_test() || !s_curve_active) &&
+                !s_recovering_speed && s_pressed < TRK_CROSS_ON ?
+                TRK_SPRINT_STRAIGHT_ACCEL_MPS2 : TRK_TARGET_ACCEL_MPS2;
+  s_track_target_mps = fminf(limit, s_track_target_mps + accel * fminf(dt, 0.020f));
   if (s_recovering_speed == RECOVERY_SPEED_RAMP && s_track_target_mps >= s_base)
     s_recovering_speed = RECOVERY_SPEED_OFF;
   return s_track_target_mps;
@@ -1011,7 +1031,11 @@ void track_tick(void)
     err = track_error(s_v);
     if (s_recovering_speed) update_recovery_stability(err, avoiding || track_recovery_active());
     if (!s_lost) s_sprint_white_ticks = 0U;
-    else if (s_sprint_white_ticks < TRK_SPRINT_WHITE_TICKS) ++s_sprint_white_ticks;
+    else if (s_sprint_white_ticks < TRK_SPRINT_WHITE_TICKS) {
+      if (++s_sprint_white_ticks == TRK_SPRINT_WHITE_TICKS &&
+          track_sprint_test() && !avoiding && !track_recovery_active())
+        printf("TRK: KEY2 连续全白，退出冲刺\r\n");
+    }
     uint8_t sprint_lost = s_sprint && s_sprint_white_ticks >= TRK_SPRINT_WHITE_TICKS;
     if (s_sprint && (avoiding || sprint_lost || track_recovery_active())) reset_sprint_curve(1U);
     if (sprint_lost || (s_sprint && avoiding) || (s_recovering_speed && (avoiding || s_lost))) {
@@ -1116,7 +1140,7 @@ void track_tick(void)
      *    **提前 return** 的 ⇒ 车压在全黑带上或正在锁航向时，`s_lost` 根本不更新、
      *    丢线计时也不累积 ⇒ **那几拍丢线保护等于不存在**（实测：0.45 m/s 脱线时
      *    遥测一直打 0x00，但保护没动作，是我从日志里才看出来的）。
-     *    自旋分支全白时累积；超时或反复丢线时交给摆动搜索。*/
+     *    自旋分支全白时累积；固定 MN1 超时或反复丢线就停车。*/
     /* 🔴🔴 2026-10-06 晚（"进线分级"成立的前提）：**P4 进行中不做"重新获得线"的记账**。
      *   为什么：P4 期间"外侧触线"不再交接（见下面 P4 的进入条件），自旋扫线必然出现
      *   "丢 → 外线碰到 → 又丢"的反复；照旧把"连续 3 拍有线"记成一次 relost，
@@ -1144,10 +1168,17 @@ void track_tick(void)
     if (s_lost) {
       s_lost_ms += (uint32_t)(dt * 1000.0f);
       if (s_lost_ms > s_lost_stop || s_relost >= TRK_RELOST_MAX) {
-        printf("TRK: 自旋未稳定回线（全白 %lu ms，反复 %u 次），转为摆动搜索\r\n",
+        printf("TRK: 自旋未稳定回线（全白 %lu ms，反复 %u 次）\r\n",
                (unsigned long)s_lost_ms, (unsigned)s_relost);
-        start_sway_search(now);
-        sway_tick(now, err);
+        if (s_loss_mode == TRK_LOSS_SPIN) {
+          ++s_p4_fail;
+          race_note_stop(s_relost >= TRK_RELOST_MAX ? RACE_STOP_RELOST : RACE_STOP_LINE_TIMEOUT);
+          track_follow(0U);
+          auto_enable(0U);
+        } else {
+          start_sway_search(now);
+          sway_tick(now, err);
+        }
         return;
       }
     } else {
@@ -1245,9 +1276,16 @@ void track_tick(void)
         s_p4_prev = hdg;
       }
       if (s_p4_pos > s_p4_maxdeg && !(track_bitmap() & TRK_P4_MID_MASK)) {
-        printf("TRK: P4 自旋 %.0f° 仍未找到线，转为摆动搜索\r\n", (double)s_p4_pos);
-        start_sway_search(now);
-        sway_tick(now, err);
+        printf("TRK: P4 自旋 %.0f° 仍未找到线\r\n", (double)s_p4_pos);
+        if (s_loss_mode == TRK_LOSS_SPIN) {
+          ++s_p4_fail;
+          race_note_stop(RACE_STOP_SPIN_ANGLE);
+          track_follow(0U);
+          auto_enable(0U);
+        } else {
+          start_sway_search(now);
+          sway_tick(now, err);
+        }
         return;
       }
       {
@@ -1265,14 +1303,15 @@ void track_tick(void)
         if ((bits & TRK_P4_OUT_MASK) && (s_p4_hit < TRK_P4_HIT_N))
           s_p4_s1 = 1U;
         if (s_p4_s1 != 0U) mps = s_p4_spin1;
+        else if (track_sprint_test()) mps = fminf(0.60f, mps + 0.02f); /* 只提见线前的扫线速度 */
         {
           float sp = mps * SPD_COUNTS_PER_MPS;
-          if (s_last_dir > 0) {                /* 线在左边 ⇒ 左转 ⇒ 右轮反转 */
-            speed_set_target(SPD_WHEEL_L,  sp);
-            speed_set_target(SPD_WHEEL_R, -sp);
-          } else {                             /* 线在右边 ⇒ 右转 ⇒ 左轮反转 */
-            speed_set_target(SPD_WHEEL_L, -sp);
-            speed_set_target(SPD_WHEEL_R,  sp);
+          float left = s_last_dir > 0 ? sp : -sp;
+          if (track_sprint_test()) {
+            speed_set_targets_with_ramp(left, -left, 2.0f);
+          } else {
+            speed_set_target(SPD_WHEEL_L, left);
+            speed_set_target(SPD_WHEEL_R, -left);
           }
         }
       }
@@ -1415,7 +1454,17 @@ void track_tick(void)
     s_prev_err = err;
     s_last_err = err;
 
-    steer = s_kp * err + s_kd * d;
+    float base_mps = auto_track_speed(target_mps, now);
+    float kp = s_kp;
+    if (s_sprint && TRK_SPRINT_MPS > s_base) {
+      float measured_mps = (speed_actual(SPD_WHEEL_L) + speed_actual(SPD_WHEEL_R)) *
+                           (0.5f / SPD_COUNTS_PER_MPS);
+      /* 入弯限速刚生效时，实车仍可能在快档，等轮速降下来再收回增益。 */
+      float gain_mps = fmaxf(base_mps, measured_mps);
+      float fraction = fminf(1.0f, fmaxf(0.0f, (gain_mps - s_base) / (TRK_SPRINT_MPS - s_base)));
+      kp += TRK_SPRINT_KP_BONUS * fraction;
+    }
+    steer = kp * err + s_kd * d;
     /* 🔴 P2.5 陀螺领弯（**修正版**）：横摆率只做**阻尼**，不抢位置环的主导权。
      *  第一版写成 `steer = K·(w_target − w)`，K 同时管"内环响应"和"阻尼"，
      *  一个参数不可能同时满足 ⇒ 实测 K=0.0007 在 0.25 上 3.3 s 就丢线
@@ -1446,9 +1495,8 @@ void track_tick(void)
       s_steer_prev = steer;
     }
 
-    base_cps = auto_track_speed(target_mps, now) * SPD_COUNTS_PER_MPS;
+    base_cps = base_mps * SPD_COUNTS_PER_MPS;
     if (s_sprint || s_recovering_speed) {
-      float base_mps = base_cps / SPD_COUNTS_PER_MPS;
       steer = fmaxf(-base_mps, fminf(base_mps, steer));
     }
     lt = base_cps + steer * SPD_COUNTS_PER_MPS;
@@ -1457,7 +1505,11 @@ void track_tick(void)
     if (lt < 0.0f) lt = 0.0f;
     if (rt < 0.0f) rt = 0.0f;
 
-    speed_set_target(SPD_WHEEL_L, lt);
-    speed_set_target(SPD_WHEEL_R, rt);
+    if (s_sprint && auto_stage() == 0 && !s_recovering_speed) {
+      speed_set_targets_with_ramp(lt, rt, 1.50f);
+    } else {
+      speed_set_target(SPD_WHEEL_L, lt);
+      speed_set_target(SPD_WHEEL_R, rt);
+    }
   }
 }

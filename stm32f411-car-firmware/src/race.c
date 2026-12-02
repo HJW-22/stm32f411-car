@@ -84,7 +84,6 @@ static const char *const s_stop_names[] = {
   [RACE_STOP_SPIN_ANGLE] = "SPIN-ANGLE",
   [RACE_STOP_AVOID_IMU] = "AVOID-IMU",
   [RACE_STOP_AVOID_TURN] = "AVOID-TURN",
-  [RACE_STOP_AVOID_CLEARANCE] = "AVOID-CLEAR",
   [RACE_STOP_AVOID_DISTANCE] = "AVOID-DIST",
   [RACE_STOP_AVOID_SEARCH] = "AVOID-SEARCH",
   [RACE_STOP_AVOID_LINE_OFF] = "AVOID-LINE-OFF",
@@ -212,8 +211,8 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
     return;
   }
   if ((sub != 'S' && sub != 'H' && sub != 'W' && sub != 'T') ||
-      slot != (sub == 'T' ? 2U : 1U)) {
-    printf("ERR F | F T 2 | F S 1 | F H 1 <摆角> | F W 1\r\n");
+      (sub == 'T' ? (slot != 2U && slot != 3U) : slot != 1U)) {
+    printf("ERR F | F T 2/3 | F S 1 | F H 1 <摆角> | F W 1\r\n");
     return;
   }
   if (sub != 'T' && s_test_ram) {
@@ -230,14 +229,15 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
       return;
     }
     s_test_ram = 1U;
-    track_set_sprint(0U);
+    track_set_sprint(TRK_SPRINT_OFF);
     const char *error = apply_profile(&s_profiles[0]);
     if (error != NULL) {
       printf("ERR %s\r\n", error);
       return;
     }
-    track_set_sprint(1U);
-    printf("OK  TEST KEY2 RAM | 基准 %.2f m/s | 冲刺 %.2f m/s | TOF=%u mm | WALL=%u\r\n",
+    track_set_sprint(slot == 3U ? TRK_SPRINT_TEST : TRK_SPRINT_NORMAL);
+    track_set_loss_mode(TRK_LOSS_SPIN);
+    printf("OK  TEST KEY2 RAM | 基准 %.2f m/s | 冲刺 %.2f m/s | TOF=%u mm | WALL=%u | MN1\r\n",
            (double)track_speed(), (double)track_sprint_speed(),
            (unsigned)auto_threshold(), (unsigned)wall_guard_on());
     return;
@@ -436,7 +436,7 @@ void race_key(uint8_t key)
     s_slot = 0U;
     s_ready = 0U;
     s_start_line_missing = 0U;
-    track_set_sprint(0U);
+    track_set_sprint(TRK_SPRINT_OFF);
     reset_stats();
     if (!s_saved[0]) {
       s_status = "PROFILE EMPTY";
@@ -453,7 +453,8 @@ void race_key(uint8_t key)
     s_ready = (error == NULL);
     if (s_ready) {
       s_slot = key;
-      if (key == KEY2) track_set_sprint(1U);
+      track_set_loss_mode(TRK_LOSS_SPIN);
+      if (key == KEY2) track_set_sprint(TRK_SPRINT_TEST);
     }
     if (s_ready && failsafe_locked()) failsafe_release();
     if (s_ready) error = prepared_error();

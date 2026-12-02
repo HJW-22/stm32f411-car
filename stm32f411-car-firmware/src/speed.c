@@ -90,6 +90,7 @@ typedef struct {
   float   prev_pv;
   float   out;         /* 本周期输出占空比 */
   int32_t stall_ms;
+  float ramp_scale;
 } spd_wheel_t;
 
 static spd_wheel_t s_w[2];
@@ -148,6 +149,7 @@ void speed_enable(uint8_t on)
       s_w[i].integ = 0.0f;
       s_w[i].out = 0.0f;
       s_w[i].stall_ms = 0;
+      s_w[i].ramp_scale = 1.0f;
       /* 🔴 2026-10-04 第二轮补：**实测值也要清**。
        *    原来只清 sp/integ/out，pv 留着上一次的实测 —— 于是 `Q` 会打出
        *    "速度环 OFF | L 目标 +0 实测 +3600 输出+0.000"这种自相矛盾的行
@@ -178,6 +180,7 @@ static void set_target(int wheel, float cps, uint8_t preload)
 
   old = s_w[wheel].sp;
   s_w[wheel].sp = cps;
+  s_w[wheel].ramp_scale = 1.0f;
 
   /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间。
    * ⚠️ 斜坡也要从 0 重新爬（下面 run_wheel 会做），这里只处理积分。*/
@@ -213,6 +216,14 @@ void speed_set_both(float cps)
 {
   speed_set_target(SPD_WHEEL_L, cps);
   speed_set_target(SPD_WHEEL_R, cps);
+}
+
+void speed_set_targets_with_ramp(float left_cps, float right_cps, float scale)
+{
+  speed_set_target(SPD_WHEEL_L, left_cps);
+  speed_set_target(SPD_WHEEL_R, right_cps);
+  s_w[SPD_WHEEL_L].ramp_scale = scale;
+  s_w[SPD_WHEEL_R].ramp_scale = scale;
 }
 
 void speed_set_mps(float mps) { speed_set_both(mps * SPD_COUNTS_PER_MPS); }
@@ -274,7 +285,7 @@ static void run_wheel(spd_wheel_t *w, int idx, int32_t delta, float dt)
 
   /* ---------- 目标斜坡（见 SPD_RAMP_CPS_PER_S 的说明）
    * 把"阶跃"变成"斜坡"，误差就不会一步变得很大 ⇒ 输出不打满 ⇒ 不超调。*/
-  step = s_ramp_cps * dt;
+  step = s_ramp_cps * dt * w->ramp_scale;
   if (w->sp_ramp < w->sp) {
     w->sp_ramp += step;
     if (w->sp_ramp > w->sp) w->sp_ramp = w->sp;

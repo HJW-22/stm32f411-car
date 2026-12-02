@@ -671,7 +671,7 @@ int main(void) {
   cmd_wifi("F t 2");
   ck("F T 2 请求 RAM 冲刺", s_profile_calls == 3U && s_profile_sub == 'T' && s_profile_slot == 2U);
   cmd_wifi("F T 1");
-  ck("F T 1 拒绝载入稳妥档，试跑入口只接 KEY2", s_profile_calls == 3U);
+  ck("F T 1 拒绝把稳妥档作为试跑入口", s_profile_calls == 3U);
   cmd_wifi("F S 2");
   cmd_wifi("F H 2 40");
   cmd_wifi("F W 2");
@@ -696,6 +696,15 @@ int main(void) {
   cmd_wifi("F W 1 0");
   cmd_wifi("F W 0");
   ck("F W 拒绝额外参数和非法档位", s_profile_calls == 5U);
+
+  cmd_wifi("F T 3");
+  ck("F T 3 请求 RAM 全速巡线试跑", s_profile_calls == 6U &&
+      s_profile_sub == 'T' && s_profile_slot == 3U);
+  cmd_wifi("F T 3 1");
+  cmd_wifi("F S 3");
+  ck("F T 3 拒绝额外参数，试跑配置不可存档", s_profile_calls == 6U);
+  cmd_wifi("F T 4");
+  ck("F T 4 拒绝已撤销的试跑档", s_profile_calls == 6U);
 
   cmd("M X 0");
   cmd("M X");

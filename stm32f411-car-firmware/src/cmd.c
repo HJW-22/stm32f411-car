@@ -263,7 +263,7 @@ static void cmd_help(void) {
   printf("  K       读一次按键（打印原始 ADC + 判键）\r\n");
   printf("  C r g b 设置 WS2812B 颜色，例：C 255 0 0\r\n");
   printf("  S       TFT 测试图样（红绿蓝白黑 + 彩条）\r\n");
-  printf("  F       查看赛用档位 · F T 2 停车后加载冲刺试跑 · F S 1 保存稳妥档\r\n");
+  printf("  F       查看赛用档位 · F T 2 原冲刺 · F T 3 全速巡线 · F S 1 保存稳妥档\r\n");
   printf("  F H 1 <摆角>  停车后单独修改稳妥档的左右摆角\r\n");
   printf("  F W 1   停车后单独关闭稳妥档的独立防撞\r\n");
   printf("  B <ms>  蜂鸣器响一下（软 PWM，音量/音色可调）\r\n");
@@ -539,9 +539,8 @@ void cmd_handle(char *s, uint8_t src) {
     if (sub == 'S' || sub == 'H' || sub == 'W' || sub == 'T') {
       ++arg;
       while (*arg == ' ' || *arg == '\t') ++arg;
-      if (*arg == '1' || *arg == '2') {
+      if (sub == 'T' ? (*arg == '2' || *arg == '3') : *arg == '1') {
         uint8_t slot = (uint8_t)(*arg++ - '0');
-        if (slot != (sub == 'T' ? 2U : 1U)) break;
         if (sub != 'H') {
           while (*arg == ' ' || *arg == '\t') ++arg;
           if (*arg == '\0') {
@@ -561,7 +560,7 @@ void cmd_handle(char *s, uint8_t src) {
         }
       }
     }
-    printf("ERR F | F T 2 | F S 1 | F H 1 <摆角> | F W 1\r\n");
+    printf("ERR F | F T 2/3 | F S 1 | F H 1 <摆角> | F W 1\r\n");
     break;
   }
 
