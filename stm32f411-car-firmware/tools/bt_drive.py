@@ -3,7 +3,7 @@
 
 用法：
     python tools\bt_drive.py --port COM7 --baud 115200
-    python tools\bt_drive.py --port COM7 --speed 0.25 --turn 0.13
+    python tools\bt_drive.py --port COM7 --speed 0.54 --turn 0.20
 
 W/S 前后，A/D 原地或行进中转向，Shift 前后加速。
 松手按斜坡降低目标轮速，到零时发 X，空闲不重复发命令。
@@ -47,14 +47,17 @@ VK = {'W': 0x57, 'A': 0x41, 'S': 0x53, 'D': 0x44, 'SHIFT': 0x10, 'SPACE': 0x20,
 DIRECTION_KEYS = ('W', 'A', 'S', 'D')
 NEUTRAL = (0.0, 0.0)
 CONTROL_PERIOD = 0.02
-ACCEL_RATE = 0.85  # m/s²
+LAUNCH_ACCEL_RATE = 2.0  # m/s²
+CRUISE_ACCEL_RATE = 0.65
+LAUNCH_BLEND_SPEED = 0.16  # m/s，低速起步的额外加速度逐步退到零
 DECEL_RATE = 1.5
-STEER_RATE = 0.50  # 两轮半速差的变化率，m/s²
+STEER_RATE = 1.80  # 两轮半速差的变化率，m/s²
 DEFAULT_SPEED = 0.25
-DEFAULT_TURN = 0.13
-DEFAULT_STEER = 0.30
+DEFAULT_TURN = 0.20
+DEFAULT_STEER = 0.38
 CORNER_SPEED_RATIO = 0.76
 MIN_CORNER_WHEEL_SPEED = 0.11  # 历史落地低速的初调值，m/s
+MAX_WHEEL_SPEED = 0.60  # 固件 V D 的单轮速度上限，m/s
 BOOST = 1.15
 
 
@@ -69,15 +72,21 @@ def approach(value, target, step):
     return value + (step if delta > 0 else -step)
 
 
+def ramp_base(value, target, elapsed):
+    speed = abs(value)
+    if speed > abs(target):
+        return approach(value, target, DECEL_RATE * elapsed)
+    launch_fraction = max(0.0, 1.0 - speed / LAUNCH_BLEND_SPEED)
+    rate = CRUISE_ACCEL_RATE + (LAUNCH_ACCEL_RATE - CRUISE_ACCEL_RATE) * launch_fraction
+    return approach(value, target, rate * elapsed)
+
+
 def ramp_motion(current, throttle, steering, speed, turn, steer_ratio, elapsed):
     """更新车体线速度和半速差。正半速差表示左转。"""
     base, steer = current
     steer_step = STEER_RATE * elapsed
-    # 前后换向和原地转、行驶之间的切换先经过零。
-    changing_mode = (throttle and (base * throttle < 0 or (base == 0 and steer != 0))) or (
-        not throttle and base != 0
-    )
-    if changing_mode or (not throttle and not steering):
+    # 前后换向先经过零。全松手时保持当前轮速比例降到零。
+    if base * throttle < 0 or (not throttle and not steering):
         peak = abs(base) + abs(steer)
         if peak <= DECEL_RATE * elapsed:
             return NEUTRAL
@@ -85,21 +94,18 @@ def ramp_motion(current, throttle, steering, speed, turn, steer_ratio, elapsed):
         return base * scale, steer * scale
 
     if not throttle:
+        base = approach(base, 0.0, DECEL_RATE * elapsed)
         target_steer = steering * turn
     elif steering:
         corner_speed = speed * CORNER_SPEED_RATIO
-        rate = DECEL_RATE if abs(base) > corner_speed else ACCEL_RATE
-        base = approach(base, throttle * corner_speed, rate * elapsed)
-        steer_limit = max(0.0, abs(base) - MIN_CORNER_WHEEL_SPEED)
-        target_steer = steering * min(corner_speed * steer_ratio, steer_limit)
-        if abs(base) != corner_speed:
-            # 先收速到入弯速度。变速期间可收小已有差速。
-            target_steer = steering * min(abs(target_steer), abs(steer)) if steer * steering > 0 else 0.0
+        base = ramp_base(base, throttle * corner_speed, elapsed)
+        steer_limit = max(0.0, corner_speed - MIN_CORNER_WHEEL_SPEED)
+        # 降速与转向同步进行。低速起步时随线速度逐步拉开差速。
+        target_steer = steering * min(min(corner_speed, abs(base)) * steer_ratio, steer_limit)
     else:
         target_steer = 0.0
         if steer == 0:
-            rate = DECEL_RATE if abs(base) > speed else ACCEL_RATE
-            base = approach(base, throttle * speed, rate * elapsed)
+            base = ramp_base(base, throttle * speed, elapsed)
 
     if steer * target_steer < 0:
         target_steer = 0.0
@@ -112,8 +118,8 @@ class BtDrive:
                  turn: float, steer: float, q_s: float = 0.0, stop_n: int = 1):
         self.port = port
         self.baud = baud
-        self.speed = max(0.20, min(0.45, speed))
-        self.turn = max(0.11, min(0.22, turn))
+        self.speed = max(0.20, min(MAX_WHEEL_SPEED, speed))
+        self.turn = max(0.11, min(0.30, turn))
         self.steer = max(0.05, min(0.50, steer))
         self.hb_ms = hb_ms
         self.q_s = q_s              # 问 Q 的间隔（秒）；0 = 不问
@@ -193,6 +199,7 @@ class BtDrive:
         print(f'✅ 已打开 {self.port} @{self.baud}。')
         print('   WiFi 在线时，车端回执走 TCP。')
         motion = NEUTRAL
+        wheel_speeds = NEUTRAL
         last_sent = None
         last_hb = last_q = last_draw = float('-inf')
         armed = space_prev = zero_prev = False
@@ -215,7 +222,7 @@ class BtDrive:
                         self.hard_stop('空格')
                     elif zero and not zero_prev and not space:
                         self.send('D 0.00 0.00')
-                    motion = NEUTRAL
+                    motion = wheel_speeds = NEUTRAL
                     last_sent = None
                     armed = False
                 elif not keys:
@@ -231,16 +238,20 @@ class BtDrive:
                     if driving and motion == NEUTRAL and last_sent is None:
                         if now - self.last_x_at > 5.0:
                             self.send('X')
+                    speed = min(MAX_WHEEL_SPEED, self.speed * (BOOST if boost else 1.0))
                     motion = ramp_motion(
-                        motion, throttle, steering, self.speed * (BOOST if boost else 1.0),
+                        motion, throttle, steering, speed,
                         self.turn, self.steer, min(elapsed, 2 * CONTROL_PERIOD),
                     )
                     base, steer = motion
-                    rounded = round((base - steer) * 1000), round((base + steer) * 1000)
+                    # 同比缩放两轮，避免外轮超出协议限值时改变内外轮比例。
+                    scale = max(1.0, (abs(base) + abs(steer)) / MAX_WHEEL_SPEED)
+                    wheel_speeds = (base - steer) / scale, (base + steer) / scale
+                    rounded = tuple(round(value * 1000) for value in wheel_speeds)
                     if rounded == (0, 0) and not driving:
                         if last_sent is not None:
                             self.hard_stop('松手')
-                            motion = NEUTRAL
+                            motion = wheel_speeds = NEUTRAL
                             last_sent = None
                     elif rounded != last_sent or (now - last_hb) * 1000 >= self.hb_ms:
                         self.send(f'V D {rounded[0] / 1000:+.3f} {rounded[1] / 1000:+.3f}')
@@ -251,8 +262,7 @@ class BtDrive:
                     self.send('Q')
                     last_q = self.last_cmd_at
                 if now - last_draw >= 0.1:
-                    base, steer = motion
-                    self.draw(keys, boost, (base - steer, base + steer), armed)
+                    self.draw(keys, boost, wheel_speeds, armed)
                     last_draw = now
                 time.sleep(0.005)
         except KeyboardInterrupt:
@@ -336,7 +346,7 @@ def main() -> int:
                     help='每隔几秒问一次车的保护状态（Q，一次回 8 行）。默认 0 = 不问 —— '
                          'WiFi 在线时回执走 TCP，工具这边看不到，只会刷爆网页命令台')
     ap.add_argument('--speed', type=float, default=DEFAULT_SPEED,
-                    help='前进/后退的目标速度 m/s，默认 %(default).2f')
+                    help=f'前进/后退的目标速度 m/s，范围 0.20–{MAX_WHEEL_SPEED:.2f}，默认 %(default).2f')
     ap.add_argument('--hb', type=int, default=300,
                     help='按住键不放时重复发同一条的周期 ms，默认 **300**（用户 2026-10-05 定）。'
                          '固件看门狗 1000 ms ⇒ 3.3 倍余量（连丢 2 帧也不会误停）。'
