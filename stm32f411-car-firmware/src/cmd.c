@@ -29,7 +29,7 @@
 #include <stdlib.h>
 #include "app.h"
 
-#define MANUAL_DRIVE_MAX_MPS 0.65
+#define MANUAL_DRIVE_MAX_MPS 0.75
 
 /* ---- 🔴 2026-10-04 指令看门狗的状态（说明见 app.h）---- */
 uint32_t g_last_cmd_ms  = 0;

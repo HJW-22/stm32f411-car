@@ -410,8 +410,8 @@ int main(void) {
   hmi_tft_init();        /* ST7789（SPI2）—— 复位+厂家初始化序列，约 200 ms */
   hmi_tft_fill(C_BLACK);
   race_init();
-  tof_init();            /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
-  imu_init();            /* BMI270（同一条 I2C1，0x68）—— 必须在 tof_init 之后 */
+  tof_init(); /* VL53L1X 激光测距（I2C1: PB8/PB9 + XSHUT=PB3）*/
+  imu_init(); /* BMI270（同一条 I2C1，0x68）—— 必须在 tof_init 之后 */
 
   printf("\r\n\r\n");
   printf("========================================\r\n");
@@ -468,7 +468,8 @@ int main(void) {
         g_uart6_silent = 1U;
         cmd_handle(line, CMD_SRC_SER);
         g_uart6_silent = saved_silent;
-        if (race_local()) g_power_src = 0U;
+        if (race_local())
+          g_power_src = 0U;
       }
     }
 
@@ -479,7 +480,7 @@ int main(void) {
       link_guard_stop();
     }
 
-    /* 🔴 ESP 刚连上 TCP 时补打一份"上电状态报告"。
+    /* 🔴 ESP 刚连上 TCP 时补打一份"上电状态报告"。wasaaaaaaaaaaaaaaaaaa
      * 开机那 20 秒的 printf 走的是 USART1（蓝牙座），TCP 通道还没建立、全丢了。
      * 这里不做日志缓存，直接报**当前**状态 —— 更实用。*/
     {
