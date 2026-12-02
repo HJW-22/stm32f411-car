@@ -725,10 +725,16 @@ int main(void) {
   cmd("V D 0.3");
   cmd("V D nan 0.2");
   cmd("V D 0.2 0.3 extra");
-  cmd("V D 0.7 0.2");
+  cmd("V D 0.651 0.2");
+  cmd("V D 0.2 -0.651");
   cmd_wifi("V D 0.2 0.2");
   ck("不完整、非法、越界或 WiFi 命令不改目标或喂狗",
       speed_target(0) == 0.133f * SPD_COUNTS_PER_MPS && g_last_cmd_ms == 0);
+  cmd("V D 0.650 -0.650");
+  ck("允许遥控双轮目标达到正负 0.65 m/s",
+      speed_target(0) == 0.65f * SPD_COUNTS_PER_MPS &&
+      speed_target(1) == -0.65f * SPD_COUNTS_PER_MPS && g_last_cmd_ms == s_tick);
+  g_last_cmd_ms = 0;
   cmd("V D 0 0");
   ck("换向零速关掉速度环", !speed_enabled() && !speed_manual_active());
   g_safe_lock = 1U;

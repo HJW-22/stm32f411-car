@@ -80,7 +80,8 @@
  *    · `Q`/调参报文里报的"目标"仍是**最终目标**（不是斜坡中间值），看着更直观。
  *    · 要改快慢就改 SPD_RAMP_CPS_PER_S：值越大越接近原来的阶跃行为。
  */
-#define SPD_RAMP_DEF        20000.0f    /* 斜坡速度 counts/s²（0.5 m/s² 量级）*/
+#define SPD_RAMP_DEF        20000.0f    /* 斜坡速度 counts/s² */
+#define SPD_MANUAL_RAMP_SCALE 3.0f      /* 串口双轮遥控的响应速度 */
 
 typedef struct {
   float   sp;          /* 最终目标 counts/s（外部设的，不回改）*/
@@ -170,7 +171,7 @@ void speed_enable(uint8_t on)
 
 uint8_t speed_enabled(void) { return s_on; }
 
-static void set_target(int wheel, float cps, uint8_t preload)
+static void set_target(int wheel, float cps, uint8_t preload, float ramp_scale)
 {
   float old;
 
@@ -180,7 +181,7 @@ static void set_target(int wheel, float cps, uint8_t preload)
 
   old = s_w[wheel].sp;
   s_w[wheel].sp = cps;
-  s_w[wheel].ramp_scale = 1.0f;
+  s_w[wheel].ramp_scale = ramp_scale;
 
   /* 由"停"转为"动"：积分预置到前馈值，省掉爬升时间。
    * ⚠️ 斜坡也要从 0 重新爬（下面 run_wheel 会做），这里只处理积分。*/
@@ -194,7 +195,7 @@ static void set_target(int wheel, float cps, uint8_t preload)
 void speed_set_target(int wheel, float cps)
 {
   s_manual_on = 0U;
-  set_target(wheel, cps, 1U);
+  set_target(wheel, cps, 1U, 1.0f);
 }
 
 void speed_set_manual_mps(float left, float right)
@@ -205,9 +206,9 @@ void speed_set_manual_mps(float left, float right)
     speed_enable(1);
     s_manual_on = 1U;
   }
-  /* 遥控以小目标逐步起步，保留前馈，积分从零开始。 */
-  set_target(SPD_WHEEL_L, left * SPD_COUNTS_PER_MPS, 0U);
-  set_target(SPD_WHEEL_R, right * SPD_COUNTS_PER_MPS, 0U);
+  /* 串口遥控用较快的轮速斜坡，起步积分仍从零开始。 */
+  set_target(SPD_WHEEL_L, left * SPD_COUNTS_PER_MPS, 0U, SPD_MANUAL_RAMP_SCALE);
+  set_target(SPD_WHEEL_R, right * SPD_COUNTS_PER_MPS, 0U, SPD_MANUAL_RAMP_SCALE);
 }
 
 uint8_t speed_manual_active(void) { return s_manual_on; }
@@ -220,10 +221,9 @@ void speed_set_both(float cps)
 
 void speed_set_targets_with_ramp(float left_cps, float right_cps, float scale)
 {
-  speed_set_target(SPD_WHEEL_L, left_cps);
-  speed_set_target(SPD_WHEEL_R, right_cps);
-  s_w[SPD_WHEEL_L].ramp_scale = scale;
-  s_w[SPD_WHEEL_R].ramp_scale = scale;
+  s_manual_on = 0U;
+  set_target(SPD_WHEEL_L, left_cps, 1U, scale);
+  set_target(SPD_WHEEL_R, right_cps, 1U, scale);
 }
 
 void speed_set_mps(float mps) { speed_set_both(mps * SPD_COUNTS_PER_MPS); }

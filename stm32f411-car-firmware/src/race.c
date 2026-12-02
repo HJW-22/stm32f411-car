@@ -42,6 +42,7 @@ _Static_assert(sizeof(profile_record_t) == 256U, "Flash record stride");
 #define PROFILE_VERSION 1U
 #define PROFILE_COMMITTED 0x52414345U
 #define SELECTION_IDLE_MS 10000U
+#define RACE_KEY2_TRIGGER_MM 280U
 extern const uint8_t __race_profiles_start[];
 extern const uint8_t __race_profiles_end[];
 
@@ -192,6 +193,12 @@ static uint8_t stationary(void)
 
 static const char *apply_profile(const race_profile_t *p);
 
+static void apply_key2_sprint(void)
+{
+  auto_set_threshold(RACE_KEY2_TRIGGER_MM);
+  track_set_sprint(TRK_SPRINT_TEST);
+}
+
 void race_profile_command(char sub, uint8_t slot, long angle_deg)
 {
   if (sub == 0) {
@@ -235,7 +242,10 @@ void race_profile_command(char sub, uint8_t slot, long angle_deg)
       printf("ERR %s\r\n", error);
       return;
     }
-    track_set_sprint(slot == 3U ? TRK_SPRINT_TEST : TRK_SPRINT_NORMAL);
+    if (slot == 3U)
+      apply_key2_sprint();
+    else
+      track_set_sprint(TRK_SPRINT_NORMAL);
     track_set_loss_mode(TRK_LOSS_SPIN);
     printf("OK  TEST KEY2 RAM | 基准 %.2f m/s | 冲刺 %.2f m/s | TOF=%u mm | WALL=%u | MN1\r\n",
            (double)track_speed(), (double)track_sprint_speed(),
@@ -454,7 +464,7 @@ void race_key(uint8_t key)
     if (s_ready) {
       s_slot = key;
       track_set_loss_mode(TRK_LOSS_SPIN);
-      if (key == KEY2) track_set_sprint(TRK_SPRINT_TEST);
+      if (key == KEY2) apply_key2_sprint();
     }
     if (s_ready && failsafe_locked()) failsafe_release();
     if (s_ready) error = prepared_error();

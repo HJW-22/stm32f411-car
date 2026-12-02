@@ -3,9 +3,11 @@
 
 用法：
     python tools\bt_drive.py --port COM7 --baud 115200
-    python tools\bt_drive.py --port COM7 --speed 0.54 --turn 0.20
+    python tools\bt_drive.py --port COM7 --speed 0.55 --turn 0.13 --steer 0.306
 
 W/S 前后，A/D 原地或行进中转向，Shift 前后加速。
+起步、加速和转向直接提交轮速目标，由固件处理轮速斜坡。
+W/S 交叠时以最后按下的方向为准，换向直接提交反向目标。
 松手按斜坡降低目标轮速，到零时发 X，空闲不重复发命令。
 Space 立即发 X，Z 立即发 D 0 0，Q 或 Esc 停车并退出。
 启动、急停或归零后，须松开方向键才能重新给动力。
@@ -47,46 +49,40 @@ VK = {'W': 0x57, 'A': 0x41, 'S': 0x53, 'D': 0x44, 'SHIFT': 0x10, 'SPACE': 0x20,
 DIRECTION_KEYS = ('W', 'A', 'S', 'D')
 NEUTRAL = (0.0, 0.0)
 CONTROL_PERIOD = 0.02
-LAUNCH_ACCEL_RATE = 2.0  # m/s²
-CRUISE_ACCEL_RATE = 0.65
-LAUNCH_BLEND_SPEED = 0.16  # m/s，低速起步的额外加速度逐步退到零
 DECEL_RATE = 1.5
-STEER_RATE = 1.80  # 两轮半速差的变化率，m/s²
-DEFAULT_SPEED = 0.25
-DEFAULT_TURN = 0.20
-DEFAULT_STEER = 0.38
+DEFAULT_SPEED = 0.55
+DEFAULT_TURN = 0.13
+DEFAULT_STEER = 0.306
 CORNER_SPEED_RATIO = 0.76
-MIN_CORNER_WHEEL_SPEED = 0.11  # 历史落地低速的初调值，m/s
-MAX_WHEEL_SPEED = 0.60  # 固件 V D 的单轮速度上限，m/s
-BOOST = 1.15
+MIN_CORNER_WHEEL_SPEED = 0.03  # 紧转时给内侧轮保留正向目标，m/s
+MAX_STEER_RATIO = 0.50
+MIN_MOVING_STEER_REFERENCE = 0.40  # 低速行进时计算半速差的基准，m/s
+MAX_BASE_SPEED = 0.60
+MAX_WHEEL_SPEED = 0.65  # 固件 V D 的单轮速度上限，m/s
+BOOST = 1.30
 
 
 def down(name: str) -> bool:
     return bool(_u32.GetAsyncKeyState(VK[name]) & 0x8000)
 
 
-def approach(value, target, step):
-    delta = target - value
-    if abs(delta) <= step:
-        return target
-    return value + (step if delta > 0 else -step)
-
-
-def ramp_base(value, target, elapsed):
-    speed = abs(value)
-    if speed > abs(target):
-        return approach(value, target, DECEL_RATE * elapsed)
-    launch_fraction = max(0.0, 1.0 - speed / LAUNCH_BLEND_SPEED)
-    rate = CRUISE_ACCEL_RATE + (LAUNCH_ACCEL_RATE - CRUISE_ACCEL_RATE) * launch_fraction
-    return approach(value, target, rate * elapsed)
+def drive_direction(keys, previous_keys, direction):
+    forward = 'W' in keys
+    reverse = 'S' in keys
+    if not forward or not reverse:
+        return int(forward) - int(reverse)
+    if 'W' not in previous_keys and 'S' in previous_keys:
+        return 1
+    if 'S' not in previous_keys and 'W' in previous_keys:
+        return -1
+    return direction
 
 
 def ramp_motion(current, throttle, steering, speed, turn, steer_ratio, elapsed):
     """更新车体线速度和半速差。正半速差表示左转。"""
     base, steer = current
-    steer_step = STEER_RATE * elapsed
-    # 前后换向先经过零。全松手时保持当前轮速比例降到零。
-    if base * throttle < 0 or (not throttle and not steering):
+    # 全松手时保持当前轮速比例降到零。
+    if not throttle and not steering:
         peak = abs(base) + abs(steer)
         if peak <= DECEL_RATE * elapsed:
             return NEUTRAL
@@ -94,22 +90,16 @@ def ramp_motion(current, throttle, steering, speed, turn, steer_ratio, elapsed):
         return base * scale, steer * scale
 
     if not throttle:
-        base = approach(base, 0.0, DECEL_RATE * elapsed)
-        target_steer = steering * turn
-    elif steering:
-        corner_speed = speed * CORNER_SPEED_RATIO
-        base = ramp_base(base, throttle * corner_speed, elapsed)
-        steer_limit = max(0.0, corner_speed - MIN_CORNER_WHEEL_SPEED)
-        # 降速与转向同步进行。低速起步时随线速度逐步拉开差速。
-        target_steer = steering * min(min(corner_speed, abs(base)) * steer_ratio, steer_limit)
-    else:
-        target_steer = 0.0
-        if steer == 0:
-            base = ramp_base(base, throttle * speed, elapsed)
+        return 0.0, steering * turn
+    if not steering:
+        return throttle * speed, 0.0
 
-    if steer * target_steer < 0:
-        target_steer = 0.0
-    return base, approach(steer, target_steer, steer_step)
+    corner_speed = speed * CORNER_SPEED_RATIO
+    steer_limit = max(0.0, corner_speed - MIN_CORNER_WHEEL_SPEED)
+    steer_reference = max(corner_speed, MIN_MOVING_STEER_REFERENCE)
+    # 倒车时车尾朝按键方向走，车头偏航与前进相反。
+    steer = throttle * steering * min(steer_reference * steer_ratio, steer_limit)
+    return throttle * corner_speed, steer
 
 
 # ---------------------------------------------------------------- 主控
@@ -118,9 +108,9 @@ class BtDrive:
                  turn: float, steer: float, q_s: float = 0.0, stop_n: int = 1):
         self.port = port
         self.baud = baud
-        self.speed = max(0.20, min(MAX_WHEEL_SPEED, speed))
+        self.speed = max(0.20, min(MAX_BASE_SPEED, speed))
         self.turn = max(0.11, min(0.30, turn))
-        self.steer = max(0.05, min(0.50, steer))
+        self.steer = max(0.05, min(MAX_STEER_RATIO, steer))
         self.hb_ms = hb_ms
         self.q_s = q_s              # 问 Q 的间隔（秒）；0 = 不问
         self.stop_n = max(1, min(5, stop_n))   # 停车时连发几条 X（默认 1）
@@ -203,6 +193,9 @@ class BtDrive:
         last_sent = None
         last_hb = last_q = last_draw = float('-inf')
         armed = space_prev = zero_prev = False
+        boost_prev = False
+        previous_keys = ''
+        throttle = steering = 0
         result = 0
         try:
             self.send('X')
@@ -215,6 +208,8 @@ class BtDrive:
                     break
                 keys = ''.join(key for key in DIRECTION_KEYS if down(key))
                 boost = down('SHIFT')
+                boost_changed = boost != boost_prev
+                boost_prev = boost
                 space = down('SPACE')
                 zero = down('Z')
                 if space or zero:
@@ -229,11 +224,15 @@ class BtDrive:
                     armed = True
                 space_prev, zero_prev = space, zero
 
-                throttle = int('W' in keys) - int('S' in keys) if armed else 0
-                steering = int('A' in keys) - int('D' in keys) if armed else 0
+                next_throttle = drive_direction(keys, previous_keys, throttle) if armed else 0
+                next_steering = int('A' in keys) - int('D' in keys) if armed else 0
+                drive_changed = next_throttle != throttle or next_steering != steering
+                throttle = next_throttle
+                steering = next_steering
+                previous_keys = keys
                 driving = bool(throttle or steering)
                 elapsed = now - last_step
-                if elapsed >= CONTROL_PERIOD:
+                if drive_changed or (throttle and boost_changed) or elapsed >= CONTROL_PERIOD:
                     last_step = now
                     if driving and motion == NEUTRAL and last_sent is None:
                         if now - self.last_x_at > 5.0:
@@ -339,14 +338,14 @@ def main() -> int:
     ap.add_argument('--turn', type=float, default=DEFAULT_TURN,
                     help='原地转（只按 A/D）的单轮目标速度 m/s，默认 %(default).2f')
     ap.add_argument('--steer', type=float, default=DEFAULT_STEER,
-                    help='行进中转向的差速参数，默认 %(default).2f，值越大转向越急')
+                    help='行进中转向的差速参数，默认 %(default).3f，值越大转向越急')
     ap.add_argument('--stop-n', type=int, default=1,
                     help='松开/退出时连发几条 X（默认 1）。链路丢帧时改 3')
     ap.add_argument('--q', type=float, default=0.0,
                     help='每隔几秒问一次车的保护状态（Q，一次回 8 行）。默认 0 = 不问 —— '
                          'WiFi 在线时回执走 TCP，工具这边看不到，只会刷爆网页命令台')
     ap.add_argument('--speed', type=float, default=DEFAULT_SPEED,
-                    help=f'前进/后退的目标速度 m/s，范围 0.20–{MAX_WHEEL_SPEED:.2f}，默认 %(default).2f')
+                    help=f'前进/后退的目标速度 m/s，范围 0.20–{MAX_BASE_SPEED:.2f}，默认 %(default).2f')
     ap.add_argument('--hb', type=int, default=300,
                     help='按住键不放时重复发同一条的周期 ms，默认 **300**（用户 2026-10-05 定）。'
                          '固件看门狗 1000 ms ⇒ 3.3 倍余量（连丢 2 帧也不会误停）。'

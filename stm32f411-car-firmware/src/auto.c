@@ -66,9 +66,9 @@
 #define AUTO_APPROACH_MARGIN_M 0.050f
 #define AUTO_APPROACH_DECEL_MPS2 0.80f /* 冲刺档提前降回稳妥档速度，落地用轮速和位移校核 */
 #define AUTO_APPROACH_NEAR_MARGIN_MM 650U
-#define AUTO_TEST_APPROACH_START_MM 500U
 #define AUTO_HANDOFF_STEER_MS 300U /* 进入提速后逐渐放开差速限制 */
 #define AUTO_HANDOFF_RAMP_DEF_MS 300U
+#define AUTO_TEST_HANDOFF_RAMP_MS 60U
 #define AUTO_BRAKE_MAX_MS 150U     /* ① 制动的**时间上限**（刹到轮子慢下来就提前结束）*/
 #define AUTO_BRAKE_DONE_CPS 800.0f /* 两轮都慢到这个转速以下 ⇒ 认为"前冲吃掉了"（≈0.11 m/s）*/
 #define AUTO_REDO_MAX     3U       /* 护栏：连续绕行超过这么多次 ⇒ 停车（治"两边都堵无限来回绕"）*/
@@ -82,10 +82,12 @@
 #define AUTO_HEADING_KP    0.005f  /* 航向每偏 1°，每轮修正 0.005 m/s */
 #define AUTO_HEADING_MAX   0.05f   /* 单轮航向修正上限（m/s）*/
 #define AUTO_PASS_DRIVE_MPS 0.45f  /* ③斜行和⑤平行直行的巡航目标 */
-#define AUTO_TEST_PASS_DRIVE_MPS 0.50f
+#define AUTO_TEST_PARALLEL_MPS 0.50f
+#define AUTO_TEST_PARALLEL_RAMP_SCALE 4.0f
 #define AUTO_PASS_SLOWDOWN_MM 60.0f /* 段末提前收回 A S，降低入转和入回线的惯性 */
 #define AUTO_SPRINT_TURN_SPEED_SCALE 1.25f
 #define AUTO_TEST_TURN_SPEED_SCALE 1.45f
+#define AUTO_TEST_TURN_RAMP_SCALE 4.0f
 #define AUTO_SPRINT_TURN_LIMIT_DEG 60.0f /* 快档仅用于常规转出和转回 */
 #define AUTO_REJOIN_CENTER 0x18U   /* X4 / X5 */
 #define AUTO_REJOIN_HANDOFF_TICKS 2U
@@ -225,12 +227,18 @@ float    auto_avoid_offset(void) { return 0.0f; }
  *   ⚠️ 丢线检测**绝不冻结**（踩过坑：冻结了 ⇒ 绕完离线一路直行回不来）。*/
 uint8_t  auto_avoid_active(void) { return s_on && s_st >= 1U && s_st <= 7U; }
 
+static uint32_t handoff_ramp_ms(void)
+{
+  return track_sprint_test() && s_handoff_ramp_ms > AUTO_TEST_HANDOFF_RAMP_MS ?
+         AUTO_TEST_HANDOFF_RAMP_MS : s_handoff_ramp_ms;
+}
+
 float auto_track_speed(float base_mps, uint32_t now)
 {
   if (!s_on || (s_st != 9U && s_st != 8U)) return base_mps;
   float start = fminf(base_mps, s_handoff_speed);
   if (s_st == 9U) return start;
-  float fraction = fminf(1.0f, (float)(now - s_t0) / (float)s_handoff_ramp_ms);
+  float fraction = fminf(1.0f, (float)(now - s_t0) / (float)handoff_ramp_ms());
   return start + (base_mps - start) * fraction;
 }
 
@@ -238,13 +246,13 @@ float auto_approach_speed_limit(float sprint_mps, float entry_mps, uint32_t now,
 {
   *reason = "避障未开启或正在回线";
   if (!s_on || (s_st != 0U && s_st != 8U)) return entry_mps;
+  /* 实体 KEY2 只在两帧确认障碍后制动，回线交接仍用基准速度。 */
+  if (track_sprint_test()) return s_st == 0U ? sprint_mps : entry_mps;
   *reason = "ToF 无新帧";
   if (!s_approach_frame_seen || now - s_tof_seen_ms >= AUTO_APPROACH_FRAME_TIMEOUT_MS) return entry_mps;
   if (s_approach_mm == TOF_MM_INVALID) return sprint_mps;
   *reason = "近距后连续丢测";
   if (s_approach_invalid_frames >= AUTO_APPROACH_DROPOUT_FRAMES) return entry_mps;
-  if (track_sprint_test() && s_thr < AUTO_TEST_APPROACH_START_MM &&
-      s_approach_mm > AUTO_TEST_APPROACH_START_MM) return sprint_mps;
 
   *reason = "前方测距触发";
   float measured_mps = (speed_actual(SPD_WHEEL_L) + speed_actual(SPD_WHEEL_R)) *
@@ -298,7 +306,8 @@ static void start_turn(uint8_t stage, float heading, uint32_t now)
   float delta_deg = heading - imu_heading();
   float cruise_scale = track_sprint_speed() > 0.0f && fabsf(delta_deg) <= AUTO_SPRINT_TURN_LIMIT_DEG ?
                        (track_sprint_test() ? AUTO_TEST_TURN_SPEED_SCALE : AUTO_SPRINT_TURN_SPEED_SCALE) : 1.0f;
-  if (!turn_to_with_cruise_scale(delta_deg, cruise_scale)) {
+  float ramp_scale = track_sprint_test() && cruise_scale > 1.0f ? AUTO_TEST_TURN_RAMP_SCALE : 1.0f;
+  if (!turn_to_with_profile(delta_deg, cruise_scale, ramp_scale)) {
     abort_avoidance(RACE_STOP_AVOID_TURN, "转向无法启动（检查 IMU 标定）");
     return;
   }
@@ -307,9 +316,14 @@ static void start_turn(uint8_t stage, float heading, uint32_t now)
   s_t0 = now;
 }
 
+static uint8_t fast_parallel_drive(void)
+{
+  return s_st == 5U && track_sprint_test();
+}
+
 static float pass_drive_speed(void)
 {
-  return fmaxf(s_v, track_sprint_test() ? AUTO_TEST_PASS_DRIVE_MPS : AUTO_PASS_DRIVE_MPS);
+  return fmaxf(s_v, fast_parallel_drive() ? AUTO_TEST_PARALLEL_MPS : AUTO_PASS_DRIVE_MPS);
 }
 
 static void drive_heading(float remaining_mm)
@@ -321,8 +335,8 @@ static void drive_heading(float remaining_mm)
   correction = fmaxf(-max_correction, fminf(max_correction, correction));
   float left = (base_mps - correction) * SPD_COUNTS_PER_MPS;
   float right = (base_mps + correction) * SPD_COUNTS_PER_MPS;
-  if (track_sprint_test()) {
-    speed_set_targets_with_ramp(left, right, 1.50f);
+  if (fast_parallel_drive()) {
+    speed_set_targets_with_ramp(left, right, AUTO_TEST_PARALLEL_RAMP_SCALE);
   } else {
     speed_set_target(SPD_WHEEL_L, left);
     speed_set_target(SPD_WHEEL_R, right);
@@ -501,7 +515,7 @@ static void follow_rejoin_line(uint32_t now, float moved_mm)
   if (s_rejoin_stable_ticks < AUTO_REJOIN_STABLE_TICKS || s_rejoin_stable_mm < AUTO_REJOIN_STABLE_MM) return;
   if (!imu_online() || !imu_calibrated() || fabsf(imu_yaw_rate()) > AUTO_REJOIN_ACCEL_YAW_DPS) return;
 
-  printf("AUTO: ⑧回线已稳定，开始恢复巡线速度（%lu ms）\r\n", (unsigned long)s_handoff_ramp_ms);
+  printf("AUTO: ⑧回线已稳定，开始恢复巡线速度（%lu ms）\r\n", (unsigned long)handoff_ramp_ms());
   s_end_ms = now; s_hit = 0U; s_st = 8U; s_t0 = now;
 }
 
@@ -595,7 +609,7 @@ void auto_tick(void)
         s_tof_seen = tof_frame_seq();
         break;
       }
-      if (elapsed >= s_handoff_ramp_ms) s_st = 0U;
+      if (elapsed >= handoff_ramp_ms()) s_st = 0U;
       /* fall through */
     }
     case 0U:

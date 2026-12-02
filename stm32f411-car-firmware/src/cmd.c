@@ -29,6 +29,8 @@
 #include <stdlib.h>
 #include "app.h"
 
+#define MANUAL_DRIVE_MAX_MPS 0.65
+
 /* ---- 🔴 2026-10-04 指令看门狗的状态（说明见 app.h）---- */
 uint32_t g_last_cmd_ms  = 0;
 /* 🔴 2026-10-06：看门狗只管串口 —— 见 app.h 的说明。0=停/中位 · 1=串口在开 · 2=WiFi 在开 */
@@ -286,7 +288,7 @@ static void cmd_help(void) {
   printf("  G 1/0   开/关巡线；G S <m/s> 基础速度；G K <kp> <kd> 转向参数\r\n");
   printf("  ---- 速度环 S3（闭环，会覆盖 L/R）----\r\n");
   printf("  V <m/s> 两轮按这个速度闭环，例：V 0.5\r\n");
-  printf("  V D <左 m/s> <右 m/s>  串口双轮闭环遥控（各轮 ±0.60 m/s）\r\n");
+  printf("  V D <左 m/s> <右 m/s>  串口双轮闭环遥控（各轮 ±%.2f m/s）\r\n", MANUAL_DRIVE_MAX_MPS);
   printf("  U L|R|B <counts/s>  原始目标（调参用），例：U B 3000\r\n");
   printf("  P <kp> <ki> [kd]    设 PID 参数，例：P 0.0002 0.002\r\n");
   printf("  Q       一次打印三环全部参数（对账用）/ Z 退出速度环 / Z C 清堵转标志\r\n");
@@ -645,7 +647,8 @@ void cmd_handle(char *s, uint8_t src) {
       right = strtod(args, &end);
       if (end == args) goto bad_drive_speed;
       while (isspace((unsigned char)*end)) end++;
-      if (*end || !(left >= -0.60 && left <= 0.60 && right >= -0.60 && right <= 0.60))
+      if (*end || !(left >= -MANUAL_DRIVE_MAX_MPS && left <= MANUAL_DRIVE_MAX_MPS &&
+                   right >= -MANUAL_DRIVE_MAX_MPS && right <= MANUAL_DRIVE_MAX_MPS))
         goto bad_drive_speed;
       if (left == 0.0 && right == 0.0) {
         /* 换向过零不解锁，也不打断车端正在执行的保护停车。 */
@@ -665,7 +668,7 @@ void cmd_handle(char *s, uint8_t src) {
       printf("OK  V D L=%+.3f R=%+.3f m/s\r\n", left, right);
       break;
     bad_drive_speed:
-      printf("ERR 用法: V D <左 m/s> <右 m/s>（各轮 ±0.60）\r\n");
+      printf("ERR 用法: V D <左 m/s> <右 m/s>（各轮 ±%.2f）\r\n", MANUAL_DRIVE_MAX_MPS);
       break;
     }
     if (g_safe_lock && ((float)atof(s + 1) != 0.0f)) { /* 闭环给速度 = 给动力 */

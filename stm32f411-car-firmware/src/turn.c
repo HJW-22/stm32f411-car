@@ -32,6 +32,7 @@ static float    s_err    = 0.0f;
 static float    s_start  = 0.0f;
 static float    s_cps        = TURN_CPS_DEF;         /* 🔴 运行时可变 */
 static float    s_cruise_scale = 1.0f;              /* 只作用于当前转弯的高速段 */
+static float    s_ramp_scale = 1.0f;                /* 只作用于当前转弯的同向加速 */
 static float    s_tol_deg    = TURN_TOL_DEG_DEF;     /* 🔴 运行时可变 */
 static uint32_t s_timeout_ms = TURN_TIMEOUT_MS_DEF;  /* 🔴 运行时可变 */
 static float    s_pred_k     = TURN_PRED_K_DEF;      /* 🔴 运行时可变 */
@@ -50,10 +51,10 @@ uint8_t turn_reached(void) { return s_reached; }
 
 uint8_t turn_to(float delta_deg)
 {
-  return turn_to_with_cruise_scale(delta_deg, 1.0f);
+  return turn_to_with_profile(delta_deg, 1.0f, 1.0f);
 }
 
-uint8_t turn_to_with_cruise_scale(float delta_deg, float cruise_scale)
+uint8_t turn_to_with_profile(float delta_deg, float cruise_scale, float ramp_scale)
 {
   if (!imu_online())        return 0;
   if (!imu_calibrated())    return 0;      /* 必须先 J C 标定，否则积分不可信 */
@@ -63,6 +64,7 @@ uint8_t turn_to_with_cruise_scale(float delta_deg, float cruise_scale)
   s_start  = imu_heading();
   s_target = s_start + delta_deg;
   s_cruise_scale = fmaxf(1.0f, cruise_scale);
+  s_ramp_scale = ramp_scale;
   s_busy   = 1;
   s_reached = 0U;
   s_t0     = bsp_millis();
@@ -122,7 +124,12 @@ void turn_tick(void)
   if (s_cruise_scale > 1.0f && scale > 0.5f)
     cps = fminf(TURN_CPS_MAX, cps + s_cps * (s_cruise_scale - 1.0f) * (2.0f * scale - 1.0f));
 
-  if (pred > 0.0f) {                      /* 还要往左转：左轮后退、右轮前进 */
+  /* 提前收角或预测过冲时，恢复原轮速斜坡。 */
+  if (s_ramp_scale > 1.0f && scale > 0.5f &&
+      ((pred > 0.0f && s_target > s_start) || (pred < 0.0f && s_target < s_start))) {
+    float right = pred > 0.0f ? cps : -cps;
+    speed_set_targets_with_ramp(-right, right, s_ramp_scale);
+  } else if (pred > 0.0f) {               /* 还要往左转：左轮后退、右轮前进 */
     speed_set_target(SPD_WHEEL_L, -cps);
     speed_set_target(SPD_WHEEL_R,  cps);
   } else {                                /* 往右转（含"预测过冲"时的反向制动）*/
